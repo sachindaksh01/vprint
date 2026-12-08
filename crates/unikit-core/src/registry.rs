@@ -41,7 +41,10 @@ impl Registry {
     pub fn add_category(&mut self, id: &str, name: &str) -> CategoryId {
         let cid = CategoryId(id.to_string());
         if !self.categories.iter().any(|c| c.id == cid) {
-            self.categories.push(Category { id: cid.clone(), name: name.to_string() });
+            self.categories.push(Category {
+                id: cid.clone(),
+                name: name.to_string(),
+            });
         }
         cid
     }
@@ -59,7 +62,10 @@ impl Registry {
     }
 
     pub fn tools_in(&self, category: &CategoryId) -> Vec<ToolInfo> {
-        self.tools().into_iter().filter(|t| &t.category == category).collect()
+        self.tools()
+            .into_iter()
+            .filter(|t| &t.category == category)
+            .collect()
     }
 }
 

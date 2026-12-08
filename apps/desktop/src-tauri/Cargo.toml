@@ -22,3 +22,6 @@ serde_json.workspace = true
 log = "0.4"
 tauri = { version = "2.13.0" }
 tauri-plugin-log = "2"
+
+[lints]
+workspace = true

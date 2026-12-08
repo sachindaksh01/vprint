@@ -85,6 +85,7 @@ impl Length {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -101,7 +102,10 @@ mod tests {
         assert_eq!(Length::parse(" 2 cm ", Unit::Mm), Ok(Length::from_mm(20.0)));
         assert!((Length::parse("1in", Unit::Mm).unwrap().mm() - 25.4).abs() < 1e-9);
         assert_eq!(Length::parse("", Unit::Mm), Err(UnitError::Empty));
-        assert!(matches!(Length::parse("abc", Unit::Mm), Err(UnitError::NotANumber(_))));
+        assert!(matches!(
+            Length::parse("abc", Unit::Mm),
+            Err(UnitError::NotANumber(_))
+        ));
         assert_eq!(Length::parse("inf", Unit::Mm), Err(UnitError::NotFinite));
     }
 }
