@@ -1,0 +1,18 @@
+# Rust
+/target/
+**/target/
+# Node
+node_modules/
+dist/
+# Tauri
+apps/desktop/src-tauri/gen/
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# Local working material (never commit)
+/private/
+*.local
+.env
+.env.*

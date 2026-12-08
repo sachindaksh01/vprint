@@ -1,0 +1,14 @@
+[package]
+name = "unikit-pdf"
+description = "UniKit PDF category: PDF tools and the layout/imposition engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+unikit-core = { path = "../unikit-core" }
+
+[lints]
+workspace = true
