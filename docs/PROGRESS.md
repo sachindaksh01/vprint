@@ -47,6 +47,42 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done (Rust, tested, wired to 
 
 ## Session log (newest first)
 
+- **2026-12-09**: Rebuilt the N-up tool after the user showed Printji's real
+  UI (screenshot) and said ours was "sb option galat" (every field wrong).
+  Found two real correctness bugs in the process, not just a UI mismatch:
+  (1) our N-up only ever repeated *one* source page per sheet — real N-up
+  (Printji's, and what the term means) places *consecutive* source pages
+  across consecutive cells, sheet after sheet. Added
+  `ContentMode::{Sequential, RepeatEachPage}` (Sequential is now default;
+  RepeatEachPage kept for business-card/label jobs). (2) `layout()` put row 0
+  at the sheet's *bottom*, not top — invisible before because every cell held
+  identical content; a fresh Ghostscript render with genuinely different
+  per-page content showed page 1 at the bottom, backwards. Fixed the
+  row_y/origin math for all three `Placement` modes. Added `best_fit()`
+  (packs the most cells for a page/sheet/margin/gap, optional 90° rotation
+  tried) and a shared pure function `plan_sheets()` (page-number-per-cell
+  planning used by both the real renderer and a new cheap preview path).
+  New Tauri commands `inspect_pdf`, `nup_best_fit`, `nup_preview` — the UI
+  can show a live sheet-by-sheet preview (numbered cells) without writing
+  any PDF, recomputed on every settings change. Redesigned
+  `NUpTool.tsx` to match Printji's actual field structure: segmented
+  Portrait/Landscape, steppers with −/+ for rows/columns/space-across/
+  space-down/edge-margin/copies, a "Fill sheet — best fit" button, a
+  "What goes in each cell" toggle (Next page each time / Repeat one page),
+  a Printing sides segmented toggle, and a live numbered-grid preview panel
+  with sheet navigation and a status bar. "Turn pieces 90°" shown but
+  disabled ("soon") — rotating placed content needs its own `cm`-matrix
+  work, deliberately deferred rather than shipped unverified.
+  Verified end-to-end live in the running `npm run tauri dev` window with a
+  real 9-page test PDF: best-fit chose 5×2, preview showed pages 1-9 in the
+  correct reading order, Impose exported a real PDF, and Ghostscript-
+  rendering that exported PDF confirmed the colours land in the right
+  cells in the right order. 29 unit tests, fmt/clippy/build clean.
+  Blocked on one thing this session: computer-use's `request_access`
+  could not resolve Printji's actual window process (`sunderimpose.exe`)
+  to let Claude drive it live — only its launcher (`SunderImposeLauncher.exe`)
+  was grantable, and its window never surfaced. Per the user's own choice,
+  proceeded from their screenshot instead.
 - **2026-12-09**: Actually ran the UniKit app (`npm run tauri dev`) and drove
   the N-up tool end to end with computer-use (file picker → form → Impose →
   save dialog) — not just code review. Result banner showed
@@ -96,4 +132,11 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done (Rust, tested, wired to 
 (Add to this list whenever recovered code/behaviour shows a problem worth
 not repeating.)
 
-- *(none logged yet — add as we find them while reading the recovered code)*
+- N-up content model: a careless port would repeat one page per sheet
+  instead of true sequential multi-page imposition. Fixed before shipping
+  (see 2026-12-09 session log above) — worth remembering for Cut & Stack
+  and Booklet too, since they likely share the same grid-layout engine.
+- PDF coordinate space (y grows up from the bottom) is an easy source of
+  "row 0 at the bottom" bugs in any layout code that assigns grid rows by
+  index — caught once already in N-up; check for it again in Booklet/
+  Cut & Stack when they're built.

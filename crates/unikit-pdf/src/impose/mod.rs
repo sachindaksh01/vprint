@@ -293,6 +293,43 @@ pub fn best_fit(settings: &NUpSettings, allow_rotate: bool) -> Option<(u32, u32,
     }
 }
 
+/// Works out which source page (1-based) goes in each cell of each sheet,
+/// for `page_count` source pages and `cells_per_sheet` cells. Shared by the
+/// real PDF renderer and by a UI preview that wants the same plan without
+/// touching a PDF. `None` means an empty cell (the tail of the last sheet).
+pub fn plan_sheets(
+    page_count: u32,
+    cells_per_sheet: u32,
+    content_mode: ContentMode,
+    copies: u32,
+) -> Vec<Vec<Option<u32>>> {
+    let cells_per_sheet = cells_per_sheet.max(1) as usize;
+    if page_count == 0 {
+        return Vec::new();
+    }
+
+    match content_mode {
+        ContentMode::RepeatEachPage => (1..=page_count)
+            .map(|page| vec![Some(page); cells_per_sheet])
+            .collect(),
+        ContentMode::Sequential => {
+            let copies = copies.max(1);
+            let mut sequence = Vec::with_capacity(page_count as usize * copies as usize);
+            for _ in 0..copies {
+                sequence.extend(1..=page_count);
+            }
+            sequence
+                .chunks(cells_per_sheet)
+                .map(|chunk| {
+                    let mut cells: Vec<Option<u32>> = chunk.iter().map(|&p| Some(p)).collect();
+                    cells.resize(cells_per_sheet, None);
+                    cells
+                })
+                .collect()
+        }
+    }
+}
+
 fn column_gaps(s: &NUpSettings, cols: u32) -> Vec<f64> {
     let n = cols.saturating_sub(1) as usize;
     if s.column_gaps_mm.is_empty() {
@@ -495,6 +532,31 @@ mod tests {
         let (rows, cols, rotated) = best_fit(&s, true).unwrap();
         assert!(rotated);
         assert_eq!((rows, cols), (1, 3));
+    }
+
+    #[test]
+    fn plan_sheets_sequential_wraps_to_new_sheets() {
+        let plan = plan_sheets(6, 4, ContentMode::Sequential, 1);
+        assert_eq!(plan.len(), 2);
+        assert_eq!(plan[0], vec![Some(1), Some(2), Some(3), Some(4)]);
+        assert_eq!(plan[1], vec![Some(5), Some(6), None, None]);
+    }
+
+    #[test]
+    fn plan_sheets_sequential_repeats_for_copies() {
+        let plan = plan_sheets(2, 4, ContentMode::Sequential, 3);
+        // 2 pages x 3 copies = 6 "slots" -> ceil(6/4) = 2 sheets
+        assert_eq!(plan.len(), 2);
+        assert_eq!(plan[0], vec![Some(1), Some(2), Some(1), Some(2)]);
+        assert_eq!(plan[1], vec![Some(1), Some(2), None, None]);
+    }
+
+    #[test]
+    fn plan_sheets_repeat_each_page_gives_each_page_its_own_sheet() {
+        let plan = plan_sheets(3, 4, ContentMode::RepeatEachPage, 1);
+        assert_eq!(plan.len(), 3);
+        assert_eq!(plan[0], vec![Some(1); 4]);
+        assert_eq!(plan[2], vec![Some(3); 4]);
     }
 
     #[test]

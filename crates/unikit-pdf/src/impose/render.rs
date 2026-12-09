@@ -11,7 +11,7 @@ use lopdf::content::{Content, Operation};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream};
 use thiserror::Error;
 
-use super::{ContentMode, ImposeError, NUpSettings, PagePlacement, SheetLayout, layout};
+use super::{ImposeError, NUpSettings, PagePlacement, SheetLayout, layout, plan_sheets};
 
 const MM_PER_INCH: f64 = 25.4;
 const PT_PER_INCH: f64 = 72.0;
@@ -89,47 +89,30 @@ pub fn impose_document(
     let sheet_w_pt = mm_to_pt(sheet_layout.sheet_width_mm);
     let sheet_h_pt = mm_to_pt(sheet_layout.sheet_height_mm);
 
+    let sheet_plan = plan_sheets(
+        page_ids.len() as u32,
+        cells_per_sheet as u32,
+        settings.content_mode,
+        settings.copies,
+    );
+
     let mut new_kids = Vec::new();
     let mut sheets_written = 0u32;
-
-    match settings.content_mode {
-        ContentMode::RepeatEachPage => {
-            for &form in &forms {
-                let cell_contents = vec![Some(form); cells_per_sheet];
-                let sheet_id = build_sheet_page(
-                    &mut doc,
-                    pages_root,
-                    &cell_contents,
-                    &sheet_layout,
-                    sheet_w_pt,
-                    sheet_h_pt,
-                )?;
-                new_kids.push(Object::Reference(sheet_id));
-                sheets_written += 1;
-            }
-        }
-        ContentMode::Sequential => {
-            let copies = settings.copies.max(1) as usize;
-            let mut sequence = Vec::with_capacity(forms.len() * copies);
-            for _ in 0..copies {
-                sequence.extend_from_slice(&forms);
-            }
-            for chunk in sequence.chunks(cells_per_sheet.max(1)) {
-                let mut cell_contents: Vec<Option<(ObjectId, SourceSize)>> =
-                    chunk.iter().map(|&f| Some(f)).collect();
-                cell_contents.resize(cells_per_sheet, None);
-                let sheet_id = build_sheet_page(
-                    &mut doc,
-                    pages_root,
-                    &cell_contents,
-                    &sheet_layout,
-                    sheet_w_pt,
-                    sheet_h_pt,
-                )?;
-                new_kids.push(Object::Reference(sheet_id));
-                sheets_written += 1;
-            }
-        }
+    for sheet in &sheet_plan {
+        let cell_contents: Vec<Option<(ObjectId, SourceSize)>> = sheet
+            .iter()
+            .map(|&page_number| page_number.map(|p| forms[p as usize - 1]))
+            .collect();
+        let sheet_id = build_sheet_page(
+            &mut doc,
+            pages_root,
+            &cell_contents,
+            &sheet_layout,
+            sheet_w_pt,
+            sheet_h_pt,
+        )?;
+        new_kids.push(Object::Reference(sheet_id));
+        sheets_written += 1;
     }
 
     if let Ok(pages_dict) = doc.get_dictionary(pages_root) {
@@ -177,6 +160,28 @@ pub fn first_page_size_mm(source: &Document) -> Result<(f64, f64), RenderError> 
     let width_pt = as_f64(&media_box[2]) - as_f64(&media_box[0]);
     let height_pt = as_f64(&media_box[3]) - as_f64(&media_box[1]);
     Ok((pt_to_mm(width_pt), pt_to_mm(height_pt)))
+}
+
+/// What a UI needs to know about a source PDF before it can offer sensible
+/// N-up settings: how many pages, and the first page's own size in mm.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SourceInfo {
+    pub page_count: u32,
+    pub page_width_mm: f64,
+    pub page_height_mm: f64,
+}
+
+/// Load `path` just far enough to report [`SourceInfo`] — no imposition,
+/// no write. What a UI calls the moment a file is chosen.
+pub fn inspect_file(path: &std::path::Path) -> Result<SourceInfo, RenderError> {
+    let source = Document::load(path)?;
+    let page_count = source.get_pages().len() as u32;
+    let (page_width_mm, page_height_mm) = first_page_size_mm(&source)?;
+    Ok(SourceInfo {
+        page_count,
+        page_width_mm,
+        page_height_mm,
+    })
 }
 
 /// Load `input_path`, impose it per `settings` (its `page_width_mm` /
@@ -359,7 +364,7 @@ fn placement_operations(
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::impose::{Placement, ScaleMode};
+    use crate::impose::{ContentMode, Placement, ScaleMode};
 
     /// A tiny one-page PDF to impose, built with lopdf itself so this test
     /// needs no external fixture file.
