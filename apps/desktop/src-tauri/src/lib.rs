@@ -26,6 +26,18 @@ fn list_categories() -> Vec<Category> {
 #[serde(rename_all = "camelCase", default)]
 struct NUpArgs {
     cut_stack: bool,
+    booklet: bool,
+    booklet_up: i32,
+    perfect_bound: bool,
+    sheets_per_signature: i32,
+    even_signatures: bool,
+    collating_marks: bool,
+    booklet_print_as: u8,
+    right_to_left: bool,
+    blanks_in_middle: bool,
+    creep_mode: u8,
+    creep_mm: f64,
+    creep_total_mm: f64,
     cut_flow: String,
     cut_right_to_left: bool,
     cut_bottom_to_top: bool,
@@ -72,6 +84,18 @@ impl Default for NUpArgs {
         let d = Settings::default();
         NUpArgs {
             cut_stack: false,
+            booklet: false,
+            booklet_up: 2,
+            perfect_bound: false,
+            sheets_per_signature: 1,
+            even_signatures: true,
+            collating_marks: true,
+            booklet_print_as: 0,
+            right_to_left: false,
+            blanks_in_middle: false,
+            creep_mode: 0,
+            creep_mm: 0.0,
+            creep_total_mm: 0.0,
             cut_flow: "DRW".into(),
             cut_right_to_left: false,
             cut_bottom_to_top: false,
@@ -117,7 +141,24 @@ impl Default for NUpArgs {
 impl From<NUpArgs> for Settings {
     fn from(a: NUpArgs) -> Self {
         Settings {
-            layout_mode: if a.cut_stack { LayoutMode::CutStack } else { LayoutMode::NUp },
+            layout_mode: if a.booklet {
+                LayoutMode::SaddleStitch
+            } else if a.cut_stack {
+                LayoutMode::CutStack
+            } else {
+                LayoutMode::NUp
+            },
+            booklet_up: a.booklet_up,
+            perfect_bound: a.perfect_bound,
+            sheets_per_signature: a.sheets_per_signature,
+            even_signatures: a.even_signatures,
+            collating_marks: a.collating_marks,
+            booklet_print_as: a.booklet_print_as,
+            right_to_left: a.right_to_left,
+            blanks_in_middle: a.blanks_in_middle,
+            creep_mode: a.creep_mode,
+            creep_mm: a.creep_mm,
+            creep_total_mm: a.creep_total_mm,
             cut_flow: a.cut_flow,
             cut_right_to_left: a.cut_right_to_left,
             cut_bottom_to_top: a.cut_bottom_to_top,
@@ -190,6 +231,8 @@ struct SummaryDto {
     sheet_width_pt: f64,
     sheet_height_pt: f64,
     error: Option<String>,
+    booklet: Option<unikit_pdf::impose::booklet::Summary>,
+    booklet_warning: Option<String>,
 }
 
 /// Everything the status bar and sheet navigator need; never fails (an
@@ -206,6 +249,8 @@ fn nup_summary(sizes_pt: Vec<(f64, f64)>, args: NUpArgs) -> SummaryDto {
             sheet_width_pt: g.sheet_w,
             sheet_height_pt: g.sheet_h,
             error: None,
+            booklet: (s.layout_mode == LayoutMode::SaddleStitch).then(|| unikit_pdf::impose::booklet::summary(sizes_pt.len(), &s)),
+            booklet_warning: unikit_pdf::impose::booklet_fit_warning(first.0, first.1, &s),
         },
         Err(e) => SummaryDto {
             sheet_count: 0,
@@ -214,6 +259,8 @@ fn nup_summary(sizes_pt: Vec<(f64, f64)>, args: NUpArgs) -> SummaryDto {
             sheet_width_pt: 0.0,
             sheet_height_pt: 0.0,
             error: Some(e.to_string()),
+            booklet: None,
+            booklet_warning: None,
         },
     }
 }

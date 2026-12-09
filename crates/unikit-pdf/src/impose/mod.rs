@@ -12,6 +12,7 @@
 
 use thiserror::Error;
 
+pub mod booklet;
 pub mod marks;
 pub mod render;
 pub mod steps;
@@ -37,6 +38,7 @@ pub enum LayoutMode {
     #[default]
     NUp,
     CutStack,
+    SaddleStitch,
 }
 
 /// `ScaleMode.ActualSize` is what the N-up tab always uses: pages go in at
@@ -113,6 +115,20 @@ pub struct Settings {
     pub job_time: String,
     /// Vulcan die-cutter camera dots: four 5 mm dots, 12.5 mm in from each corner.
     pub die_marks: bool,
+    /// Booklet: pages up on one side (2, 4, 8, 16 or 32).
+    pub booklet_up: i32,
+    pub perfect_bound: bool,
+    pub sheets_per_signature: i32,
+    pub even_signatures: bool,
+    pub collating_marks: bool,
+    /// 0 sheetwise (front and back on separate sheets), 1 turn, 2 tumble.
+    pub booklet_print_as: u8,
+    pub right_to_left: bool,
+    pub blanks_in_middle: bool,
+    /// 0 inward, 1 outward, 2 centred.
+    pub creep_mode: u8,
+    pub creep_mm: f64,
+    pub creep_total_mm: f64,
 }
 
 impl Default for Settings {
@@ -158,6 +174,17 @@ impl Default for Settings {
             job_date: String::new(),
             job_time: String::new(),
             die_marks: false,
+            booklet_up: 2,
+            perfect_bound: false,
+            sheets_per_signature: 1,
+            even_signatures: true,
+            collating_marks: true,
+            booklet_print_as: 0,
+            right_to_left: false,
+            blanks_in_middle: false,
+            creep_mode: 0,
+            creep_mm: 0.0,
+            creep_total_mm: 0.0,
         }
     }
 }
@@ -332,16 +359,24 @@ pub fn sheet_geometry(src_w: f64, src_h: f64, s: &Settings) -> Result<Geometry, 
     let gap_y = mm_to_pt(gap_y_of(s));
     let (ml, mt, mr, mb) = margins_pt(s);
 
-    let rows = s.rows.max(1) as usize;
-    let cols = s.columns.max(1) as usize;
-    let copies_x = s.layout_copies_x.max(1) as usize;
-    let copies_y = s.layout_copies_y.max(1) as usize;
+    let saddle = s.layout_mode == LayoutMode::SaddleStitch;
+    let (rows, cols, copies_x, copies_y) = if saddle {
+        let sc = booklet::scheme_for(s.booklet_up);
+        (
+            sc.rows * if s.booklet_print_as == 2 { 2 } else { 1 },
+            sc.cols * if s.booklet_print_as == 1 { 2 } else { 1 },
+            s.columns.max(1) as usize,
+            s.rows.max(1) as usize,
+        )
+    } else {
+        (s.rows.max(1) as usize, s.columns.max(1) as usize, s.layout_copies_x.max(1) as usize, s.layout_copies_y.max(1) as usize)
+    };
 
     let (mut w0, mut h0) = match s.resize_mm {
         Some((w, h)) => (mm_to_pt(w), mm_to_pt(h)),
         None => (src_w, src_h),
     };
-    if s.rotate_pages {
+    if s.rotate_pages && !saddle {
         std::mem::swap(&mut w0, &mut h0);
     }
 
@@ -357,7 +392,7 @@ pub fn sheet_geometry(src_w: f64, src_h: f64, s: &Settings) -> Result<Geometry, 
         return Err(ImposeError::SheetTooSmall);
     }
 
-    let gap_list = parse_gap_list(&s.gap_list);
+    let gap_list = if saddle { None } else { parse_gap_list(&s.gap_list) };
     let mut col_x = vec![0.0; cols];
     for i in 1..cols {
         let g = match &gap_list {
@@ -422,6 +457,9 @@ pub fn count_sheets(page_count: usize, s: &Settings, per_sheet: usize) -> usize 
         return 1;
     }
     let per_sheet = per_sheet.max(1);
+    if s.layout_mode == LayoutMode::SaddleStitch {
+        return booklet::Plan::for_pages(page_count, s).physical() * if s.booklet_print_as != 0 { 1 } else { 2 };
+    }
     if s.layout_mode == LayoutMode::NUp && parse_shuffle(&s.shuffle_rule).is_some() {
         let n = page_count.div_ceil(per_sheet).max(1);
         return if s.duplex { n.div_ceil(2) * 2 } else { n };
@@ -434,10 +472,24 @@ pub fn count_sheets(page_count: usize, s: &Settings, per_sheet: usize) -> usize 
     (pairs * copies).div_ceil(per_sheet).max(1) * 2
 }
 
+/// Sheets come as front/back pairs (duplex, or a sheetwise booklet).
+pub fn two_sided(s: &Settings) -> bool {
+    if s.layout_mode == LayoutMode::SaddleStitch {
+        s.booklet_print_as == 0
+    } else {
+        s.duplex
+    }
+}
+
+/// `IsBack`: is this output sheet the back of a pair?
+pub fn is_back(s: &Settings, sheet_index: usize) -> bool {
+    sheet_index % 2 == 1 && two_sided(s)
+}
+
 /// Order in which the sheets are written to the PDF ("Sheet order in the PDF").
 pub fn sheet_order(s: &Settings, sheets: usize) -> Vec<usize> {
     let all: Vec<usize> = (0..sheets).collect();
-    if !s.duplex || s.sheet_order == 0 || sheets < 2 {
+    if !two_sided(s) || s.sheet_order == 0 || sheets < 2 {
         return all;
     }
     let fronts: Vec<usize> = all.iter().copied().filter(|i| i % 2 == 0).collect();
@@ -492,6 +544,9 @@ pub fn place_sheet(
     sheet_index: usize,
     g: &Geometry,
 ) -> Vec<PlacedPage> {
+    if s.layout_mode == LayoutMode::SaddleStitch {
+        return booklet_slots(page_sizes, s, sheet_index, g);
+    }
     let mut out = Vec::new();
     let page_count = page_sizes.len();
     let per_sheet = g.per_sheet;
@@ -618,6 +673,146 @@ pub fn place_sheet(
     out
 }
 
+/// `BookletSlots`: place every cell of a folded sheet.
+fn booklet_slots(page_sizes: &[(f64, f64)], s: &Settings, sheet_index: usize, g: &Geometry) -> Vec<PlacedPage> {
+    let mut out = Vec::new();
+    let plan = booklet::Plan::for_pages(page_sizes.len(), s);
+    let print_as = s.booklet_print_as;
+    let num = if print_as == 0 { sheet_index / 2 } else { sheet_index };
+    if num >= plan.physical() {
+        return out;
+    }
+    let back_sheet = print_as == 0 && sheet_index % 2 == 1;
+    let sc = &plan.scheme;
+    for i in 0..g.copies_y {
+        for j in 0..g.copies_x {
+            for k in 0..g.rows {
+                for l in 0..g.cols {
+                    let (mut back, mut c, mut r, mut extra, mut dir) = (back_sheet, l, k, 0, 1);
+                    if print_as == 1 && l >= sc.cols {
+                        back = true;
+                        c = l - sc.cols;
+                    } else if print_as == 2 && k >= sc.rows {
+                        back = true;
+                        c = sc.cols - 1 - l;
+                        r = sc.rows - 1 - (k - sc.rows);
+                        extra = 180;
+                        dir = -1;
+                    }
+                    let cell = plan.cell(num, back, c, r);
+                    if cell.page < 1 || cell.page > page_sizes.len() {
+                        continue;
+                    }
+                    let (w, h) = match s.resize_mm {
+                        Some((w, h)) => (mm_to_pt(w), mm_to_pt(h)),
+                        None => page_sizes[cell.page - 1],
+                    };
+                    if w <= 0.0 || h <= 0.0 {
+                        continue;
+                    }
+                    let x = g.copy_x(j) + g.col_x[l] + (g.slot_w - w) / 2.0
+                        + f64::from(cell.spine_dir * dir) * booklet::creep_shift_pt(s, cell.depth, cell.of);
+                    let y = g.copy_y(i) + g.row_y[k] + (g.slot_h - h) / 2.0;
+                    let (px, py, pw, ph, pr) = g.place(x, y, w, h, back_sheet, false);
+                    let slot = if back_sheet { k * g.cols + (g.cols - 1 - l) } else { k * g.cols + l };
+                    out.push(PlacedPage {
+                        page_number: cell.page as u32,
+                        link_id: ((i * g.copies_x + j) * 1000 + slot) as i64,
+                        x: px,
+                        y: py,
+                        w: pw,
+                        h: ph,
+                        rot: (cell.rot + extra + pr) % 360,
+                        fine: 0.0,
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Black collating rectangles on the spine of every perfect-bound signature's
+/// first sheet (`DrawCollating`).
+fn collating_marks(page_count: usize, s: &Settings, sheet_index: usize, g: &Geometry) -> Vec<marks::MarkOp> {
+    if s.layout_mode != LayoutMode::SaddleStitch || !s.perfect_bound || !s.collating_marks {
+        return vec![];
+    }
+    let plan = booklet::Plan::for_pages(page_count, s);
+    let num = if s.booklet_print_as == 0 { sheet_index / 2 } else { sheet_index };
+    if num >= plan.physical() || (s.booklet_print_as == 0 && sheet_index % 2 == 1) {
+        return vec![];
+    }
+    let sh = plan.sheets[num];
+    if sh.k != 0 {
+        return vec![];
+    }
+    let Some((col, row)) = plan.outside_spine() else { return vec![] };
+    if col + 1 >= g.cols {
+        return vec![];
+    }
+    let (w, h, pad) = (mm_to_pt(2.5), mm_to_pt(6.0), mm_to_pt(3.0));
+    let room = g.slot_h - h - 2.0 * pad;
+    let off = if room > 0.0 { sh.group as f64 * h % (room + 0.001) } else { 0.0 };
+    let cx = g.col_x[col] + g.slot_w + (g.col_x[col + 1] - g.col_x[col] - g.slot_w) / 2.0;
+    let mut out = vec![];
+    for i in 0..g.copies_y {
+        for j in 0..g.copies_x {
+            let (x, y, pw, ph, _) = g.place(g.copy_x(j) + cx - w / 2.0, g.copy_y(i) + g.row_y[row] + pad + off, w, h, false, false);
+            out.push(marks::MarkOp::Patch { x, y, w: pw, h: ph, cmyk: [0.0, 0.0, 0.0, 1.0] });
+        }
+    }
+    out
+}
+
+/// "Too big for the sheet" warning for booklets (`BookletFitWarning`).
+pub fn booklet_fit_warning(src_w: f64, src_h: f64, s: &Settings) -> Option<String> {
+    if s.layout_mode != LayoutMode::SaddleStitch {
+        return None;
+    }
+    let fit = |print_as: u8| {
+        let (sheet_w, sheet_h) = sheet_dims_pt(s);
+        let sc = booklet::scheme_for(s.booklet_up);
+        let n4 = sc.cols * if print_as == 1 { 2 } else { 1 } * s.columns.max(1) as usize;
+        let n5 = sc.rows * if print_as == 2 { 2 } else { 1 } * s.rows.max(1) as usize;
+        let (w, h) = match s.resize_mm {
+            Some((w, h)) => (mm_to_pt(w), mm_to_pt(h)),
+            None => (src_w, src_h),
+        };
+        let (gx, gy) = (mm_to_pt(s.gap_mm), mm_to_pt(gap_y_of(s)));
+        let (ml, mt, mr, mb) = margins_pt(s);
+        let need_w = n4 as f64 * w + (n4 as f64 - 1.0) * gx + ml + mr;
+        let need_h = n5 as f64 * h + (n5 as f64 - 1.0) * gy + mt + mb;
+        let scale = if s.placement == Placement::TrimToPages {
+            1.0
+        } else {
+            1.0_f64.min(((sheet_w - ml - mr - (n4 as f64 - 1.0) * gx).max(0.0) / (n4 as f64 * w).max(1.0)).min((sheet_h - mt - mb - (n5 as f64 - 1.0) * gy).max(0.0) / (n5 as f64 * h).max(1.0)))
+        };
+        (scale, need_w, need_h, sheet_w, sheet_h)
+    };
+    let (scale, nw, nh, sw, sh) = fit(s.booklet_print_as);
+    if scale >= 0.97 {
+        return None;
+    }
+    let sc = booklet::scheme_for(s.booklet_up);
+    let count = sc.cols * sc.rows * if s.booklet_print_as == 0 { 1 } else { 2 } * s.columns.max(1) as usize * s.rows.max(1) as usize;
+    let n = |v: f64| format!("{:.0}", pt_to_mm(v));
+    let detail = format!("{count} pages on one side need about {} × {} mm; the sheet is {} × {} mm", n(nw), n(nh), n(sw), n(sh));
+    let result = "the pages would run off the sheet";
+    if s.booklet_print_as != 0 {
+        let advice = if fit(0).0 >= 0.97 {
+            "Choose Sheetwise (front and back on separate sides) — then it fits at 100 %."
+        } else {
+            "Choose Sheetwise, fewer pages a side, or a bigger sheet."
+        };
+        return Some(format!(
+            "⚠ {} puts the front and the back on one side: {detail}, so {result}. {advice}",
+            if s.booklet_print_as == 1 { "Turn" } else { "Tumble" }
+        ));
+    }
+    Some(format!("⚠ Too big for the sheet: {detail}, so {result}. Choose fewer pages a side or a bigger sheet."))
+}
+
 /// Everything the UI needs about one sheet.
 #[derive(Debug, Clone)]
 pub struct SheetLayout {
@@ -646,20 +841,21 @@ pub fn layout_sheet(page_sizes: &[(f64, f64)], s: &Settings, sheet_index: usize)
         })
         .collect();
     let sheets = count_sheets(page_sizes.len(), s, g.per_sheet);
-    let duplex_sheets = if s.duplex { sheets.div_ceil(2) } else { sheets };
-    let marks = marks::build(
+    let duplex_sheets = if two_sided(s) { sheets.div_ceil(2) } else { sheets };
+    let mut marks = marks::build(
         g.sheet_w,
         g.sheet_h,
         &unshifted,
         &marks::MarkJob {
-            sheet_no: if s.duplex { sheet_index / 2 + 1 } else { sheet_index + 1 },
+            sheet_no: if two_sided(s) { sheet_index / 2 + 1 } else { sheet_index + 1 },
             sheets: duplex_sheets,
-            back: s.duplex && sheet_index % 2 == 1,
+            back: is_back(s, sheet_index),
             page_count: page_sizes.len(),
             page_size_mm: (pt_to_mm(page_sizes[0].0), pt_to_mm(page_sizes[0].1)),
             s,
         },
     );
+    marks.extend(collating_marks(page_sizes.len(), s, sheet_index, &g));
     Ok(SheetLayout {
         sheet_w: g.sheet_w,
         sheet_h: g.sheet_h,
@@ -676,7 +872,7 @@ fn apply_press_shift(pages: &mut [PlacedPage], s: &Settings, sheet_index: usize,
     if s.press_x_mm == 0.0 && s.press_y_mm == 0.0 && s.press_rot_deg == 0.0 {
         return (0.0, 0.0, 0.0);
     }
-    let back = s.duplex && sheet_index % 2 == 1;
+    let back = is_back(s, sheet_index);
     let applies = match s.press_target {
         1 => !back,
         2 => back,
@@ -687,7 +883,7 @@ fn apply_press_shift(pages: &mut [PlacedPage], s: &Settings, sheet_index: usize,
     }
     let (mut dx, mut dy, mut rot) = (mm_to_pt(s.press_x_mm), mm_to_pt(s.press_y_mm), s.press_rot_deg);
     if s.press_target == 0 && back {
-        if s.tumble_back {
+        if s.tumble_back && s.layout_mode != LayoutMode::SaddleStitch {
             dy = -dy;
         } else {
             dx = -dx;
@@ -1044,6 +1240,63 @@ mod tests {
         let s = grid("DRW", true, false);
         let p = pages(8);
         assert_eq!(page_numbers(&layout_sheet(&p, &s, 0).unwrap()), vec![3, 1, 7, 5]);
+    }
+}
+
+#[cfg(test)]
+mod booklet_layout_tests {
+    use super::*;
+
+    fn a5s(n: usize) -> Vec<(f64, f64)> {
+        vec![(419.5, 595.3); n]
+    }
+
+    fn booklet() -> Settings {
+        Settings { layout_mode: LayoutMode::SaddleStitch, sheet_width_mm: 297.0, sheet_height_mm: 210.0, landscape: true, ..Settings::default() }
+    }
+
+    fn nums(l: &SheetLayout) -> Vec<u32> {
+        let mut p = l.pages.clone();
+        p.sort_by(|a, b| a.x.partial_cmp(&b.x).unwrap());
+        p.iter().map(|x| x.page_number).collect()
+    }
+
+    #[test]
+    fn eight_page_booklet_makes_four_sheets_in_pairs() {
+        let (s, p) = (booklet(), a5s(8));
+        let g = sheet_geometry(p[0].0, p[0].1, &s).unwrap();
+        assert_eq!(count_sheets(8, &s, g.per_sheet), 4);
+        assert_eq!(nums(&layout_sheet(&p, &s, 0).unwrap()), vec![8, 1]);
+        assert_eq!(nums(&layout_sheet(&p, &s, 1).unwrap()), vec![2, 7]);
+        assert_eq!(nums(&layout_sheet(&p, &s, 2).unwrap()), vec![6, 3]);
+        assert_eq!(nums(&layout_sheet(&p, &s, 3).unwrap()), vec![4, 5]);
+    }
+
+    #[test]
+    fn sheetwise_booklet_marks_odd_sheets_as_backs() {
+        let s = booklet();
+        assert!(!is_back(&s, 0) && is_back(&s, 1));
+        let turn = Settings { booklet_print_as: 1, ..booklet() };
+        assert!(!is_back(&turn, 1));
+    }
+
+    #[test]
+    fn creep_moves_inner_sheets_toward_the_spine_edge() {
+        let (mut s, p) = (booklet(), a5s(8));
+        let base = layout_sheet(&p, &s, 2).unwrap().pages[0].x;
+        s.creep_mm = 0.5;
+        let moved = layout_sheet(&p, &s, 2).unwrap().pages[0].x;
+        assert!((moved - base).abs() > 0.1);
+        let outer = layout_sheet(&p, &s, 0).unwrap().pages[0].x;
+        s.creep_mm = 0.0;
+        assert!((outer - layout_sheet(&p, &s, 0).unwrap().pages[0].x).abs() < 1e-9);
+    }
+
+    #[test]
+    fn too_big_for_the_sheet_warns() {
+        let s = Settings { sheet_width_mm: 210.0, sheet_height_mm: 148.0, ..booklet() };
+        assert!(booklet_fit_warning(419.5, 595.3, &s).is_some());
+        assert!(booklet_fit_warning(419.5, 595.3, &booklet()).is_none());
     }
 }
 

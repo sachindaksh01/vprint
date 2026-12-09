@@ -471,6 +471,21 @@ mod tests {
     }
 
     #[test]
+    fn booklet_export_writes_front_and_back_sheets() {
+        let s = Settings {
+            layout_mode: crate::impose::LayoutMode::SaddleStitch,
+            sheet_width_mm: 297.0,
+            sheet_height_mm: 210.0,
+            landscape: true,
+            ..Settings::default()
+        };
+        let out = std::env::temp_dir().join("unikit_booklet_demo.pdf");
+        let sum = impose_to_file(&source(8, 148.0, 210.0), &s, &out).unwrap();
+        assert_eq!(sum.sheets_written, 4);
+        assert_eq!(Source::load(&out).unwrap().page_count(), 4);
+    }
+
+    #[test]
     fn output_round_trips_through_disk() {
         let dir = std::env::temp_dir().join("unikit_impose_roundtrip.pdf");
         let sum = impose_to_file(&source(3, 210.0, 297.0), &two_up(), &dir).unwrap();

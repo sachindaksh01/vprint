@@ -6,7 +6,7 @@ Dock tiles / modules in `MainWindow.xaml`, with the source files that implement 
 |---|---|---|
 | N-up | ImpositionEngine, ImpositionSettings, PageSteps, SheetMarks | **done** |
 | Cut stack | ImpositionEngine (`CutUnit`, flows DRW…WRD, RTL, BTU) | **done** (engine + flow UI) |
-| Booklet (saddle / perfect, creep, signatures) | BookletPlan, Folding, FoldRig(s), RigPanel | engine settings stubbed, no UI |
+| Booklet (saddle / perfect, creep, signatures) | BookletPlan, Folding, FoldRig(s), RigPanel | **done** (2–32 up, perfect bound, turn/tumble, creep, RTL, blanks, collating marks); FoldRig/RigPanel not ported |
 | Side Bind | SideBind, SideBindSettings | – |
 | Dutch cut (GangUp mode) | ImpositionEngine (`FillSheet` rotated packing) | – |
 | Gang up (different designs, quantities) | GangDesign, GangInput, GangPlacement, GangRender, GangRun | – |
