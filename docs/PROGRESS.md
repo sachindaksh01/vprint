@@ -15,7 +15,7 @@ binary/source for reference (`docs/recovered-printji/`).
 
 | # | Tool | Status |
 |---|---|---|
-| 1 | N-up | ✅ done: layout math, real PDF output, wired to Tauri + React UI |
+| 1 | N-up | ✅ done + UI-tested live in the real app window |
 | 2 | Cut & Stack | ⬜ not started (shares engine with N-up — same `LayoutMode`) |
 | 3 | Booklet (saddle-stitch) | ⬜ not started |
 | 4 | Side Bind | ⬜ not started |
@@ -47,6 +47,12 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done (Rust, tested, wired to 
 
 ## Session log (newest first)
 
+- **2026-12-09**: Actually ran the UniKit app (`npm run tauri dev`) and drove
+  the N-up tool end to end with computer-use (file picker → form → Impose →
+  save dialog) — not just code review. Result banner showed
+  "3 source page(s) → 3 sheet(s), cell 93.5 × 137.0 mm." and the real saved
+  PDF was rendered to PNG with Ghostscript to confirm it visually. N-up is
+  now confirmed working in the actual shipped app, not just in tests.
 - **2026-12-09**: N-up wired to the UI end to end. Tauri command `impose_nup`
   (`apps/desktop/src-tauri/src/lib.rs`) calls the new
   `unikit_pdf::impose::render::impose_file()` (loads a PDF path, auto-detects
