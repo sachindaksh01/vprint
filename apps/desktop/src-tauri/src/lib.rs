@@ -60,6 +60,8 @@ struct NUpArgs {
     job_name: String,
     job_date: String,
     job_time: String,
+    resize_mm: Option<(f64, f64)>,
+    die_marks: bool,
 }
 
 impl Default for NUpArgs {
@@ -100,6 +102,8 @@ impl Default for NUpArgs {
             job_name: String::new(),
             job_date: String::new(),
             job_time: String::new(),
+            resize_mm: None,
+            die_marks: false,
         }
     }
 }
@@ -146,6 +150,8 @@ impl From<NUpArgs> for Settings {
             job_name: a.job_name,
             job_date: a.job_date,
             job_time: a.job_time,
+            resize_mm: a.resize_mm,
+            die_marks: a.die_marks,
             ..Settings::default()
         }
     }

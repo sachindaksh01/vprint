@@ -498,7 +498,7 @@ fn text(c: &mut Ctx, m: &MarkSpec, job: &MarkJob) {
 
 pub fn build(sw: f64, sh: f64, pages: &[PlacedPage], job: &MarkJob) -> Vec<MarkOp> {
     let s = job.s;
-    if s.marks.is_empty() || pages.is_empty() {
+    if pages.is_empty() || (s.marks.is_empty() && !s.die_marks) {
         return vec![];
     }
     let prints = |m: &MarkSpec| m.on && !(m.print_on == 1 && job.back) && !(m.print_on == 2 && !job.back);
@@ -536,6 +536,12 @@ pub fn build(sw: f64, sh: f64, pages: &[PlacedPage], job: &MarkJob) -> Vec<MarkO
             "bar" => bar(&mut c, m),
             "text" => text(&mut c, m, job),
             _ => {} // gap, perf, fold, code and pic are not built yet
+        }
+    }
+    if s.die_marks {
+        let (r, inset) = (p(2.5), p(12.5));
+        for (x, y) in [(inset, inset), (sw - inset, inset), (inset, sh - inset), (sw - inset, sh - inset)] {
+            c.ops.push(MarkOp::Circle { cx: x, cy: y, r, w: 0.25, fill: true, col: INK_CMYK[1] });
         }
     }
     c.ops
@@ -669,6 +675,14 @@ mod tests {
             MarkOp::Text { text, .. } => assert_eq!(text, "card · Sheet 1 of 3 · Front · 2026-12-09"),
             o => panic!("{o:?}"),
         }
+    }
+
+    #[test]
+    fn die_cutter_dots_sit_in_the_four_corners() {
+        let s = Settings { die_marks: true, ..Settings::default() };
+        let ops = run(&s, 600.0, 800.0, &[page(200.0, 300.0, 200.0, 200.0)]);
+        assert_eq!(ops.len(), 4);
+        assert!(matches!(&ops[0], MarkOp::Circle { cx, cy, .. } if (*cx - p(12.5)).abs() < 1e-9 && (*cy - p(12.5)).abs() < 1e-9));
     }
 
     #[test]

@@ -111,6 +111,8 @@ pub struct Settings {
     pub job_name: String,
     pub job_date: String,
     pub job_time: String,
+    /// Vulcan die-cutter camera dots: four 5 mm dots, 12.5 mm in from each corner.
+    pub die_marks: bool,
 }
 
 impl Default for Settings {
@@ -155,6 +157,7 @@ impl Default for Settings {
             job_name: String::new(),
             job_date: String::new(),
             job_time: String::new(),
+            die_marks: false,
         }
     }
 }

@@ -5,6 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Card, Check, Expander, Num, Seg, Switch, clamp, fmt } from '../ui'
 import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Mark } from '../marks'
 import { PresetsDialog } from '../presets'
+import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
@@ -63,6 +64,8 @@ interface Args {
   jobName: string
   jobDate: string
   jobTime: string
+  resizeMm: [number, number] | null
+  dieMarks: boolean
 }
 
 const DEFAULTS: Args = {
@@ -100,6 +103,8 @@ const DEFAULTS: Args = {
   jobName: '',
   jobDate: new Date().toLocaleDateString('en-CA'),
   jobTime: new Date().toTimeString().slice(0, 5),
+  resizeMm: null,
+  dieMarks: false,
 }
 
 interface Summary {
@@ -369,7 +374,9 @@ export default function NUpTool() {
   const [stepMenu, setStepMenu] = useState(false)
   const [thumbs, setThumbs] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
-  const [dialog, setDialog] = useState<null | 'presets' | { marks: number; add?: boolean }>(null)
+  const [dialog, setDialog] = useState<null | 'presets' | 'global' | { marks: number; add?: boolean }>(null)
+  const [g, setG] = useState<GlobalCfg>(loadGlobal())
+  const [findings, setFindings] = useState<string[] | null>(null)
   const [dragOver, setDragOver] = useState(false)
 
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -518,10 +525,10 @@ export default function NUpTool() {
     return () => off?.()
   }, [loadPath])
 
-  const exportPdf = useCallback(async () => {
+  const doExport = useCallback(async () => {
     if (!doc) return
     const base = doc.name.replace(/\.pdf$/i, '')
-    const out = await save({ defaultPath: `${base}-imposed.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    const out = await save({ defaultPath: exportName(g, base), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
     if (!out) return
     setBusy(true)
     try {
@@ -532,7 +539,35 @@ export default function NUpTool() {
     } finally {
       setBusy(false)
     }
-  }, [doc, a])
+  }, [doc, a, g])
+
+  const exportPdf = useCallback(async () => {
+    if (!doc) return
+    const found: string[] = []
+    const c = g.checks
+    if (c.sizes) {
+      const sz = new Set(doc.sizesPt.map(([w, h]) => `${Math.round(w)}x${Math.round(h)}`))
+      if (sz.size > 1) found.push(`The file has ${sz.size} different page sizes.`)
+    }
+    if ((c.slot || c.off) && summary && !summary.error) {
+      let slot = 0
+      let off = 0
+      for (let i = 0; i < Math.min(summary.sheetCount, 300); i++) {
+        const sh = await invoke<SheetData>('nup_sheet', { sizesPt: doc.sizesPt, args: a, sheetIndex: i })
+        for (const p of sh.pages) {
+          const [sw, shh] = doc.sizesPt[p.page - 1] ?? [0, 0]
+          const turned = p.rot === 90 || p.rot === 270
+          const [w, h] = turned ? [shh, sw] : [sw, shh]
+          if (w - p.w > 0.5 || h - p.h > 0.5) slot++
+          if (p.x < -0.5 || p.y < -0.5 || p.x + p.w > sh.sheetWidthPt + 0.5 || p.y + p.h > sh.sheetHeightPt + 0.5) off++
+        }
+      }
+      if (c.slot && slot) found.push(`${slot} page(s) are bigger than their slot — their edges reach into the neighbours.`)
+      if (c.off && off) found.push(`${off} page(s) run off the sheet.`)
+    }
+    if (found.length) return setFindings(found)
+    doExport()
+  }, [doc, a, g, summary, doExport])
 
   const fill = useCallback(async () => {
     if (!doc) return flash('Open a PDF first.')
@@ -586,7 +621,7 @@ export default function NUpTool() {
               </div>
               {bw >= 4 && bh >= 4 && (
                 <div className="frame" style={{ left: p.x * scale, top: p.y * scale, width: bw, height: bh, transform: `rotate(${p.fine}deg)` }}>
-                  <b style={{ fontSize: clamp(minPx * 0.22 * 1.4, 12, 110) }}>{p.page}</b>
+                  {g.ovShow && <b style={{ fontSize: clamp(minPx * 0.22 * (g.ovScale / 100), 12, 110 * (g.ovScale / 140)) }}>{p.page}</b>}
                   {minPx > 60 && (
                     <small style={{ fontSize: clamp(12 * 1.4, 10, 30) }}>
                       {fmt(U(p.w / PT_PER_MM))} × {fmt(U(p.h / PT_PER_MM))} {unit}
@@ -653,7 +688,7 @@ export default function NUpTool() {
         <div className="spacer" data-tauri-drag-region />
         <button className="help" title="How to use PrintJi" style={{ width: 22, height: 22 }}>?</button>
         <button className="menu" style={{ marginLeft: 10 }} onClick={() => setDialog({ marks: 0 })}>{a.marks.filter((m) => m.on).length > 0 ? `Marks · ${a.marks.filter((m) => m.on).length} on` : 'Marks'} ▾</button>
-        <button className="menu" title="Rules for every module — resize pages, page numbers, export names, die-cutter marks" onClick={() => flash("Global settings aren't built in UniKit yet.")}>Global settings ▾</button>
+        <button className="menu" title="Rules for every module — resize pages, page numbers, export names, die-cutter marks" onClick={() => setDialog('global')}>Global settings ▾</button>
         <div className="navyseg" title="Units">
           {(['mm', 'cm', 'in', 'pt'] as Unit[]).map((u) => (
             <button key={u} className={u === unit ? 'on' : ''} onClick={() => setUnit(u)}>{u === 'in' ? 'inch' : u}</button>
@@ -668,6 +703,33 @@ export default function NUpTool() {
         </div>
       </div>
       {menu && <div style={{ position: 'fixed', inset: 0, zIndex: 15 }} onClick={() => setMenu(null)} />}
+      {dialog === 'global' && (
+        <GlobalDialog
+          cfg={g}
+          onCfg={(n) => { setG(n); saveGlobal(n) }}
+          resize={a.resizeMm}
+          onResize={(r) => set('resizeMm', r)}
+          dieMarks={a.dieMarks}
+          onDie={(v) => set('dieMarks', v)}
+          unit={unit}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {findings && (
+        <>
+          <div className="scrim" onClick={() => setFindings(null)} />
+          <div className="pdlg" style={{ width: 460, top: 120 }}>
+            <div style={{ padding: '20px 24px 8px', fontSize: 17, fontWeight: 600 }}>Check before export</div>
+            <div style={{ padding: '0 24px', fontSize: 13 }}>
+              {findings.map((f) => <div key={f} style={{ padding: '6px 0' }}>• {f}</div>)}
+            </div>
+            <div className="mfoot" style={{ marginTop: 14 }}>
+              <button className="btn" style={{ height: 30 }} onClick={() => setFindings(null)}>Back to the layout</button>
+              <button className="btn primary" style={{ height: 30 }} onClick={() => { setFindings(null); doExport() }}>Export anyway</button>
+            </div>
+          </div>
+        </>
+      )}
       {dialog === 'presets' && (
         <PresetsDialog
           current={() => ({ ...a, jobName: '', marks: a.marks, steps })}
