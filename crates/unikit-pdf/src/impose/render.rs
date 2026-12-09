@@ -400,7 +400,7 @@ pub fn impose_to_file(source: &Source, s: &Settings, out: &Path) -> Result<Impos
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::impose::marks::MarkSpec;
     use crate::impose::{PT_PER_MM, mm_to_pt};

@@ -9,7 +9,7 @@ Dock tiles / modules in `MainWindow.xaml`, with the source files that implement 
 | Booklet (saddle / perfect, creep, signatures) | BookletPlan, Folding, FoldRig(s), RigPanel | **done** (2–32 up, perfect bound, turn/tumble, creep, RTL, blanks, collating marks); FoldRig/RigPanel not ported |
 | Side Bind | SideBind, SideBindSettings | – |
 | Dutch cut (GangUp mode) | ImpositionEngine (`FillSheet` rotated packing) | – |
-| Gang up (different designs, quantities) | GangDesign, GangInput, GangPlacement, GangRender, GangRun | – |
+| Gang up (different designs, quantities) | GangDesign, GangInput, GangPlacement, GangRender, GangRun | **done** (manual + auto quantities, rotate, margin/gap; no pictures, no die corners) |
 | Plate (offset/CTP) | PlateDesign, PlateLayout, PlateMarks, PlatePiece, PlatePress, PlateRender, PlateScheme, PlateTurn, PlateInk | – |
 | Press Check (preflight) | PressCheck, PressEngine, Preflight, MarkReport | – |
 | VDP (variable data) | VdpEngine, VdpData, VdpField, VdpJob, VdpDupes | – |

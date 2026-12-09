@@ -26,6 +26,9 @@ fn list_categories() -> Vec<Category> {
 #[serde(rename_all = "camelCase", default)]
 struct NUpArgs {
     cut_stack: bool,
+    gang: bool,
+    gang_qty: Vec<i32>,
+    gang_auto: bool,
     booklet: bool,
     booklet_up: i32,
     perfect_bound: bool,
@@ -84,6 +87,9 @@ impl Default for NUpArgs {
         let d = Settings::default();
         NUpArgs {
             cut_stack: false,
+            gang: false,
+            gang_qty: Vec::new(),
+            gang_auto: false,
             booklet: false,
             booklet_up: 2,
             perfect_bound: false,
@@ -141,7 +147,11 @@ impl Default for NUpArgs {
 impl From<NUpArgs> for Settings {
     fn from(a: NUpArgs) -> Self {
         Settings {
-            layout_mode: if a.booklet {
+            gang_qty: a.gang_qty,
+            gang_auto: a.gang_auto,
+            layout_mode: if a.gang {
+                LayoutMode::GangUp
+            } else if a.booklet {
                 LayoutMode::SaddleStitch
             } else if a.cut_stack {
                 LayoutMode::CutStack
@@ -224,6 +234,26 @@ fn inspect_pdf(path: String) -> Result<SourceInfoDto, String> {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct GangDoc {
+    path: String,
+    page_count: usize,
+    sizes_pt: Vec<(f64, f64)>,
+}
+
+/// Joins the first page of each design PDF into one working file (page n =
+/// design n); the sheet is then built from that file like any other job.
+#[tauri::command]
+fn gang_merge(paths: Vec<String>) -> Result<GangDoc, String> {
+    let list: Vec<std::path::PathBuf> = paths.iter().map(std::path::PathBuf::from).collect();
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let out = std::env::temp_dir().join(format!("unikit_gang_{stamp}.pdf"));
+    unikit_pdf::impose::gang::merge_first_pages(&list, &out).map_err(|e| e.to_string())?;
+    let src = Source::load(&out).map_err(|e| e.to_string())?;
+    Ok(GangDoc { path: out.to_string_lossy().into_owned(), page_count: src.page_count(), sizes_pt: src.sizes })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct SummaryDto {
     sheet_count: usize,
     per_sheet: usize,
@@ -233,6 +263,7 @@ struct SummaryDto {
     error: Option<String>,
     booklet: Option<unikit_pdf::impose::booklet::Summary>,
     booklet_warning: Option<String>,
+    gang: Option<unikit_pdf::impose::gang::Summary>,
 }
 
 /// Everything the status bar and sheet navigator need; never fails (an
@@ -251,6 +282,7 @@ fn nup_summary(sizes_pt: Vec<(f64, f64)>, args: NUpArgs) -> SummaryDto {
             error: None,
             booklet: (s.layout_mode == LayoutMode::SaddleStitch).then(|| unikit_pdf::impose::booklet::summary(sizes_pt.len(), &s)),
             booklet_warning: unikit_pdf::impose::booklet_fit_warning(first.0, first.1, &s),
+            gang: (s.layout_mode == LayoutMode::GangUp).then(|| unikit_pdf::impose::gang::summary(&sizes_pt, &s)),
         },
         Err(e) => SummaryDto {
             sheet_count: 0,
@@ -261,6 +293,7 @@ fn nup_summary(sizes_pt: Vec<(f64, f64)>, args: NUpArgs) -> SummaryDto {
             error: Some(e.to_string()),
             booklet: None,
             booklet_warning: None,
+            gang: None,
         },
     }
 }
@@ -390,6 +423,7 @@ pub fn run() {
             list_categories,
             impose_nup,
             inspect_pdf,
+            gang_merge,
             nup_summary,
             nup_sheet,
             nup_fill,

@@ -31,6 +31,9 @@ const SHEETS: [string, number, number][] = [
 
 interface Args {
   cutStack: boolean
+  gang: boolean
+  gangQty: number[]
+  gangAuto: boolean
   booklet: boolean
   bookletUp: number
   perfectBound: boolean
@@ -85,6 +88,9 @@ interface Args {
 
 const DEFAULTS: Args = {
   cutStack: false,
+  gang: false,
+  gangQty: [],
+  gangAuto: false,
   booklet: false,
   bookletUp: 2,
   perfectBound: false,
@@ -146,6 +152,7 @@ interface Summary {
   error: string | null
   booklet: { padded: number; blanks: number; physical: number; signatures: number; sigSheets: number; perSheet: number; folds: string; plates: number } | null
   bookletWarning: string | null
+  gang: { placed: number; wanted: number; counts: [number, number][]; runLength: number; percentUsed: number } | null
 }
 interface Step {
   kind: string
@@ -489,6 +496,30 @@ export default function NUpTool() {
     })
   }, [neededPages, thumbs, doc])
 
+  const [designs, setDesigns] = useState<{ path: string; name: string }[]>([])
+  const mergeDesigns = async (list: { path: string; name: string }[]) => {
+    if (list.length === 0) { setDesigns([]); setSrc(null); return }
+    try {
+      const r = await invoke<{ path: string; pageCount: number; sizesPt: [number, number][] }>('gang_merge', { paths: list.map((d) => d.path) })
+      setDesigns(list)
+      setA((p) => ({ ...p, gangQty: list.map((_, i) => p.gangQty[i] ?? 1), jobName: 'Gang up', jobDate: new Date().toLocaleDateString('en-CA'), jobTime: new Date().toTimeString().slice(0, 5) }))
+      setCur(0)
+      setSrc({ path: r.path, name: 'Gang up', sizesPt: r.sizesPt })
+    } catch (e) {
+      flash(String(e))
+    }
+  }
+  const addDesigns = async () => {
+    const picked = await open({ multiple: true, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    const paths = Array.isArray(picked) ? picked : typeof picked === 'string' ? [picked] : []
+    if (paths.length === 0) return
+    await mergeDesigns([...designs, ...paths.map((p) => ({ path: p, name: p.split(/[\\/]/).pop() ?? p }))])
+  }
+  const removeDesign = async (i: number) => {
+    setA((p) => ({ ...p, gangQty: p.gangQty.filter((_, k) => k !== i) }))
+    await mergeDesigns(designs.filter((_, k) => k !== i))
+  }
+
   const flash = (text: string) => {
     setNote({ text, at: Date.now() })
     setTimeout(() => setTick((t) => t + 1), 8100)
@@ -533,9 +564,11 @@ export default function NUpTool() {
   }, [])
 
   const openPdf = useCallback(async () => {
+    if (a.gang) { await addDesigns(); return }
     const picked = await open({ multiple: false, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
     if (typeof picked === 'string') loadPath(picked)
-  }, [loadPath])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadPath, a.gang, designs])
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -617,13 +650,18 @@ export default function NUpTool() {
     flash(`Fill sheet: ${r.rows} × ${r.columns} = ${r.count}-up${r.rotated ? ' (pages turned 90°)' : ''}`)
   }, [doc, a])
 
-  const twoSided = a.booklet ? a.bookletPrintAs === 0 : a.duplex
+  const nupish = !a.booklet && !a.gang
+  const twoSided = a.gang ? false : a.booklet ? a.bookletPrintAs === 0 : a.duplex
   const statusText = (() => {
     if (note && Date.now() - note.at < 8000) return note.text
     if (!doc) return 'Open a PDF to begin.'
     if (!summary) return ''
     if (summary.error) return summary.error
     const pct = summary.percentUsed != null ? `  ·  ${summary.percentUsed}% of the sheet used` : ''
+    if (a.gang && summary.gang) {
+      const g = summary.gang
+      return `${designs.length} design(s)  ·  ${g.placed} piece(s) on one sheet  ·  ${g.percentUsed}% of the sheet used${a.gangAuto && g.runLength > 1 ? `  ·  print ${g.runLength} sheets` : ''}`
+    }
     if (a.booklet && summary.booklet) {
       const b = summary.booklet
       const n = doc.sizesPt.length
@@ -806,16 +844,17 @@ export default function NUpTool() {
 
       <div className="dock">
         {DOCK.map(([label, k, tip]) => {
-          const on = (k === 'nup' && !a.cutStack && !a.booklet) || (k === 'cut' && a.cutStack && !a.booklet) || (k === 'book' && a.booklet)
+          const on = (k === 'nup' && !a.cutStack && !a.booklet && !a.gang) || (k === 'cut' && a.cutStack) || (k === 'book' && a.booklet) || (k === 'gang' && a.gang)
           return (
             <button
               key={k}
               className={`tile${on ? ' on' : ''}`}
               title={tip}
               onClick={() => {
-                if (k === 'nup') setA((p) => ({ ...p, cutStack: false, booklet: false }))
-                else if (k === 'cut') setA((p) => ({ ...p, cutStack: true, booklet: false }))
-                else if (k === 'book') setA((p) => ({ ...p, booklet: true, cutStack: false }))
+                if (k === 'nup') setA((p) => ({ ...p, cutStack: false, booklet: false, gang: false }))
+                else if (k === 'cut') setA((p) => ({ ...p, cutStack: true, booklet: false, gang: false }))
+                else if (k === 'book') setA((p) => ({ ...p, booklet: true, cutStack: false, gang: false }))
+                else if (k === 'gang') setA((p) => ({ ...p, gang: true, booklet: false, cutStack: false }))
                 else flash(`${label} isn't built in UniKit yet.`)
               }}
             >
@@ -904,6 +943,37 @@ export default function NUpTool() {
           </Card>
 
           <Card title="Layout" help="N-up: repeat the pages in a grid of rows × columns on each sheet.">
+            {a.gang && (
+              <>
+                <div className="note">
+                  <b>Gang up — different designs, one sheet</b>
+                  <div>Add each design with the quantity you need; they share one sheet with straight cuts.</div>
+                </div>
+                <div className="lbl">Quantity mode</div>
+                <Seg value={a.gangAuto ? 1 : 0} options={[[0, 'Manual'], [1, 'Auto']]} onChange={(v) => set('gangAuto', v === 1)} />
+                <div className="hint">{a.gangAuto ? 'Auto: type how many you need in all; the sheet is filled in that proportion.' : 'Manual: set how many of each design go on the sheet.'}</div>
+                <button className="btn tall wide" style={{ margin: '8px 0' }} onClick={addDesigns}>+ Add design</button>
+                {designs.length === 0 && <div className="hint">No designs yet — click + Add design.</div>}
+                {designs.map((d, i) => (
+                  <div key={d.path + i} className="gangrow">
+                    <div className="gname" title={d.path}>{i + 1}. {d.name}</div>
+                    <div className="gsize">{doc?.sizesPt[i] ? `${fmt(doc.sizesPt[i][0] / PT_PER_MM)} × ${fmt(doc.sizesPt[i][1] / PT_PER_MM)} mm` : ''}</div>
+                    <div className="gqty">
+                      <Num int value={a.gangQty[i] ?? 1} min={0} max={100000} onChange={(v) => setA((p) => { const q = [...p.gangQty]; q[i] = v; return { ...p, gangQty: q } })} />
+                      <button className="btn" title="Remove" onClick={() => removeDesign(i)}>✕</button>
+                    </div>
+                    {summary?.gang && <div className="gsize">{a.gangAuto ? `${summary.gang.counts[i]?.[0] ?? 0} on the sheet` : `${summary.gang.counts[i]?.[0] ?? 0} of ${summary.gang.counts[i]?.[1] ?? 0} fit`}</div>}
+                  </div>
+                ))}
+                {summary?.gang && designs.length > 0 && (
+                  <div className="note" style={{ marginTop: 6 }}>
+                    {summary.gang.placed} pieces on the sheet · {summary.gang.percentUsed}% used
+                    {a.gangAuto && summary.gang.runLength > 1 ? ` · print ${summary.gang.runLength} sheets to get every quantity` : ''}
+                    {!a.gangAuto && summary.gang.placed < summary.gang.wanted ? ` · ${summary.gang.wanted - summary.gang.placed} don't fit` : ''}
+                  </div>
+                )}
+              </>
+            )}
             {a.booklet && (
               <>
                 <div className="note">
@@ -930,20 +1000,20 @@ export default function NUpTool() {
                 <Check on={a.blanksInMiddle} onChange={(v) => set('blanksInMiddle', v)}>Blank pages in the middle, not at the end</Check>
               </>
             )}
-            {!a.booklet && (
+            {!a.booklet && !a.gang && (
               <>
                 <button className="btn primary tall wide" onClick={fill}>Fill sheet — best fit</button>
                 <div className="hint">Works out how many fit and sets rows × columns for you.</div>
                 <Check on={a.rotatePages} onChange={(v) => set('rotatePages', v)}>Turn pieces 90°</Check>
               </>
             )}
-            <div className="grid2" style={{ marginTop: 8 }}>
+            {!a.gang && <div className="grid2" style={{ marginTop: 8 }}>
               <div><div className="lbl">Rows</div><Num int value={a.rows} min={1} max={50} onChange={(v) => set('rows', v)} /></div>
               <div><div className="lbl">Columns</div><Num int value={a.columns} min={1} max={50} onChange={(v) => set('columns', v)} /></div>
-            </div>
+            </div>}
             <div className="grid2">
               <div><div className="lbl">Space across ({unit})</div><Num value={U(a.gapMm)} max={U(500)} step={step} onChange={(v) => set('gapMm', M(v))} /></div>
-              <div><div className="lbl">Space down ({unit})</div><Num value={U(a.gapYMm ?? a.gapMm)} max={U(500)} step={step} onChange={(v) => set('gapYMm', M(v))} /></div>
+              {!a.gang && <div><div className="lbl">Space down ({unit})</div><Num value={U(a.gapYMm ?? a.gapMm)} max={U(500)} step={step} onChange={(v) => set('gapYMm', M(v))} /></div>}
             </div>
             <div className="lbl">Edge margin ({unit})</div>
             <Num value={U(a.marginMm)} max={U(500)} step={step} onChange={(v) => set('marginMm', M(v))} />
@@ -962,8 +1032,8 @@ export default function NUpTool() {
                 <Check on={a.cutBottomToTop} onChange={(v) => set('cutBottomToTop', v)}>Bottom to top</Check>
               </>
             )}
-            {!a.booklet && <div className="lbl">Copies</div>}
-            {!a.booklet && <Num int value={a.copies} min={1} max={1000} onChange={(v) => set('copies', v)} />}
+            {nupish && <div className="lbl">Copies</div>}
+            {nupish && <Num int value={a.copies} min={1} max={1000} onChange={(v) => set('copies', v)} />}
             {a.booklet && (
               <Expander title="Thick paper (creep)">
                 <div className="lbl">Paper thickness (mm)</div>
@@ -975,7 +1045,7 @@ export default function NUpTool() {
                 <div className="hint">{a.creepTotalMm > 0 ? `The innermost sheet's pages move ${a.creepTotalMm} mm; the others in steps toward the outside.` : 'Inner pages shift toward the spine so margins stay even after the fore-edge trim. Leave 0 for thin booklets.'}</div>
               </Expander>
             )}
-            {!a.booklet && <Expander title="More layout">
+            {nupish && <Expander title="More layout">
               <div className="lbl">Gaps one by one, across (mm)</div>
               <input className="field" value={a.gapList} onChange={(e) => set('gapList', e.target.value)} />
               <div className="hint">Empty = all the same. e.g. 4 4 8 4 4</div>
@@ -997,7 +1067,7 @@ export default function NUpTool() {
             </Expander>}
           </Card>
 
-          {!a.booklet && <Card title="Printing sides" help="One side = simplex · Both sides = duplex (front and back)">
+          {nupish && <Card title="Printing sides" help="One side = simplex · Both sides = duplex (front and back)">
             <Seg value={a.duplex ? 1 : 0} options={[[0, 'One side'], [1, 'Both sides']]} onChange={(v) => set('duplex', v === 1)} />
             <div className="hint">One side = simplex · Both sides = duplex (front and back)</div>
             {a.duplex && (
@@ -1068,8 +1138,8 @@ export default function NUpTool() {
                   <div className="whead">
                     <div className="wtile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" strokeWidth="1.7"><rect x="3.5" y="3.5" width="17" height="17" rx="2" /><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17" /></svg></div>
                     <div>
-                      <div className="wt1">{a.booklet ? 'Booklet — stitched or glued' : a.cutStack ? 'Cut stack' : 'N-up imposition'}</div>
-                      <div className="wt2">{a.booklet ? 'Pages fold into ready signatures — 4, 8, 16, 32 or 64 pages a sheet.' : a.cutStack ? 'Print, stack, cut — every pile comes out already in page order.' : 'Repeat one design across the sheet, ready to print and cut.'}</div>
+                      <div className="wt1">{a.gang ? 'Gang up — many designs, one sheet' : a.booklet ? 'Booklet — stitched or glued' : a.cutStack ? 'Cut stack' : 'N-up imposition'}</div>
+                      <div className="wt2">{a.gang ? 'Each design keeps its own quantity; pieces are packed and turned for you.' : a.booklet ? 'Pages fold into ready signatures — 4, 8, 16, 32 or 64 pages a sheet.' : a.cutStack ? 'Print, stack, cut — every pile comes out already in page order.' : 'Repeat one design across the sheet, ready to print and cut.'}</div>
                     </div>
                   </div>
                   <div className={`wdrop${dragOver ? ' over' : ''}`} onClick={openPdf}>
@@ -1082,7 +1152,7 @@ export default function NUpTool() {
                     </div>
                   </div>
                   <div className="wsteps">
-                    {(a.booklet ? ['Open your PDF — any page count works', 'Pick pages on each side and the binding', 'Export — the line under the note says how to fold'] : a.cutStack ? ['Open your PDF (or drag & drop it here)', 'Set Rows × Columns for your sheet', 'Export — cut piles run 1, 2, 3… by themselves'] : ['Open your PDF (or drag & drop it here)', 'Press “Fill sheet — auto” — or set Rows × Columns', 'Export the print-ready sheet']).map((t, i) => (
+                    {(a.gang ? ['Press “+ Add design” and pick your PDFs', 'Type how many of each you need', 'Export — one sheet, packed with straight cuts'] : a.booklet ? ['Open your PDF — any page count works', 'Pick pages on each side and the binding', 'Export — the line under the note says how to fold'] : a.cutStack ? ['Open your PDF (or drag & drop it here)', 'Set Rows × Columns for your sheet', 'Export — cut piles run 1, 2, 3… by themselves'] : ['Open your PDF (or drag & drop it here)', 'Press “Fill sheet — auto” — or set Rows × Columns', 'Export the print-ready sheet']).map((t, i) => (
                       <div key={t} className="wstep"><span>{i + 1}</span>{t}</div>
                     ))}
                   </div>

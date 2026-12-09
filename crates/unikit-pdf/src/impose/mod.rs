@@ -13,6 +13,7 @@
 use thiserror::Error;
 
 pub mod booklet;
+pub mod gang;
 pub mod marks;
 pub mod render;
 pub mod steps;
@@ -39,6 +40,7 @@ pub enum LayoutMode {
     NUp,
     CutStack,
     SaddleStitch,
+    GangUp,
 }
 
 /// `ScaleMode.ActualSize` is what the N-up tab always uses: pages go in at
@@ -115,6 +117,9 @@ pub struct Settings {
     pub job_time: String,
     /// Vulcan die-cutter camera dots: four 5 mm dots, 12.5 mm in from each corner.
     pub die_marks: bool,
+    /// Gang up: how many of each design (one design per source page).
+    pub gang_qty: Vec<i32>,
+    pub gang_auto: bool,
     /// Booklet: pages up on one side (2, 4, 8, 16 or 32).
     pub booklet_up: i32,
     pub perfect_bound: bool,
@@ -174,6 +179,8 @@ impl Default for Settings {
             job_date: String::new(),
             job_time: String::new(),
             die_marks: false,
+            gang_qty: Vec::new(),
+            gang_auto: false,
             booklet_up: 2,
             perfect_bound: false,
             sheets_per_signature: 1,
@@ -355,6 +362,33 @@ fn sheet_dims_pt(s: &Settings) -> (f64, f64) {
 /// first page's size in points.
 pub fn sheet_geometry(src_w: f64, src_h: f64, s: &Settings) -> Result<Geometry, ImposeError> {
     let (mut sheet_w, mut sheet_h) = sheet_dims_pt(s);
+    if s.layout_mode == LayoutMode::GangUp {
+        if sheet_w <= 0.0 || sheet_h <= 0.0 {
+            return Err(ImposeError::SheetTooSmall);
+        }
+        return Ok(Geometry {
+            sheet_w,
+            sheet_h,
+            slot_w: src_w,
+            slot_h: src_h,
+            gap_x: 0.0,
+            gap_y: 0.0,
+            block_w: sheet_w,
+            block_h: sheet_h,
+            full_w: sheet_w,
+            full_h: sheet_h,
+            origin_x: 0.0,
+            origin_y: 0.0,
+            rows: 1,
+            cols: 1,
+            copies_x: 1,
+            copies_y: 1,
+            turn: 0,
+            per_sheet: 1,
+            col_x: vec![0.0],
+            row_y: vec![0.0],
+        });
+    }
     let gap = mm_to_pt(s.gap_mm);
     let gap_y = mm_to_pt(gap_y_of(s));
     let (ml, mt, mr, mb) = margins_pt(s);
@@ -457,6 +491,9 @@ pub fn count_sheets(page_count: usize, s: &Settings, per_sheet: usize) -> usize 
         return 1;
     }
     let per_sheet = per_sheet.max(1);
+    if s.layout_mode == LayoutMode::GangUp {
+        return 1;
+    }
     if s.layout_mode == LayoutMode::SaddleStitch {
         return booklet::Plan::for_pages(page_count, s).physical() * if s.booklet_print_as != 0 { 1 } else { 2 };
     }
@@ -825,6 +862,9 @@ pub struct SheetLayout {
 }
 
 pub fn layout_sheet(page_sizes: &[(f64, f64)], s: &Settings, sheet_index: usize) -> Result<SheetLayout, ImposeError> {
+    if s.layout_mode == LayoutMode::GangUp {
+        return gang::layout_sheet(page_sizes, s);
+    }
     let first = page_sizes.first().copied().unwrap_or((0.0, 0.0));
     let g = sheet_geometry(first.0, first.1, s)?;
     let mut pages = place_sheet(page_sizes, s, sheet_index, &g);
