@@ -505,6 +505,14 @@ export default function NUpTool() {
     if (typeof picked === 'string') loadPath(picked)
   }, [loadPath])
 
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); openPdf() }
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [openPdf])
+
   // drag a PDF onto the window
   useEffect(() => {
     let off: (() => void) | undefined
@@ -952,13 +960,32 @@ export default function NUpTool() {
         </div>
 
         <div className="right">
-          <div className="canvas" ref={canvasRef}>
+          <div className={`canvas${doc ? "" : " empty-bg"}`} ref={canvasRef}>
             <div className="stage">
               {!doc ? (
-                <div className={`dropbox${dragOver ? ' over' : ''}`} onClick={openPdf}>
-                  <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" /></svg>
-                  <div className="dt">Drop a PDF here</div>
-                  <div className="ds">or click to browse</div>
+                <div className="welcome">
+                  <div className="greet">{(() => { const h = new Date().getHours(); return h < 12 ? 'GOOD MORNING' : h < 17 ? 'GOOD AFTERNOON' : 'GOOD EVENING' })()}</div>
+                  <div className="whead">
+                    <div className="wtile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" strokeWidth="1.7"><rect x="3.5" y="3.5" width="17" height="17" rx="2" /><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17" /></svg></div>
+                    <div>
+                      <div className="wt1">N-up imposition</div>
+                      <div className="wt2">Repeat one design across the sheet, ready to print and cut.</div>
+                    </div>
+                  </div>
+                  <div className={`wdrop${dragOver ? ' over' : ''}`} onClick={openPdf}>
+                    <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#c2410c" strokeWidth="1.5" strokeLinejoin="round"><path d="M6 3h8l5 5v13H6z" /><path d="M14 3v5h5" /></svg>
+                    <div className="dt">Drop a PDF here</div>
+                    <div className="row" style={{ gap: 10, justifyContent: 'center' }}>
+                      <span className="ds">or</span>
+                      <button className="wopen" onClick={(e) => { e.stopPropagation(); openPdf() }}>Open PDF</button>
+                      <span className="ds">Ctrl+O</span>
+                    </div>
+                  </div>
+                  <div className="wsteps">
+                    {['Open your PDF (or drag & drop it here)', 'Press “Fill sheet — auto” — or set Rows × Columns', 'Export the print-ready sheet'].map((t, i) => (
+                      <div key={t} className="wstep"><span>{i + 1}</span>{t}</div>
+                    ))}
+                  </div>
                 </div>
               ) : summary?.error ? (
                 <div className="err">{summary.error}</div>

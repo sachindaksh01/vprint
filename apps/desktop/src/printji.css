@@ -189,3 +189,21 @@ select.combo { color-scheme: light; }
 .dropbox:hover, .dropbox.over { border-color: var(--accent); color: var(--accent); background: #fff3ec; }
 .dropbox .dt { font-size: 16px; font-weight: 600; margin-top: 8px; }
 .dropbox .ds { font-size: 12.5px; margin-top: 2px; }
+
+/* ───── welcome (empty canvas) ───── */
+.canvas.empty-bg { background: radial-gradient(ellipse at 50% 35%, #f3f2ef 0%, #e9e7e3 70%, #e3e1dc 100%); }
+.canvas.empty-bg::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(0, 0, 0, 0.07) 1px, transparent 1.2px); background-size: 22px 22px; pointer-events: none; }
+.welcome { position: relative; width: 560px; max-width: 92%; }
+.greet { text-align: center; font-size: 10.5px; letter-spacing: 0.04em; color: var(--t3); font-weight: 500; margin-bottom: 8px; }
+.whead { display: flex; align-items: center; gap: 16px; justify-content: center; margin-bottom: 22px; }
+.wtile { width: 58px; height: 58px; border-radius: 16px; background: linear-gradient(160deg, #4a8cff, #2358e6); display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(35, 88, 230, 0.35); flex: none; }
+.wt1 { font-size: 23px; font-weight: 600; }
+.wt2 { font-size: 12.5px; color: var(--t3); margin-top: 2px; }
+.wdrop { border: 1.5px dashed #f0b99b; border-radius: 22px; background: #fbfaf8; padding: 24px 20px 22px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 8px; height: 148px; justify-content: center; }
+.wdrop.over { background: #fff3ec; border-color: var(--accent); }
+.wdrop .dt { font-size: 15px; font-weight: 500; }
+.wdrop .ds { font-size: 12px; color: var(--t3); }
+.wopen { background: linear-gradient(#cc4a12, #b83e08); color: #fff; border: 0; border-radius: 16px; height: 30px; padding: 0 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.wsteps { display: flex; gap: 8px; margin-top: 22px; }
+.wstep { flex: 1; background: #fbfaf8; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 14px; padding: 12px 12px; font-size: 11.5px; color: var(--t2); line-height: 1.45; min-height: 78px; }
+.wstep span { display: flex; width: 22px; height: 22px; border-radius: 50%; background: #fde6d8; color: #c2410c; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; margin-bottom: 8px; }
