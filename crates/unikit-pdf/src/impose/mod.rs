@@ -1018,6 +1018,33 @@ mod tests {
         assert_eq!(page_numbers(&a), vec![1, 3]);
         assert_eq!(page_numbers(&b), vec![2, 4]);
     }
+
+    fn grid(flow: &str, rtl: bool, btu: bool) -> Settings {
+        Settings { rows: 2, columns: 2, layout_mode: LayoutMode::CutStack, cut_flow: flow.into(), cut_right_to_left: rtl, cut_bottom_to_top: btu, ..two_up() }
+    }
+
+    #[test]
+    fn cut_stack_right_first_flow_numbers_across_before_deep() {
+        let s = grid("RDW", false, false);
+        let p = pages(8);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 0).unwrap()), vec![1, 2, 5, 6]);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 1).unwrap()), vec![3, 4, 7, 8]);
+    }
+
+    #[test]
+    fn cut_stack_bottom_to_top_reverses_row_order() {
+        let s = grid("DRW", false, true);
+        let p = pages(8);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 0).unwrap()), vec![5, 7, 1, 3]);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 1).unwrap()), vec![6, 8, 2, 4]);
+    }
+
+    #[test]
+    fn cut_stack_right_to_left_reverses_column_order() {
+        let s = grid("DRW", true, false);
+        let p = pages(8);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 0).unwrap()), vec![3, 1, 7, 5]);
+    }
 }
 
 #[cfg(test)]

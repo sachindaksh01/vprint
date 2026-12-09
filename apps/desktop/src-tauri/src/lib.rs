@@ -26,6 +26,9 @@ fn list_categories() -> Vec<Category> {
 #[serde(rename_all = "camelCase", default)]
 struct NUpArgs {
     cut_stack: bool,
+    cut_flow: String,
+    cut_right_to_left: bool,
+    cut_bottom_to_top: bool,
     sheet_width_mm: f64,
     sheet_height_mm: f64,
     landscape: bool,
@@ -69,6 +72,9 @@ impl Default for NUpArgs {
         let d = Settings::default();
         NUpArgs {
             cut_stack: false,
+            cut_flow: "DRW".into(),
+            cut_right_to_left: false,
+            cut_bottom_to_top: false,
             sheet_width_mm: d.sheet_width_mm,
             sheet_height_mm: d.sheet_height_mm,
             landscape: false,
@@ -112,6 +118,9 @@ impl From<NUpArgs> for Settings {
     fn from(a: NUpArgs) -> Self {
         Settings {
             layout_mode: if a.cut_stack { LayoutMode::CutStack } else { LayoutMode::NUp },
+            cut_flow: a.cut_flow,
+            cut_right_to_left: a.cut_right_to_left,
+            cut_bottom_to_top: a.cut_bottom_to_top,
             sheet_width_mm: a.sheet_width_mm,
             sheet_height_mm: a.sheet_height_mm,
             landscape: a.landscape,

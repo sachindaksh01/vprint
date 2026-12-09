@@ -31,6 +31,9 @@ const SHEETS: [string, number, number][] = [
 
 interface Args {
   cutStack: boolean
+  cutFlow: string
+  cutRightToLeft: boolean
+  cutBottomToTop: boolean
   sheetWidthMm: number
   sheetHeightMm: number
   landscape: boolean
@@ -70,6 +73,9 @@ interface Args {
 
 const DEFAULTS: Args = {
   cutStack: false,
+  cutFlow: 'DRW',
+  cutRightToLeft: false,
+  cutBottomToTop: false,
   sheetWidthMm: 330.2,
   sheetHeightMm: 482.6,
   landscape: false,
@@ -877,6 +883,21 @@ export default function NUpTool() {
             </div>
             <div className="lbl">Edge margin ({unit})</div>
             <Num value={U(a.marginMm)} max={U(500)} step={step} onChange={(v) => set('marginMm', M(v))} />
+            {a.cutStack && (
+              <>
+                <div className="lbl">Pages flow (fastest first)</div>
+                <select className="combo" value={a.cutFlow} onChange={(e) => set('cutFlow', e.target.value)}>
+                  <option value="DRW">Deep, right, down</option>
+                  <option value="DWR">Deep, down, right</option>
+                  <option value="RDW">Right, deep, down</option>
+                  <option value="RWD">Right, down, deep</option>
+                  <option value="WDR">Down, deep, right</option>
+                  <option value="WRD">Down, right, deep</option>
+                </select>
+                <Check on={a.cutRightToLeft} onChange={(v) => set('cutRightToLeft', v)}>Right to left</Check>
+                <Check on={a.cutBottomToTop} onChange={(v) => set('cutBottomToTop', v)}>Bottom to top</Check>
+              </>
+            )}
             <div className="lbl">Copies</div>
             <Num int value={a.copies} min={1} max={1000} onChange={(v) => set('copies', v)} />
             <Expander title="More layout">
@@ -886,9 +907,13 @@ export default function NUpTool() {
               <div className="lbl">Turn pieces 180° (0 upright, 1 turned)</div>
               <input className="field" value={a.flipRule} onChange={(e) => set('flipRule', e.target.value)} />
               <div className="hint">Repeats along each row. e.g. 0 1</div>
-              <div className="lbl">Page order on each sheet</div>
-              <input className="field" value={a.shuffleRule} onChange={(e) => set('shuffleRule', e.target.value)} />
-              <div className="hint">* turns a page, X leaves a slot blank. e.g. 4* 3* 1 2</div>
+              {!a.cutStack && (
+                <>
+                  <div className="lbl">Page order on each sheet</div>
+                  <input className="field" value={a.shuffleRule} onChange={(e) => set('shuffleRule', e.target.value)} />
+                  <div className="hint">* turns a page, X leaves a slot blank. e.g. 4* 3* 1 2</div>
+                </>
+              )}
               <div className="lbl">Copies of the whole layout (across × down)</div>
               <div className="grid2">
                 <Num int value={a.layoutCopiesX} min={1} max={10} onChange={(v) => set('layoutCopiesX', v)} />
@@ -968,8 +993,8 @@ export default function NUpTool() {
                   <div className="whead">
                     <div className="wtile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" strokeWidth="1.7"><rect x="3.5" y="3.5" width="17" height="17" rx="2" /><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17" /></svg></div>
                     <div>
-                      <div className="wt1">N-up imposition</div>
-                      <div className="wt2">Repeat one design across the sheet, ready to print and cut.</div>
+                      <div className="wt1">{a.cutStack ? 'Cut stack' : 'N-up imposition'}</div>
+                      <div className="wt2">{a.cutStack ? 'Print, stack, cut — every pile comes out already in page order.' : 'Repeat one design across the sheet, ready to print and cut.'}</div>
                     </div>
                   </div>
                   <div className={`wdrop${dragOver ? ' over' : ''}`} onClick={openPdf}>
@@ -982,7 +1007,7 @@ export default function NUpTool() {
                     </div>
                   </div>
                   <div className="wsteps">
-                    {['Open your PDF (or drag & drop it here)', 'Press “Fill sheet — auto” — or set Rows × Columns', 'Export the print-ready sheet'].map((t, i) => (
+                    {(a.cutStack ? ['Open your PDF (or drag & drop it here)', 'Set Rows × Columns for your sheet', 'Export — cut piles run 1, 2, 3… by themselves'] : ['Open your PDF (or drag & drop it here)', 'Press “Fill sheet — auto” — or set Rows × Columns', 'Export the print-ready sheet']).map((t, i) => (
                       <div key={t} className="wstep"><span>{i + 1}</span>{t}</div>
                     ))}
                   </div>
