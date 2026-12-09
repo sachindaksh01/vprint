@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { Card, Check, Expander, Num, Seg, Switch, clamp, fmt } from '../ui'
+import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Mark } from '../marks'
+import { PresetsDialog } from '../presets'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
@@ -56,12 +59,10 @@ interface Args {
   pressYMm: number
   pressRotDeg: number
   pressTarget: number
-  cropMarks: boolean
-  targetMarks: boolean
-  colourBar: boolean
-  jobSlug: boolean
+  marks: Mark[]
   jobName: string
   jobDate: string
+  jobTime: string
 }
 
 const DEFAULTS: Args = {
@@ -95,12 +96,10 @@ const DEFAULTS: Args = {
   pressYMm: 0,
   pressRotDeg: 0,
   pressTarget: 0,
-  cropMarks: false,
-  targetMarks: false,
-  colourBar: false,
-  jobSlug: false,
+  marks: loadDefaultMarks(),
   jobName: '',
   jobDate: new Date().toLocaleDateString('en-CA'),
+  jobTime: new Date().toTimeString().slice(0, 5),
 }
 
 interface Summary {
@@ -152,127 +151,28 @@ function stepSummary(s: Step): string {
 const STEP_TITLE: Record<string, string> = Object.fromEntries(Object.entries(STEP_IDS).map(([t, k]) => [k, t]))
 
 interface Placed { page: number; x: number; y: number; w: number; h: number; rot: number; fine: number }
+type Cmyk = [number, number, number, number]
 type MarkOp =
-  | { t: 'line'; x1: number; y1: number; x2: number; y2: number; w: number }
-  | { t: 'circle'; cx: number; cy: number; r: number; w: number }
-  | { t: 'patch'; x: number; y: number; w: number; h: number; cmyk: [number, number, number, number] }
-  | { t: 'text'; x: number; y: number; size: number; text: string }
+  | { t: 'line'; x1: number; y1: number; x2: number; y2: number; w: number; dashed: boolean; col: Cmyk }
+  | { t: 'circle'; cx: number; cy: number; r: number; w: number; fill: boolean; col: Cmyk }
+  | { t: 'poly'; pts: [number, number][]; col: Cmyk }
+  | { t: 'patch'; x: number; y: number; w: number; h: number; cmyk: Cmyk }
+  | { t: 'text'; ax: number; ay: number; turn: number; dx: number; base: number; size: number; bold: boolean; text: string; col: Cmyk }
 interface SheetData { sheetWidthPt: number; sheetHeightPt: number; pages: Placed[]; marks: MarkOp[]; shift: [number, number, number] }
 const cmykCss = ([c, m, y, k]: number[]) => `rgb(${Math.round(255 * (1 - c) * (1 - k))},${Math.round(255 * (1 - m) * (1 - k))},${Math.round(255 * (1 - y) * (1 - k))})`
+// registration ink (all four at 100 %) shows as black on screen
+const ink = (c: Cmyk) => (c[0] === 1 && c[1] === 1 && c[2] === 1 && c[3] === 1 ? '#000' : cmykCss(c))
 function MarkShape({ m, k }: { m: MarkOp; k: number }) {
   switch (m.t) {
-    case 'line': return <line x1={m.x1 * k} y1={m.y1 * k} x2={m.x2 * k} y2={m.y2 * k} stroke="#000" strokeWidth={Math.max(0.6, m.w * k)} />
-    case 'circle': return <circle cx={m.cx * k} cy={m.cy * k} r={m.r * k} fill="none" stroke="#000" strokeWidth={Math.max(0.6, m.w * k)} />
+    case 'line': return <line x1={m.x1 * k} y1={m.y1 * k} x2={m.x2 * k} y2={m.y2 * k} stroke={ink(m.col)} strokeWidth={Math.max(0.6, m.w * k)} strokeDasharray={m.dashed ? `${3 * k} ${2 * k}` : undefined} />
+    case 'circle': return <circle cx={m.cx * k} cy={m.cy * k} r={m.r * k} fill={m.fill ? ink(m.col) : 'none'} stroke={ink(m.col)} strokeWidth={Math.max(0.6, m.w * k)} />
+    case 'poly': return <polygon points={m.pts.map((p) => `${p[0] * k},${p[1] * k}`).join(' ')} fill={ink(m.col)} />
     case 'patch': return <rect x={m.x * k} y={m.y * k} width={m.w * k} height={m.h * k} fill={cmykCss(m.cmyk)} stroke="#000" strokeWidth={0.5} />
-    default: return <text x={m.x * k} y={m.y * k} fontSize={m.size * k} fontFamily="Arial, Helvetica, sans-serif" fill="#000">{m.text}</text>
+    default:
+      return (
+        <text transform={`translate(${m.ax * k} ${m.ay * k}) rotate(${m.turn * 90})`} x={m.dx * k} y={m.base * k} fontSize={m.size * k} fontWeight={m.bold ? 700 : 400} fontFamily="Arial, Helvetica, sans-serif" fill={ink(m.col)}>{m.text}</text>
+      )
   }
-}
-
-const fmt = (v: number) => (Math.round(v * 100) / 100).toString()
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
-
-/* ───────── small controls ───────── */
-
-function Num(props: {
-  value: number
-  onChange: (v: number) => void
-  min?: number
-  max?: number
-  step?: number
-  int?: boolean
-}) {
-  const { value, onChange, min = 0, max = 100000, step = 1, int } = props
-  const show = (v: number) => (int ? String(Math.round(v)) : fmt(v))
-  const [text, setText] = useState(show(value))
-  const [focus, setFocus] = useState(false)
-  useEffect(() => {
-    if (!focus) setText(show(value))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, focus])
-  const commit = (v: number) => {
-    if (Number.isNaN(v)) return setText(show(value))
-    const c = clamp(int ? Math.round(v) : v, min, max)
-    onChange(c)
-    setText(show(c))
-  }
-  return (
-    <div className="num">
-      <input
-        value={text}
-        onFocus={() => setFocus(true)}
-        onBlur={() => {
-          setFocus(false)
-          commit(parseFloat(text))
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit(parseFloat(text))
-          if (e.key === 'ArrowUp') commit(value + step)
-          if (e.key === 'ArrowDown') commit(value - step)
-        }}
-        onChange={(e) => setText(e.target.value)}
-      />
-      <button className="st" tabIndex={-1} onClick={() => commit(value - step)}>−</button>
-      <span className="dv" />
-      <button className="st" tabIndex={-1} onClick={() => commit(value + step)}>+</button>
-    </div>
-  )
-}
-
-function Check(props: { on: boolean; onChange: (v: boolean) => void; children: ReactNode; title?: string }) {
-  return (
-    <div className={`chk${props.on ? ' on' : ''}`} title={props.title} onClick={() => props.onChange(!props.on)}>
-      <i />
-      <span>{props.children}</span>
-    </div>
-  )
-}
-
-function Seg<T extends string | number>(props: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div className="seg">
-      {props.options.map(([v, l]) => (
-        <button key={String(v)} className={v === props.value ? 'on' : ''} onClick={() => props.onChange(v)}>{l}</button>
-      ))}
-    </div>
-  )
-}
-
-function Card(props: { title: string; help?: string; children: ReactNode }) {
-  return (
-    <div className="card">
-      <div className="sh">
-        <span>{props.title}</span>
-        {props.help && <button className="help" title={props.help}>?</button>}
-      </div>
-      {props.children}
-    </div>
-  )
-}
-
-function Expander(props: { title: string; children: ReactNode; defaultOpen?: boolean }) {
-  const [openState, setOpen] = useState(!!props.defaultOpen)
-  return (
-    <div className={`exp${openState ? ' open' : ''}`}>
-      <div className="eh" onClick={() => setOpen(!openState)}>
-        <svg viewBox="0 0 10 10"><path d="M3 1 L7 5 L3 9" fill="none" stroke="#5e5e64" strokeWidth="1.6" /></svg>
-        {props.title}
-      </div>
-      {openState && <div>{props.children}</div>}
-    </div>
-  )
-}
-
-function MarkRow(props: { color: string; title: string; sub: string; on: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="mrow">
-      <span className="mico" style={{ background: props.color }} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div className="mt">{props.title}</div>
-        <div className="ms">{props.sub}</div>
-      </div>
-      <button className={`switch${props.on ? ' on' : ''}`} onClick={() => props.onChange(!props.on)}><i /></button>
-    </div>
-  )
 }
 
 /* ───────── menus ───────── */
@@ -280,11 +180,11 @@ function MarkRow(props: { color: string; title: string; sub: string; on: boolean
 const MENUS: Record<string, [string, string, string][]> = {
   File: [['Open PDF…', 'open', 'Ctrl+O'], ['Close file', 'close', 'Ctrl+W'], ['Export PDF…', 'export', 'Ctrl+E'], ['Batch…', 'batch', ''], ['Hot folders…', 'hot', ''], ['Exit', 'exit', '']],
   Edit: [['Preferences…', 'prefs', ''], ['Theme', 'theme', '']],
-  Presets: [['Save as preset…', 'save', ''], ['No presets saved yet', 'none', '']],
+  Presets: [['Presets…', 'presets', ''], ['Save current settings…', 'presets', '']],
   About: [['About PrintJi', 'about', ''], ['Check for Updates', 'upd', ''], ['License Information', 'lic', '']],
   Help: [['How to use PrintJi', 'how', 'F1'], ['Step-by-step guides', 'guides', ''], ['Report a problem…', 'report', '']],
 }
-const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit'])
+const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets'])
 
 const STEP_KINDS = ['Pages to use', 'Cut size and bleed', 'Scale', 'Same size for every page', 'Turn pages', 'Copies by pattern', 'Common back or front', 'Reorder in groups', 'Cut sheets back into pages']
 
@@ -469,6 +369,8 @@ export default function NUpTool() {
   const [stepMenu, setStepMenu] = useState(false)
   const [thumbs, setThumbs] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
+  const [dialog, setDialog] = useState<null | 'presets' | { marks: number; add?: boolean }>(null)
+  const [dragOver, setDragOver] = useState(false)
 
   const canvasRef = useRef<HTMLDivElement>(null)
   const [vp, setVp] = useState({ w: 800, h: 600 })
@@ -579,19 +481,42 @@ export default function NUpTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, stepsKey])
 
-  const openPdf = useCallback(async () => {
-    const picked = await open({ multiple: false, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
-    if (typeof picked !== 'string') return
+  const loadPath = useCallback(async (picked: string) => {
     try {
       const info = await invoke<{ pageCount: number; sizesPt: [number, number][] }>('inspect_pdf', { path: picked })
       const name = picked.split(/[\\/]/).pop() ?? picked
       setCur(0)
-      setA((p) => ({ ...p, jobName: name.replace(/\.pdf$/i, ''), jobDate: new Date().toLocaleDateString('en-CA') }))
+      setA((p) => ({ ...p, jobName: name.replace(/\.pdf$/i, ''), jobDate: new Date().toLocaleDateString('en-CA'), jobTime: new Date().toTimeString().slice(0, 5) }))
       setSrc({ path: picked, name, sizesPt: info.sizesPt })
     } catch (e) {
       flash(String(e))
     }
   }, [])
+
+  const openPdf = useCallback(async () => {
+    const picked = await open({ multiple: false, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    if (typeof picked === 'string') loadPath(picked)
+  }, [loadPath])
+
+  // drag a PDF onto the window
+  useEffect(() => {
+    let off: (() => void) | undefined
+    if (!('__TAURI_INTERNALS__' in window)) return
+    getCurrentWindow()
+      .onDragDropEvent((e) => {
+        const p = e.payload
+        if (p.type === 'enter' || p.type === 'over') setDragOver(true)
+        else if (p.type === 'leave') setDragOver(false)
+        else if (p.type === 'drop') {
+          setDragOver(false)
+          const f = p.paths.find((x) => /\.pdf$/i.test(x))
+          if (f) loadPath(f)
+          else flash('Drop a .pdf file.')
+        }
+      })
+      .then((u) => { off = u })
+    return () => off?.()
+  }, [loadPath])
 
   const exportPdf = useCallback(async () => {
     if (!doc) return
@@ -714,6 +639,7 @@ export default function NUpTool() {
                       if (key === 'open') openPdf()
                       else if (key === 'export') exportPdf()
                       else if (key === 'close') { setSrc(null); setDoc(null); setSummary(null) }
+                      else if (key === 'presets') setDialog('presets')
                       else if (key === 'exit') getCurrentWindow().close()
                     }}
                   >
@@ -726,7 +652,7 @@ export default function NUpTool() {
         ))}
         <div className="spacer" data-tauri-drag-region />
         <button className="help" title="How to use PrintJi" style={{ width: 22, height: 22 }}>?</button>
-        <button className="menu" style={{ marginLeft: 10 }} onClick={() => flash("Marks aren't all built in UniKit yet — crop marks work from the Marks card.")}>Marks ▾</button>
+        <button className="menu" style={{ marginLeft: 10 }} onClick={() => setDialog({ marks: 0 })}>{a.marks.filter((m) => m.on).length > 0 ? `Marks · ${a.marks.filter((m) => m.on).length} on` : 'Marks'} ▾</button>
         <button className="menu" title="Rules for every module — resize pages, page numbers, export names, die-cutter marks" onClick={() => flash("Global settings aren't built in UniKit yet.")}>Global settings ▾</button>
         <div className="navyseg" title="Units">
           {(['mm', 'cm', 'in', 'pt'] as Unit[]).map((u) => (
@@ -742,6 +668,27 @@ export default function NUpTool() {
         </div>
       </div>
       {menu && <div style={{ position: 'fixed', inset: 0, zIndex: 15 }} onClick={() => setMenu(null)} />}
+      {dialog === 'presets' && (
+        <PresetsDialog
+          current={() => ({ ...a, jobName: '', marks: a.marks, steps })}
+          apply={(d) => {
+            const x = d as Partial<Args> & { steps?: Step[] }
+            setA((p) => ({ ...p, ...x, jobName: p.jobName, jobDate: p.jobDate, jobTime: p.jobTime }))
+            if (x.steps) setSteps(x.steps)
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog && typeof dialog === 'object' && (
+        <MarksDialog
+          marks={a.marks}
+          onChange={(m) => set('marks', m)}
+          unit={unit}
+          initial={{ select: dialog.marks, add: dialog.add }}
+          note={flash}
+          onClose={() => setDialog(null)}
+        />
+      )}
 
       <div className="dock">
         {DOCK.map(([label, k, tip]) => {
@@ -898,14 +845,22 @@ export default function NUpTool() {
             )}
           </Card>
 
-          <Card title="Marks" help="Printer's marks drawn around the pages.">
-            <MarkRow color="#7c7c82" title="Crop marks" sub="Outer · 4 mm" on={a.cropMarks} onChange={(v) => set('cropMarks', v)} />
-            <MarkRow color="#e86aa8" title="Registration targets" sub="Registration · edge middles" on={a.targetMarks} onChange={(v) => set('targetMarks', v)} />
-            <MarkRow color="#6bc3d9" title="Colour bar" sub="CMYK · bottom" on={a.colourBar} onChange={(v) => set('colourBar', v)} />
-            <MarkRow color="#6b9cf2" title="Job slug" sub="{filename} · Sheet {sheet} of {sheets}" on={a.jobSlug} onChange={(v) => set('jobSlug', v)} />
+          <Card title="Marks" help="Printer's marks drawn around the pages. The same list is used by every sheet module.">
+            {a.marks.length === 0 && <div className="hint">No marks on this job.</div>}
+            {a.marks.slice(0, 5).map((m, i) => (
+              <div key={i} className="mrow" style={{ cursor: 'pointer' }} onClick={() => setDialog({ marks: i })}>
+                <div style={{ opacity: m.on ? 1 : 0.55 }}><MarkIcon kind={m.kind} /></div>
+                <div style={{ flex: 1, minWidth: 0, opacity: m.on ? 1 : 0.55 }}>
+                  <div className="mt">{markName(m)}</div>
+                  <div className="ms">{markSummary(m)}</div>
+                </div>
+                <Switch on={m.on} onChange={(v) => set('marks', a.marks.map((x, j) => (j === i ? { ...x, on: v } : x)))} label={`${markName(m)} on or off`} />
+              </div>
+            ))}
+            {a.marks.length > 5 && <div className="hint">+ {a.marks.length - 5} more in the list</div>}
             <div className="grid2" style={{ marginTop: 10 }}>
-              <button className="btn" onClick={() => flash("Adding marks isn't built in UniKit yet.")}>+&nbsp; Add</button>
-              <button className="btn primary" onClick={() => flash("Mark editor isn't built in UniKit yet.")}>Edit marks…</button>
+              <button className="btn" onClick={() => setDialog({ marks: 0, add: true })}>+&nbsp; Add</button>
+              <button className="btn primary" onClick={() => setDialog({ marks: 0 })}>Edit marks…</button>
             </div>
           </Card>
 
@@ -933,7 +888,11 @@ export default function NUpTool() {
           <div className="canvas" ref={canvasRef}>
             <div className="stage">
               {!doc ? (
-                <div className="empty">Open a PDF to see the sheet.</div>
+                <div className={`dropbox${dragOver ? ' over' : ''}`} onClick={openPdf}>
+                  <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" /></svg>
+                  <div className="dt">Drop a PDF here</div>
+                  <div className="ds">or click to browse</div>
+                </div>
               ) : summary?.error ? (
                 <div className="err">{summary.error}</div>
               ) : viewAll ? (

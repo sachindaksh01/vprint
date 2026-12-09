@@ -56,12 +56,10 @@ struct NUpArgs {
     press_y_mm: f64,
     press_rot_deg: f64,
     press_target: u8,
-    crop_marks: bool,
-    target_marks: bool,
-    colour_bar: bool,
-    job_slug: bool,
+    marks: Vec<unikit_pdf::impose::marks::MarkSpec>,
     job_name: String,
     job_date: String,
+    job_time: String,
 }
 
 impl Default for NUpArgs {
@@ -98,12 +96,10 @@ impl Default for NUpArgs {
             press_y_mm: 0.0,
             press_rot_deg: 0.0,
             press_target: 0,
-            crop_marks: false,
-            target_marks: false,
-            colour_bar: false,
-            job_slug: false,
+            marks: Vec::new(),
             job_name: String::new(),
             job_date: String::new(),
+            job_time: String::new(),
         }
     }
 }
@@ -146,12 +142,10 @@ impl From<NUpArgs> for Settings {
             press_y_mm: a.press_y_mm,
             press_rot_deg: a.press_rot_deg,
             press_target: a.press_target,
-            crop_marks: a.crop_marks,
-            target_marks: a.target_marks,
-            colour_bar: a.colour_bar,
-            job_slug: a.job_slug,
+            marks: a.marks,
             job_name: a.job_name,
             job_date: a.job_date,
+            job_time: a.job_time,
             ..Settings::default()
         }
     }
@@ -309,6 +303,17 @@ fn apply_steps(path: String, steps: Vec<PageStep>) -> Result<SteppedDto, String>
     Ok(SteppedDto { path: dst.to_string_lossy().into_owned(), page_count: src.page_count(), sizes_pt: src.sizes })
 }
 
+/// Saves/loads small text files (presets export/import).
+#[tauri::command]
+fn write_text_file(path: String, text: String) -> Result<(), String> {
+    std::fs::write(path, text).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn read_text_file(path: String) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| e.to_string())
+}
+
 /// Raw bytes of a PDF, for the in-app page thumbnails (pdf.js).
 #[tauri::command]
 fn read_pdf_bytes(path: String) -> Result<tauri::ipc::Response, String> {
@@ -327,6 +332,8 @@ pub fn run() {
             nup_sheet,
             nup_fill,
             apply_steps,
+            write_text_file,
+            read_text_file,
             read_pdf_bytes
         ])
         .setup(|app| {

@@ -107,12 +107,10 @@ pub struct Settings {
     /// 0 both sides, 1 front only, 2 back only.
     pub press_target: u8,
     /// Printer's marks (see [`marks`]).
-    pub crop_marks: bool,
-    pub target_marks: bool,
-    pub colour_bar: bool,
-    pub job_slug: bool,
+    pub marks: Vec<marks::MarkSpec>,
     pub job_name: String,
     pub job_date: String,
+    pub job_time: String,
 }
 
 impl Default for Settings {
@@ -153,12 +151,10 @@ impl Default for Settings {
             press_y_mm: 0.0,
             press_rot_deg: 0.0,
             press_target: 0,
-            crop_marks: false,
-            target_marks: false,
-            colour_bar: false,
-            job_slug: false,
+            marks: Vec::new(),
             job_name: String::new(),
             job_date: String::new(),
+            job_time: String::new(),
         }
     }
 }
@@ -656,6 +652,8 @@ pub fn layout_sheet(page_sizes: &[(f64, f64)], s: &Settings, sheet_index: usize)
             sheet_no: if s.duplex { sheet_index / 2 + 1 } else { sheet_index + 1 },
             sheets: duplex_sheets,
             back: s.duplex && sheet_index % 2 == 1,
+            page_count: page_sizes.len(),
+            page_size_mm: (pt_to_mm(page_sizes[0].0), pt_to_mm(page_sizes[0].1)),
             s,
         },
     );

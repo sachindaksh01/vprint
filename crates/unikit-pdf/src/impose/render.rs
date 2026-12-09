@@ -207,53 +207,77 @@ fn mark_operations(marks: &[MarkOp], sw: f64, sh: f64, shift: (f64, f64, f64)) -
         return vec![];
     }
     let y = |v: f64| sh - v;
+    let colour = |op: &str, c: &[f64; 4]| Operation::new(op, c.iter().map(|&v| real(v)).collect());
     let mut ops = vec![Operation::new("q", vec![])];
     if shift != (0.0, 0.0, 0.0) {
         let (cx, cy) = (sw / 2.0, sh / 2.0);
         let m = mul(mul(translate(-cx, -cy), rotate_cw(shift.2)), translate(cx + shift.0, cy - shift.1));
         ops.push(Operation::new("cm", m.iter().map(|&v| real(v)).collect()));
     }
+    let circle = |ops: &mut Vec<Operation>, cx: f64, cy: f64, r: f64, paint: &str| {
+        let k = 0.552_284_75 * r;
+        ops.push(Operation::new("m", vec![real(cx + r), real(cy)]));
+        for (x1, y1, x2, y2, x3, y3) in [
+            (cx + r, cy + k, cx + k, cy + r, cx, cy + r),
+            (cx - k, cy + r, cx - r, cy + k, cx - r, cy),
+            (cx - r, cy - k, cx - k, cy - r, cx, cy - r),
+            (cx + k, cy - r, cx + r, cy - k, cx + r, cy),
+        ] {
+            ops.push(Operation::new("c", vec![real(x1), real(y1), real(x2), real(y2), real(x3), real(y3)]));
+        }
+        ops.push(Operation::new(paint, vec![]));
+    };
     for m in marks {
         match m {
-            MarkOp::Line { x1, y1, x2, y2, w } => {
-                ops.push(Operation::new("G", vec![0.into()]));
+            MarkOp::Line { x1, y1, x2, y2, w, dashed, col } => {
+                ops.push(colour("K", col));
                 ops.push(Operation::new("w", vec![real(*w)]));
+                if *dashed {
+                    ops.push(Operation::new("d", vec![Object::Array(vec![real(3.0), real(2.0)]), 0.into()]));
+                }
                 ops.push(Operation::new("m", vec![real(*x1), real(y(*y1))]));
                 ops.push(Operation::new("l", vec![real(*x2), real(y(*y2))]));
                 ops.push(Operation::new("S", vec![]));
-            }
-            MarkOp::Circle { cx, cy, r, w } => {
-                let k = 0.552_284_75 * r;
-                let (cy, r) = (y(*cy), *r);
-                ops.push(Operation::new("G", vec![0.into()]));
-                ops.push(Operation::new("w", vec![real(*w)]));
-                ops.push(Operation::new("m", vec![real(cx + r), real(cy)]));
-                for (x1, y1, x2, y2, x3, y3) in [
-                    (cx + r, cy + k, cx + k, cy + r, *cx, cy + r),
-                    (cx - k, cy + r, cx - r, cy + k, cx - r, cy),
-                    (cx - r, cy - k, cx - k, cy - r, *cx, cy - r),
-                    (cx + k, cy - r, cx + r, cy - k, cx + r, cy),
-                ] {
-                    ops.push(Operation::new("c", vec![real(x1), real(y1), real(x2), real(y2), real(x3), real(y3)]));
+                if *dashed {
+                    ops.push(Operation::new("d", vec![Object::Array(vec![]), 0.into()]));
                 }
-                ops.push(Operation::new("S", vec![]));
+            }
+            MarkOp::Circle { cx, cy, r, w, fill, col } => {
+                if *fill {
+                    ops.push(colour("k", col));
+                } else {
+                    ops.push(colour("K", col));
+                    ops.push(Operation::new("w", vec![real(*w)]));
+                }
+                circle(&mut ops, *cx, y(*cy), *r, if *fill { "f" } else { "S" });
+            }
+            MarkOp::Poly { pts, col } => {
+                ops.push(colour("k", col));
+                for (i, (px, py)) in pts.iter().enumerate() {
+                    ops.push(Operation::new(if i == 0 { "m" } else { "l" }, vec![real(*px), real(y(*py))]));
+                }
+                ops.push(Operation::new("f", vec![]));
             }
             MarkOp::Patch { x, y: top, w, h, cmyk } => {
-                ops.push(Operation::new("k", cmyk.iter().map(|&v| real(v)).collect()));
+                ops.push(colour("k", cmyk));
                 ops.push(Operation::new("re", vec![real(*x), real(y(top + h)), real(*w), real(*h)]));
                 ops.push(Operation::new("f", vec![]));
-                ops.push(Operation::new("G", vec![0.into()]));
+                ops.push(colour("K", &[0.0, 0.0, 0.0, 1.0]));
                 ops.push(Operation::new("w", vec![real(0.2)]));
                 ops.push(Operation::new("re", vec![real(*x), real(y(top + h)), real(*w), real(*h)]));
                 ops.push(Operation::new("S", vec![]));
             }
-            MarkOp::Text { x, y: base, size, text } => {
-                ops.push(Operation::new("g", vec![0.into()]));
+            MarkOp::Text { ax, ay, turn, dx, base, size, bold, text, col } => {
+                ops.push(Operation::new("q", vec![]));
+                let m = mul(rotate_cw(f64::from(*turn) * 90.0), translate(*ax, y(*ay)));
+                ops.push(Operation::new("cm", m.iter().map(|&v| real(v)).collect()));
+                ops.push(colour("k", col));
                 ops.push(Operation::new("BT", vec![]));
-                ops.push(Operation::new("Tf", vec![Object::Name(b"MF".to_vec()), real(*size)]));
-                ops.push(Operation::new("Td", vec![real(*x), real(y(*base))]));
+                ops.push(Operation::new("Tf", vec![Object::Name(if *bold { b"MB".to_vec() } else { b"MF".to_vec() }), real(*size)]));
+                ops.push(Operation::new("Td", vec![real(*dx), real(-base)]));
                 ops.push(Operation::new("Tj", vec![Object::String(latin1(text), lopdf::StringFormat::Literal)]));
                 ops.push(Operation::new("ET", vec![]));
+                ops.push(Operation::new("Q", vec![]));
             }
         }
     }
@@ -326,8 +350,11 @@ pub fn impose_document(source: &Source, s: &Settings) -> Result<(Document, Impos
             font.set("Subtype", Object::Name(b"Type1".to_vec()));
             font.set("BaseFont", Object::Name(b"Helvetica".to_vec()));
             font.set("Encoding", Object::Name(b"WinAnsiEncoding".to_vec()));
+            let mut bold = font.clone();
+            bold.set("BaseFont", Object::Name(b"Helvetica-Bold".to_vec()));
             let mut fonts = Dictionary::new();
             fonts.set("MF", Object::Dictionary(font));
+            fonts.set("MB", Object::Dictionary(bold));
             resources.set("Font", Object::Dictionary(fonts));
         }
         let mut page = Dictionary::new();
@@ -375,6 +402,7 @@ pub fn impose_to_file(source: &Source, s: &Settings, out: &Path) -> Result<Impos
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::impose::marks::MarkSpec;
     use crate::impose::{PT_PER_MM, mm_to_pt};
 
     pub(crate) fn source(n: usize, w_mm: f64, h_mm: f64) -> Source {
@@ -493,10 +521,12 @@ mod tests {
         let s = Settings {
             rows: 2,
             columns: 2,
-            crop_marks: true,
-            target_marks: true,
-            colour_bar: true,
-            job_slug: true,
+            marks: vec![
+                MarkSpec { kind: "crop".into(), where_: 0, ink: 0, ..MarkSpec::default() },
+                MarkSpec { kind: "target".into(), size_mm: 8.0, distance_mm: 6.0, line_width_pt: 0.4, ink: 0, ..MarkSpec::default() },
+                MarkSpec { kind: "bar".into(), distance_mm: 2.0, ..MarkSpec::default() },
+                MarkSpec { kind: "text".into(), text: "{filename} · Sheet {sheet} of {sheets}".into(), pos: 6, ..MarkSpec::default() },
+            ],
             job_name: "demo".into(),
             sheet_width_mm: 210.0,
             sheet_height_mm: 297.0,
