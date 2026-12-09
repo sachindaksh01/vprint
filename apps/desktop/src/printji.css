@@ -103,7 +103,7 @@ input { font: inherit; color: inherit; }
 .status .lab.wide { min-width: 110px; }
 
 /* preview */
-.stage { min-width: 100%; min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 8px; }
+.stage { position: relative; z-index: 1; min-width: 100%; min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 8px; }
 .wt { position: relative; background: #fff; outline: 1px solid #888; box-shadow: 0 4px 14px rgba(42, 42, 40, 0.28); flex: none; }
 .ws { display: flex; gap: 14mm; align-items: flex-start; }
 .pg { position: absolute; }

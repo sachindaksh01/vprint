@@ -960,7 +960,7 @@ export default function NUpTool() {
         </div>
 
         <div className="right">
-          <div className={`canvas${doc ? "" : " empty-bg"}`} ref={canvasRef}>
+          <div className="canvas empty-bg" ref={canvasRef}>
             <div className="stage">
               {!doc ? (
                 <div className="welcome">
