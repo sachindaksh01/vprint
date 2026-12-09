@@ -732,9 +732,14 @@ export default function NUpTool() {
       )}
       {dialog === 'presets' && (
         <PresetsDialog
-          current={() => ({ ...a, jobName: '', marks: a.marks, steps })}
+          current={() => ({ ...a, jobName: '', marks: a.marks, steps, sheetIdx: presetIdx })}
           apply={(d) => {
-            const x = d as Partial<Args> & { steps?: Step[] }
+            const x = d as Partial<Args> & { steps?: Step[]; sheetIdx?: number }
+            if (x.sheetIdx != null) setPresetIdx(x.sheetIdx)
+            else if (x.sheetWidthMm != null) {
+              const i = SHEETS.findIndex((s) => Math.abs(s[1] - x.sheetWidthMm!) < 0.5 && Math.abs(s[2] - (x.sheetHeightMm ?? 0)) < 0.5)
+              setPresetIdx(i)
+            }
             setA((p) => ({ ...p, ...x, jobName: p.jobName, jobDate: p.jobDate, jobTime: p.jobTime }))
             if (x.steps) setSteps(x.steps)
           }}
