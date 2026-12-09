@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { categories } from './categories'
+import NUpTool from './tools/NUpTool'
 
 export default function App() {
   const [active, setActive] = useState('pdf')
@@ -26,13 +27,17 @@ export default function App() {
           ))}
         </nav>
       </aside>
-      <main className="flex-1 p-6">
-        <h2 className="text-xl font-semibold">{current?.name}</h2>
-        <p className="mt-2 text-sm text-slate-500">
-          {current?.ready
-            ? 'No tools added yet. Tools will appear here as they are built.'
-            : 'This category is planned.'}
-        </p>
+      <main className="flex-1 overflow-auto p-6">
+        <h2 className="mb-4 text-xl font-semibold">{current?.name}</h2>
+        {active === 'pdf' ? (
+          <NUpTool />
+        ) : (
+          <p className="text-sm text-slate-500">
+            {current?.ready
+              ? 'No tools added yet. Tools will appear here as they are built.'
+              : 'This category is planned.'}
+          </p>
+        )}
       </main>
     </div>
   )

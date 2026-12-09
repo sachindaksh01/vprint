@@ -15,7 +15,7 @@ binary/source for reference (`docs/recovered-printji/`).
 
 | # | Tool | Status |
 |---|---|---|
-| 1 | N-up | 🟡 layout math + real PDF output done (Rust), **visually verified** — not wired to UI yet |
+| 1 | N-up | ✅ done: layout math, real PDF output, wired to Tauri + React UI |
 | 2 | Cut & Stack | ⬜ not started (shares engine with N-up — same `LayoutMode`) |
 | 3 | Booklet (saddle-stitch) | ⬜ not started |
 | 4 | Side Bind | ⬜ not started |
@@ -47,6 +47,20 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done (Rust, tested, wired to 
 
 ## Session log (newest first)
 
+- **2026-12-09**: N-up wired to the UI end to end. Tauri command `impose_nup`
+  (`apps/desktop/src-tauri/src/lib.rs`) calls the new
+  `unikit_pdf::impose::render::impose_file()` (loads a PDF path, auto-detects
+  source page size from its own MediaBox, imposes, saves) — kept inside
+  `unikit-pdf` so the desktop crate never touches `lopdf` directly. React
+  side: `src/tools/NUpTool.tsx` — file picker (native dialog via
+  `@tauri-apps/plugin-dialog`), sheet-size presets (A4/Letter/A3), rows,
+  columns, gap, margin, landscape, scale-to-fit, save-as dialog, result/error
+  display. Added a disk round-trip test (`impose_file_round_trips_through_disk`)
+  that exercises the exact code path the UI command uses. 17 unit tests,
+  fmt/clippy/build clean across the whole workspace (Rust + frontend).
+  **Not yet run inside the actual Tauri window in this session** — that
+  needs a real display; run `npm run tauri dev` from `apps/desktop` to see
+  it live.
 - **2026-12-09**: N-up now produces a **real PDF**, not just layout numbers:
   `unikit-pdf::impose::render` (lopdf-based) turns each source page into a
   reusable Form XObject and places it on sheet pages per `impose::layout()`.

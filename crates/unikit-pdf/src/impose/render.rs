@@ -20,12 +20,18 @@ fn mm_to_pt(mm: f64) -> f64 {
     mm / MM_PER_INCH * PT_PER_INCH
 }
 
+fn pt_to_mm(pt: f64) -> f64 {
+    pt / PT_PER_INCH * MM_PER_INCH
+}
+
 #[derive(Debug, Error)]
 pub enum RenderError {
     #[error("layout error: {0}")]
     Layout(#[from] ImposeError),
     #[error("PDF error: {0}")]
     Pdf(#[from] lopdf::Error),
+    #[error("could not read or write the file: {0}")]
+    Io(#[from] std::io::Error),
     #[error("source PDF has no pages")]
     NoPages,
     #[error("source page {0} has no readable MediaBox")]
@@ -108,6 +114,51 @@ pub fn impose_document(
             cell_height_mm: sheet_layout.cell_height_mm,
         },
     ))
+}
+
+/// The first page's own size, in millimetres, read from its MediaBox. This
+/// is what a UI uses to fill in "source page size" without asking the user
+/// to measure it — callers typically copy this into
+/// [`NUpSettings::page_width_mm`] / `page_height_mm` before calling
+/// [`layout`] or [`impose_document`].
+pub fn first_page_size_mm(source: &Document) -> Result<(f64, f64), RenderError> {
+    let first_id = *source
+        .get_pages()
+        .values()
+        .next()
+        .ok_or(RenderError::NoPages)?;
+    let page_dict = source.get_dictionary(first_id)?;
+    let media_box = page_dict
+        .get(b"MediaBox")
+        .ok()
+        .and_then(|o| o.as_array().ok())
+        .ok_or(RenderError::MissingMediaBox(1))?;
+    let as_f64 = |o: &Object| -> f64 {
+        o.as_float()
+            .map(f64::from)
+            .or_else(|_| o.as_i64().map(|v| v as f64))
+            .unwrap_or(0.0)
+    };
+    let width_pt = as_f64(&media_box[2]) - as_f64(&media_box[0]);
+    let height_pt = as_f64(&media_box[3]) - as_f64(&media_box[1]);
+    Ok((pt_to_mm(width_pt), pt_to_mm(height_pt)))
+}
+
+/// Load `input_path`, impose it per `settings` (its `page_width_mm` /
+/// `page_height_mm` are overwritten with the source's own first-page size),
+/// and save the result to `output_path`. The one call a UI command needs.
+pub fn impose_file(
+    input_path: &std::path::Path,
+    output_path: &std::path::Path,
+    mut settings: NUpSettings,
+) -> Result<ImposeSummary, RenderError> {
+    let source = Document::load(input_path)?;
+    let (page_width_mm, page_height_mm) = first_page_size_mm(&source)?;
+    settings.page_width_mm = page_width_mm;
+    settings.page_height_mm = page_height_mm;
+    let (mut doc, summary) = impose_document(&source, &settings)?;
+    doc.save(output_path)?;
+    Ok(summary)
 }
 
 fn parent_of(doc: &Document, page_id: ObjectId) -> Option<ObjectId> {
@@ -403,5 +454,32 @@ mod tests {
 
         let err = impose_document(&doc, &settings_4up()).unwrap_err();
         assert!(matches!(err, RenderError::NoPages));
+    }
+
+    /// Exercises the exact path the desktop app's Tauri command uses:
+    /// load from a file, auto-detect the source page size, save to a file.
+    #[test]
+    fn impose_file_round_trips_through_disk() {
+        let source = one_page_source(90.0 / 25.4 * 72.0, 55.0 / 25.4 * 72.0);
+        let dir = std::env::temp_dir().join(format!("unikit-pdf-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let in_path = dir.join("in.pdf");
+        let out_path = dir.join("out.pdf");
+        source.clone().save(&in_path).unwrap();
+
+        let mut settings = settings_4up();
+        // page_width/height are overwritten by impose_file from the real
+        // source file, so deliberately wrong values here must be ignored.
+        settings.page_width_mm = 1.0;
+        settings.page_height_mm = 1.0;
+
+        let summary = impose_file(&in_path, &out_path, settings).unwrap();
+        assert_eq!(summary.source_pages, 1);
+        assert_eq!(summary.sheets_written, 1);
+
+        let saved = Document::load(&out_path).unwrap();
+        assert_eq!(saved.get_pages().len(), 1);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
