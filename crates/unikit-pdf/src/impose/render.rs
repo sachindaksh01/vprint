@@ -11,7 +11,7 @@ use lopdf::content::{Content, Operation};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream};
 use thiserror::Error;
 
-use super::{ImposeError, NUpSettings, PagePlacement, SheetLayout, layout};
+use super::{ContentMode, ImposeError, NUpSettings, PagePlacement, SheetLayout, layout};
 
 const MM_PER_INCH: f64 = 25.4;
 const PT_PER_INCH: f64 = 72.0;
@@ -47,17 +47,25 @@ pub struct ImposeSummary {
     pub cell_height_mm: f64,
 }
 
-/// Impose every page of `source` as repeated N-up copies, one page per
-/// sheet, using `settings`. `settings.page_width_mm` / `page_height_mm` are
-/// overridden with the source's own first-page size when `scale_mode` is
-/// [`super::ScaleMode::Native`] and a page size wasn't explicitly meaningful;
-/// callers typically pass the real source size up front.
+/// Impose `source` onto sheets using `settings`. `settings.page_width_mm` /
+/// `page_height_mm` are overridden with the source's own first-page size
+/// when `scale_mode` is [`super::ScaleMode::Native`] and a page size wasn't
+/// explicitly meaningful; callers typically pass the real source size up
+/// front.
+///
+/// [`ContentMode::Sequential`] (the default, and what "N-up" means for a
+/// multi-page document) places consecutive source pages into consecutive
+/// cells, sheet after sheet, repeating the whole sequence `settings.copies`
+/// times. [`ContentMode::RepeatEachPage`] instead gives every source page
+/// its own sheet(s), with that one page repeated in every cell — for
+/// printing many copies of a single design (business cards, labels).
 pub fn impose_document(
     source: &Document,
     settings: &NUpSettings,
 ) -> Result<(Document, ImposeSummary), RenderError> {
     let mut doc = source.clone();
     let sheet_layout = layout(settings)?;
+    let cells_per_sheet = sheet_layout.placements.len();
 
     let page_ids: Vec<ObjectId> = doc.get_pages().into_values().collect();
     if page_ids.is_empty() {
@@ -83,18 +91,45 @@ pub fn impose_document(
 
     let mut new_kids = Vec::new();
     let mut sheets_written = 0u32;
-    for &(form_id, source_size) in &forms {
-        let sheet_id = build_sheet_page(
-            &mut doc,
-            pages_root,
-            form_id,
-            source_size,
-            &sheet_layout,
-            sheet_w_pt,
-            sheet_h_pt,
-        )?;
-        new_kids.push(Object::Reference(sheet_id));
-        sheets_written += 1;
+
+    match settings.content_mode {
+        ContentMode::RepeatEachPage => {
+            for &form in &forms {
+                let cell_contents = vec![Some(form); cells_per_sheet];
+                let sheet_id = build_sheet_page(
+                    &mut doc,
+                    pages_root,
+                    &cell_contents,
+                    &sheet_layout,
+                    sheet_w_pt,
+                    sheet_h_pt,
+                )?;
+                new_kids.push(Object::Reference(sheet_id));
+                sheets_written += 1;
+            }
+        }
+        ContentMode::Sequential => {
+            let copies = settings.copies.max(1) as usize;
+            let mut sequence = Vec::with_capacity(forms.len() * copies);
+            for _ in 0..copies {
+                sequence.extend_from_slice(&forms);
+            }
+            for chunk in sequence.chunks(cells_per_sheet.max(1)) {
+                let mut cell_contents: Vec<Option<(ObjectId, SourceSize)>> =
+                    chunk.iter().map(|&f| Some(f)).collect();
+                cell_contents.resize(cells_per_sheet, None);
+                let sheet_id = build_sheet_page(
+                    &mut doc,
+                    pages_root,
+                    &cell_contents,
+                    &sheet_layout,
+                    sheet_w_pt,
+                    sheet_h_pt,
+                )?;
+                new_kids.push(Object::Reference(sheet_id));
+                sheets_written += 1;
+            }
+        }
     }
 
     if let Ok(pages_dict) = doc.get_dictionary(pages_root) {
@@ -231,21 +266,26 @@ fn page_to_form_xobject(
     Ok((doc.add_object(Object::Stream(stream)), source_size))
 }
 
-/// Build one sheet page that places `form_id` at every slot in `sheet_layout`.
+/// Build one sheet page. `cell_contents` is parallel to
+/// `sheet_layout.placements`: `None` leaves that cell empty (the last,
+/// partly-filled sheet of a sequential run).
 fn build_sheet_page(
     doc: &mut Document,
     pages_root: ObjectId,
-    form_id: ObjectId,
-    source_size: SourceSize,
+    cell_contents: &[Option<(ObjectId, SourceSize)>],
     sheet_layout: &SheetLayout,
     sheet_w_pt: f64,
     sheet_h_pt: f64,
 ) -> Result<ObjectId, RenderError> {
-    const XOBJECT_NAME: &[u8] = b"Fx0";
-
     let mut operations = Vec::new();
-    for placement in &sheet_layout.placements {
-        operations.extend(placement_operations(placement, source_size, XOBJECT_NAME));
+    let mut xobjects = Dictionary::new();
+    for (i, placement) in sheet_layout.placements.iter().enumerate() {
+        let Some((form_id, source_size)) = cell_contents.get(i).copied().flatten() else {
+            continue;
+        };
+        let name = format!("Fx{i}").into_bytes();
+        xobjects.set(name.clone(), Object::Reference(form_id));
+        operations.extend(placement_operations(placement, source_size, &name));
     }
     let content_bytes = Content { operations }.encode()?;
     let content_id = doc.add_object(Object::Stream(Stream::new(
@@ -253,8 +293,6 @@ fn build_sheet_page(
         content_bytes,
     )));
 
-    let mut xobjects = Dictionary::new();
-    xobjects.set(XOBJECT_NAME, Object::Reference(form_id));
     let mut resources = Dictionary::new();
     resources.set("XObject", Object::Dictionary(xobjects));
 
@@ -397,9 +435,9 @@ mod tests {
         assert_eq!(doc.get_pages().len(), 1);
     }
 
-    #[test]
-    fn imposes_every_source_page_as_its_own_sheet() {
-        // Build a 3-page source by cloning the pages tree by hand.
+    /// Builds a source document with `n` pages by cloning one page's
+    /// dictionary `n - 1` times into the pages tree.
+    fn multi_page_source(n: usize) -> Document {
         let mut source = one_page_source(200.0, 200.0);
         let pages_id = source.trailer.get(b"Root").unwrap().as_reference().unwrap();
         let catalog = source.get_dictionary(pages_id).unwrap().clone();
@@ -415,21 +453,48 @@ mod tests {
             .unwrap();
         let page_dict = source.get_dictionary(first_kid).unwrap().clone();
         let mut kids = vec![Object::Reference(first_kid)];
-        for _ in 0..2 {
+        for _ in 1..n {
             let new_id = source.add_object(Object::Dictionary(page_dict.clone()));
             kids.push(Object::Reference(new_id));
         }
         let mut pages_dict = source.get_dictionary(pages_root).unwrap().clone();
         pages_dict.set("Kids", Object::Array(kids));
-        pages_dict.set("Count", Object::Integer(3));
+        pages_dict.set("Count", Object::Integer(n as i64));
         source
             .objects
             .insert(pages_root, Object::Dictionary(pages_dict));
+        source
+    }
 
-        let (doc, summary) = impose_document(&source, &settings_4up()).unwrap();
+    #[test]
+    fn repeat_each_page_mode_gives_every_page_its_own_sheet() {
+        let source = multi_page_source(3);
+        let mut settings = settings_4up();
+        settings.content_mode = ContentMode::RepeatEachPage;
+
+        let (doc, summary) = impose_document(&source, &settings).unwrap();
         assert_eq!(summary.source_pages, 3);
         assert_eq!(summary.sheets_written, 3);
         assert_eq!(doc.get_pages().len(), 3);
+    }
+
+    #[test]
+    fn sequential_mode_packs_consecutive_pages_onto_shared_sheets() {
+        // 2x2 grid = 4 cells/sheet; 6 pages -> ceil(6/4) = 2 sheets, not 6.
+        let source = multi_page_source(6);
+        let (doc, summary) = impose_document(&source, &settings_4up()).unwrap();
+        assert_eq!(summary.source_pages, 6);
+        assert_eq!(summary.sheets_written, 2);
+        assert_eq!(doc.get_pages().len(), 2);
+    }
+
+    #[test]
+    fn sequential_mode_repeats_the_whole_sequence_for_copies() {
+        let source = multi_page_source(3);
+        let mut settings = settings_4up();
+        settings.copies = 2; // 3 pages x 2 copies = 6 "pages" -> ceil(6/4) = 2 sheets
+        let (_doc, summary) = impose_document(&source, &settings).unwrap();
+        assert_eq!(summary.sheets_written, 2);
     }
 
     #[test]

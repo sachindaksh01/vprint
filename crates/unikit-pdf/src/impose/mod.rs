@@ -22,6 +22,21 @@ pub enum ScaleMode {
     Native,
 }
 
+/// How source pages are assigned to the grid's cells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ContentMode {
+    /// Standard N-up: consecutive source pages fill consecutive cells,
+    /// sheet after sheet (page 1 in the first cell, page 2 in the next,
+    /// and so on, wrapping to a new sheet once one is full). This is what
+    /// "N-up" means for a multi-page document.
+    #[default]
+    Sequential,
+    /// Every source page gets its own sheet(s), repeated to fill every
+    /// cell. For printing many copies of a single design (business cards,
+    /// labels) rather than imposing a multi-page document.
+    RepeatEachPage,
+}
+
 /// Where the filled grid sits on the sheet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Placement {
@@ -63,6 +78,11 @@ pub struct NUpSettings {
     /// compute the cell's aspect-matched content area in [`ScaleMode::FitToCell`].
     pub page_width_mm: f64,
     pub page_height_mm: f64,
+
+    pub content_mode: ContentMode,
+    /// Whole-job copies: in [`ContentMode::Sequential`], the source page
+    /// sequence repeats this many times before being split across sheets.
+    pub copies: u32,
 }
 
 impl Default for NUpSettings {
@@ -84,6 +104,8 @@ impl Default for NUpSettings {
             placement: Placement::Center,
             page_width_mm: 210.0,
             page_height_mm: 297.0,
+            content_mode: ContentMode::Sequential,
+            copies: 1,
         }
     }
 }
@@ -163,30 +185,40 @@ pub fn layout(settings: &NUpSettings) -> Result<SheetLayout, ImposeError> {
         });
     }
 
-    // Column left-edges and row top-edges, relative to the grid's own origin.
+    // Column left-edges, relative to the grid's own origin (x grows right).
     let mut col_x = vec![0.0f64; cols as usize];
     for i in 1..cols as usize {
         col_x[i] = col_x[i - 1] + cell_w + col_gaps[i - 1];
     }
+    // Row bottom-edges, relative to the grid's own origin. PDF/sheet space
+    // has y growing *upward* from the bottom, but row 0 must be the
+    // top-most row (reading order: row 0 is page 1, which belongs at the
+    // top of the sheet) — so row 0 gets the *largest* y, built by walking
+    // from the last (bottom) row upward.
     let mut row_y = vec![0.0f64; rows as usize];
-    for i in 1..rows as usize {
-        row_y[i] = row_y[i - 1] + cell_h + s.row_gap_mm;
+    for i in (0..rows as usize - 1).rev() {
+        row_y[i] = row_y[i + 1] + cell_h + s.row_gap_mm;
     }
 
     let grid_w = col_x[cols as usize - 1] + cell_w;
-    let grid_h = row_y[rows as usize - 1] + cell_h;
+    let grid_h = row_y[0] + cell_h;
 
     let (origin_x, origin_y, out_sheet_w, out_sheet_h) = match s.placement {
-        Placement::TopLeft => (s.margin_left_mm, s.margin_top_mm, sheet_w, sheet_h),
+        Placement::TopLeft => (
+            s.margin_left_mm,
+            sheet_h - s.margin_top_mm - grid_h,
+            sheet_w,
+            sheet_h,
+        ),
         Placement::ShrinkSheetToFit => (
             s.margin_left_mm,
-            s.margin_top_mm,
+            s.margin_bottom_mm,
             grid_w + s.margin_left_mm + s.margin_right_mm,
             grid_h + s.margin_top_mm + s.margin_bottom_mm,
         ),
         Placement::Center => (
             s.margin_left_mm + (available_w - grid_w) / 2.0,
-            s.margin_top_mm + (available_h - grid_h) / 2.0,
+            s.margin_bottom_mm + (available_h - grid_h) / 2.0,
             sheet_w,
             sheet_h,
         ),
@@ -213,6 +245,52 @@ pub fn layout(settings: &NUpSettings) -> Result<SheetLayout, ImposeError> {
         cell_height_mm: cell_h,
         placements,
     })
+}
+
+/// Works out the rows x columns that fit the most copies of
+/// `page_width_mm` x `page_height_mm` onto the sheet, given its margins and
+/// gap ("Fill sheet — best fit"). When `allow_rotate` is true, also tries
+/// the page turned 90 degrees and returns whichever orientation fits more
+/// cells; the returned `bool` says whether that was the rotated one.
+/// Returns `None` if not even one cell fits.
+pub fn best_fit(settings: &NUpSettings, allow_rotate: bool) -> Option<(u32, u32, bool)> {
+    let s = settings;
+    let (mut sheet_w, mut sheet_h) = (s.sheet_width_mm, s.sheet_height_mm);
+    if s.landscape && sheet_w < sheet_h {
+        std::mem::swap(&mut sheet_w, &mut sheet_h);
+    }
+    let avail_w = sheet_w - s.margin_left_mm - s.margin_right_mm;
+    let avail_h = sheet_h - s.margin_top_mm - s.margin_bottom_mm;
+    if avail_w <= 0.0 || avail_h <= 0.0 {
+        return None;
+    }
+
+    let fit = |page_w: f64, page_h: f64| -> Option<(u32, u32)> {
+        if page_w <= 0.0 || page_h <= 0.0 {
+            return None;
+        }
+        let cols = ((avail_w + s.gap_mm) / (page_w + s.gap_mm)).floor();
+        let rows = ((avail_h + s.row_gap_mm) / (page_h + s.row_gap_mm)).floor();
+        if cols < 1.0 || rows < 1.0 {
+            None
+        } else {
+            Some((rows as u32, cols as u32))
+        }
+    };
+
+    let normal = fit(s.page_width_mm, s.page_height_mm).map(|(r, c)| (r, c, false));
+    let rotated = if allow_rotate {
+        fit(s.page_height_mm, s.page_width_mm).map(|(r, c)| (r, c, true))
+    } else {
+        None
+    };
+
+    match (normal, rotated) {
+        (Some(n), Some(r)) => Some(if r.0 * r.1 > n.0 * n.1 { r } else { n }),
+        (Some(n), None) => Some(n),
+        (None, Some(r)) => Some(r),
+        (None, None) => None,
+    }
 }
 
 fn column_gaps(s: &NUpSettings, cols: u32) -> Vec<f64> {
@@ -302,13 +380,36 @@ mod tests {
         let mut s = cards(2, 2);
         s.placement = Placement::TopLeft;
         let out = layout(&s).unwrap();
+        // Row 0 is the top row: its cell sits at the top margin, not the
+        // bottom, even though PDF y grows upward from the sheet's bottom.
         let first = out
             .placements
             .iter()
             .find(|p| p.row == 0 && p.col == 0)
             .unwrap();
         assert!((first.x_mm - 10.0).abs() < 1e-6);
-        assert!((first.y_mm - 10.0).abs() < 1e-6);
+        let expected_y = s.sheet_height_mm - s.margin_top_mm - out.cell_height_mm;
+        assert!((first.y_mm - expected_y).abs() < 1e-6);
+
+        // The bottom row (highest row index) sits just above the bottom margin.
+        let last_row = s.rows - 1;
+        let bottom = out
+            .placements
+            .iter()
+            .find(|p| p.row == last_row && p.col == 0)
+            .unwrap();
+        assert!((bottom.y_mm - s.margin_bottom_mm).abs() < 1e-6);
+    }
+
+    #[test]
+    fn row_zero_is_the_top_row_not_the_bottom() {
+        // With 4 rows, row 0's cell must sit strictly above row 3's.
+        let s = cards(4, 2);
+        let out = layout(&s).unwrap();
+        let y = |r: u32| out.placements.iter().find(|p| p.row == r).unwrap().y_mm;
+        assert!(y(0) > y(1));
+        assert!(y(1) > y(2));
+        assert!(y(2) > y(3));
     }
 
     #[test]
@@ -372,5 +473,34 @@ mod tests {
     fn sheets_needed_duplex_rounds_to_even() {
         // 3 pages duplex -> 2 sides (page1+2, page3+blank), 1-up -> 2 sheet-sides -> stays 2
         assert_eq!(sheets_needed(3, 1, 1, true), 2);
+    }
+
+    #[test]
+    fn best_fit_packs_more_than_a_guessed_grid() {
+        // A4 (210x297mm), 10mm margins, 3mm gap, 90x55mm card.
+        let s = cards(1, 1);
+        let (rows, cols, rotated) = best_fit(&s, false).unwrap();
+        // available 190x277mm; cols = floor((190+3)/(90+3)) = 2, rows = floor((277+3)/(55+3)) = 4
+        assert_eq!((rows, cols), (4, 2));
+        assert!(!rotated);
+    }
+
+    #[test]
+    fn best_fit_tries_rotation_when_allowed() {
+        let mut s = cards(1, 1);
+        // Too wide to fit upright (avail width is 190mm), but fits turned.
+        s.page_width_mm = 200.0;
+        s.page_height_mm = 50.0;
+        assert_eq!(best_fit(&s, false), None);
+        let (rows, cols, rotated) = best_fit(&s, true).unwrap();
+        assert!(rotated);
+        assert_eq!((rows, cols), (1, 3));
+    }
+
+    #[test]
+    fn best_fit_none_when_page_too_big() {
+        let mut s = cards(1, 1);
+        s.page_width_mm = 1000.0;
+        assert_eq!(best_fit(&s, false), None);
     }
 }
