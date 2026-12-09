@@ -14,6 +14,7 @@ use thiserror::Error;
 
 pub mod booklet;
 pub mod gang;
+pub mod sidebind;
 pub mod marks;
 pub mod render;
 pub mod steps;

@@ -232,6 +232,22 @@ fn inspect_pdf(path: String) -> Result<SourceInfoDto, String> {
     Ok(SourceInfoDto { page_count: src.page_count(), sizes_pt: src.sizes })
 }
 
+/// Side Binding: bind every page of `path` (strip on the binding side) into a working file.
+#[tauri::command]
+fn sidebind_make(path: String, settings: unikit_pdf::impose::sidebind::SideBindSettings) -> Result<GangDoc, String> {
+    let src = Source::load(std::path::Path::new(&path)).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let out = std::env::temp_dir().join(format!("unikit_sidebind_{stamp}.pdf"));
+    unikit_pdf::impose::sidebind::bind_to_file(&src, &settings, &out).map_err(|e| e.to_string())?;
+    let bound = Source::load(&out).map_err(|e| e.to_string())?;
+    Ok(GangDoc { path: out.to_string_lossy().into_owned(), page_count: bound.page_count(), sizes_pt: bound.sizes })
+}
+
+#[tauri::command]
+fn save_copy(from: String, to: String) -> Result<(), String> {
+    std::fs::copy(from, to).map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct GangDoc {
@@ -424,6 +440,8 @@ pub fn run() {
             impose_nup,
             inspect_pdf,
             gang_merge,
+            sidebind_make,
+            save_copy,
             nup_summary,
             nup_sheet,
             nup_fill,
