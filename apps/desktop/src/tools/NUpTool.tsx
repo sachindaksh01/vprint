@@ -57,6 +57,11 @@ interface Args {
   pressRotDeg: number
   pressTarget: number
   cropMarks: boolean
+  targetMarks: boolean
+  colourBar: boolean
+  jobSlug: boolean
+  jobName: string
+  jobDate: string
 }
 
 const DEFAULTS: Args = {
@@ -91,6 +96,11 @@ const DEFAULTS: Args = {
   pressRotDeg: 0,
   pressTarget: 0,
   cropMarks: false,
+  targetMarks: false,
+  colourBar: false,
+  jobSlug: false,
+  jobName: '',
+  jobDate: new Date().toLocaleDateString('en-CA'),
 }
 
 interface Summary {
@@ -101,8 +111,62 @@ interface Summary {
   sheetHeightPt: number
   error: string | null
 }
+interface Step {
+  kind: string
+  on: boolean
+  pages: string
+  invert: boolean
+  cutFrom: number
+  bleedFrom: number
+  bleedMm: number
+  scaleBy: number
+  percent: number
+  widthMm: number
+  heightMm: number
+  which: number
+  degrees: number
+  pattern: string
+  commonPage: number
+  asFront: boolean
+  groupSize: number
+  groupOrder: string
+  rows: number
+  columns: number
+}
+const STEP_BASE: Step = { kind: 'keep', on: true, pages: '1-end', invert: false, cutFrom: 0, bleedFrom: 0, bleedMm: 2, scaleBy: 0, percent: 100, widthMm: 90, heightMm: 54, which: 2, degrees: 90, pattern: '2 1', commonPage: 0, asFront: false, groupSize: 2, groupOrder: '2 1', rows: 2, columns: 2 }
+const STEP_IDS: Record<string, string> = { 'Pages to use': 'keep', 'Cut size and bleed': 'size', Scale: 'scale', 'Same size for every page': 'same', 'Turn pages': 'turn', 'Copies by pattern': 'clone', 'Common back or front': 'cback', 'Reorder in groups': 'groups', 'Cut sheets back into pages': 'slice' }
+const N2 = (v: number) => String(Math.round(v * 100) / 100)
+function stepSummary(s: Step): string {
+  switch (s.kind) {
+    case 'keep': return (s.invert ? 'Leave out ' : 'Use ') + (s.pages.trim() || '—')
+    case 'size': return `${s.cutFrom === 0 ? 'Trim box' : 'Whole page'} · ${s.bleedFrom === 2 ? 'no bleed' : `${N2(s.bleedMm)} mm bleed`}`
+    case 'scale': return s.scaleBy === 0 ? `${N2(s.percent)} %` : `Fit in ${N2(s.widthMm)} × ${N2(s.heightMm)} mm`
+    case 'same': return `${N2(s.widthMm)} × ${N2(s.heightMm)} mm, centred`
+    case 'turn': return `${['All pages', 'Landscape pages', 'Portrait pages', 'Odd pages', 'Even pages'][s.which]} by ${s.degrees}°`
+    case 'clone': return `Copies ${s.pattern.trim() || '—'}`
+    case 'cback': return `${s.commonPage === 1 ? 'First page' : 'Last page'} as the ${s.asFront ? 'front' : 'back'} of every page`
+    case 'groups': return `Groups of ${Math.max(1, s.groupSize)}, order ${s.groupOrder.trim() || '—'}`
+    default: return `${Math.max(1, s.rows)} × ${Math.max(1, s.columns)} pieces from every page`
+  }
+}
+const STEP_TITLE: Record<string, string> = Object.fromEntries(Object.entries(STEP_IDS).map(([t, k]) => [k, t]))
+
 interface Placed { page: number; x: number; y: number; w: number; h: number; rot: number; fine: number }
-interface SheetData { sheetWidthPt: number; sheetHeightPt: number; pages: Placed[]; marks: [number, number, number, number][] }
+type MarkOp =
+  | { t: 'line'; x1: number; y1: number; x2: number; y2: number; w: number }
+  | { t: 'circle'; cx: number; cy: number; r: number; w: number }
+  | { t: 'patch'; x: number; y: number; w: number; h: number; cmyk: [number, number, number, number] }
+  | { t: 'text'; x: number; y: number; size: number; text: string }
+interface SheetData { sheetWidthPt: number; sheetHeightPt: number; pages: Placed[]; marks: MarkOp[]; shift: [number, number, number] }
+const cmykCss = ([c, m, y, k]: number[]) => `rgb(${Math.round(255 * (1 - c) * (1 - k))},${Math.round(255 * (1 - m) * (1 - k))},${Math.round(255 * (1 - y) * (1 - k))})`
+function MarkShape({ m, k }: { m: MarkOp; k: number }) {
+  switch (m.t) {
+    case 'line': return <line x1={m.x1 * k} y1={m.y1 * k} x2={m.x2 * k} y2={m.y2 * k} stroke="#000" strokeWidth={Math.max(0.6, m.w * k)} />
+    case 'circle': return <circle cx={m.cx * k} cy={m.cy * k} r={m.r * k} fill="none" stroke="#000" strokeWidth={Math.max(0.6, m.w * k)} />
+    case 'patch': return <rect x={m.x * k} y={m.y * k} width={m.w * k} height={m.h * k} fill={cmykCss(m.cmyk)} stroke="#000" strokeWidth={0.5} />
+    default: return <text x={m.x * k} y={m.y * k} fontSize={m.size * k} fontFamily="Arial, Helvetica, sans-serif" fill="#000">{m.text}</text>
+  }
+}
 
 const fmt = (v: number) => (Math.round(v * 100) / 100).toString()
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -260,6 +324,129 @@ function DockIcon({ k }: { k: string }) {
   }
 }
 
+function StepRow(props: {
+  step: Step
+  index: number
+  last: boolean
+  unit: Unit
+  onChange: (s: Step) => void
+  onMove: (d: number) => void
+  onRemove: () => void
+}) {
+  const { step: st, unit, onChange } = props
+  const [openRow, setOpen] = useState(true)
+  const set = <K extends keyof Step>(k: K, v: Step[K]) => onChange({ ...st, [k]: v })
+  const mm = (v: number) => fromMm(v, unit)
+  const stp = unit === 'mm' ? 1 : 0.1
+  return (
+    <div className="steprow">
+      <div className="steph" onClick={() => setOpen(!openRow)}>
+        <span className="stepn">{props.index + 1}</span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="mt">{STEP_TITLE[st.kind]}</div>
+          <div className="ms">{stepSummary(st)}</div>
+        </div>
+        <button className="ib" title="Move up" disabled={props.index === 0} onClick={(e) => { e.stopPropagation(); props.onMove(-1) }}>↑</button>
+        <button className="ib" title="Move down" disabled={props.last} onClick={(e) => { e.stopPropagation(); props.onMove(1) }}>↓</button>
+        <button className="ib" title="Remove" onClick={(e) => { e.stopPropagation(); props.onRemove() }}>✕</button>
+        <button className={`switch${st.on ? ' on' : ''}`} onClick={(e) => { e.stopPropagation(); set('on', !st.on) }}><i /></button>
+      </div>
+      {openRow && (
+        <div className="stepb">
+          {st.kind === 'keep' && (
+            <>
+              <div className="lbl">Pages</div>
+              <input className="field" value={st.pages} onChange={(e) => set('pages', e.target.value)} />
+              <div className="hint">e.g. 1-end, 2-5, 7, end-1</div>
+              <Check on={st.invert} onChange={(v) => set('invert', v)}>Leave these pages out instead</Check>
+            </>
+          )}
+          {st.kind === 'size' && (
+            <>
+              <div className="lbl">Cut at</div>
+              <Seg value={st.cutFrom} options={[[0, 'Trim box'], [1, 'Whole page']]} onChange={(v) => set('cutFrom', v)} />
+              <div className="lbl">Bleed</div>
+              <Seg value={st.bleedFrom} options={[[0, 'Keep'], [2, 'None']]} onChange={(v) => set('bleedFrom', v)} />
+              {st.bleedFrom !== 2 && (
+                <>
+                  <div className="lbl">Bleed ({unit})</div>
+                  <Num value={mm(st.bleedMm)} max={mm(50)} step={stp} onChange={(v) => set('bleedMm', toMm(v, unit))} />
+                </>
+              )}
+            </>
+          )}
+          {st.kind === 'scale' && (
+            <>
+              <Seg value={st.scaleBy} options={[[0, 'By percent'], [1, 'Fit in a size']]} onChange={(v) => set('scaleBy', v)} />
+              {st.scaleBy === 0 ? (
+                <>
+                  <div className="lbl">Percent</div>
+                  <Num value={st.percent} min={1} max={1000} step={5} onChange={(v) => set('percent', v)} />
+                </>
+              ) : (
+                <div className="grid2">
+                  <div><div className="lbl">Width ({unit})</div><Num value={mm(st.widthMm)} min={0.1} step={stp} onChange={(v) => set('widthMm', toMm(v, unit))} /></div>
+                  <div><div className="lbl">Height ({unit})</div><Num value={mm(st.heightMm)} min={0.1} step={stp} onChange={(v) => set('heightMm', toMm(v, unit))} /></div>
+                </div>
+              )}
+            </>
+          )}
+          {st.kind === 'same' && (
+            <div className="grid2">
+              <div><div className="lbl">Width ({unit})</div><Num value={mm(st.widthMm)} min={0.1} step={stp} onChange={(v) => set('widthMm', toMm(v, unit))} /></div>
+              <div><div className="lbl">Height ({unit})</div><Num value={mm(st.heightMm)} min={0.1} step={stp} onChange={(v) => set('heightMm', toMm(v, unit))} /></div>
+            </div>
+          )}
+          {st.kind === 'turn' && (
+            <>
+              <div className="lbl">Which pages</div>
+              <select className="combo" value={st.which} onChange={(e) => set('which', Number(e.target.value))}>
+                <option value={0}>All pages</option>
+                <option value={1}>Landscape pages</option>
+                <option value={2}>Portrait pages</option>
+                <option value={3}>Odd pages</option>
+                <option value={4}>Even pages</option>
+              </select>
+              <div className="lbl">Turn by</div>
+              <Seg value={st.degrees} options={[[90, '90°'], [180, '180°'], [270, '270°']]} onChange={(v) => set('degrees', v)} />
+            </>
+          )}
+          {st.kind === 'clone' && (
+            <>
+              <div className="lbl">Copies of each page, in turn</div>
+              <input className="field" value={st.pattern} onChange={(e) => set('pattern', e.target.value)} />
+              <div className="hint">2 1 = page 1 twice, page 2 once, page 3 twice…</div>
+            </>
+          )}
+          {st.kind === 'cback' && (
+            <>
+              <div className="lbl">Common page</div>
+              <Seg value={st.commonPage} options={[[0, 'Last page'], [1, 'First page']]} onChange={(v) => set('commonPage', v)} />
+              <div className="lbl">Use it as the</div>
+              <Seg value={st.asFront ? 1 : 0} options={[[0, 'Back'], [1, 'Front']]} onChange={(v) => set('asFront', v === 1)} />
+            </>
+          )}
+          {st.kind === 'groups' && (
+            <>
+              <div className="lbl">Group size</div>
+              <Num int value={st.groupSize} min={1} max={256} onChange={(v) => set('groupSize', v)} />
+              <div className="lbl">New order inside each group</div>
+              <input className="field" value={st.groupOrder} onChange={(e) => set('groupOrder', e.target.value)} />
+              <div className="hint">2 1 swaps each pair</div>
+            </>
+          )}
+          {st.kind === 'slice' && (
+            <div className="grid2">
+              <div><div className="lbl">Rows</div><Num int value={st.rows} min={1} max={50} onChange={(v) => set('rows', v)} /></div>
+              <div><div className="lbl">Columns</div><Num int value={st.columns} min={1} max={50} onChange={(v) => set('columns', v)} /></div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /* ───────── main ───────── */
 
 interface Doc { path: string; name: string; sizesPt: [number, number][] }
@@ -268,7 +455,9 @@ export default function NUpTool() {
   const [unit, setUnit] = useState<Unit>('mm')
   const [a, setA] = useState<Args>(DEFAULTS)
   const [presetIdx, setPresetIdx] = useState(3)
+  const [src, setSrc] = useState<Doc | null>(null)
   const [doc, setDoc] = useState<Doc | null>(null)
+  const [steps, setSteps] = useState<Step[]>([])
   const [summary, setSummary] = useState<Summary | null>(null)
   const [sheets, setSheets] = useState<Record<number, SheetData>>({})
   const [viewAll, setViewAll] = useState(false)
@@ -364,18 +553,41 @@ export default function NUpTool() {
     setTimeout(() => setTick((t) => t + 1), 8100)
   }
 
+  const stepsKey = JSON.stringify(steps)
+  useEffect(() => {
+    if (!src) return setDoc(null)
+    let dead = false
+    ;(async () => {
+      try {
+        let eff: Doc = src
+        if (steps.some((x) => x.on)) {
+          const r = await invoke<{ path: string; pageCount: number; sizesPt: [number, number][] }>('apply_steps', { path: src.path, steps })
+          eff = { path: r.path, name: src.name, sizesPt: r.sizesPt }
+        }
+        const bytes = await invoke<ArrayBuffer>('read_pdf_bytes', { path: eff.path })
+        if (dead) return
+        void pdfRef.current?.cleanup()
+        pdfRef.current = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise
+        pending.current.clear()
+        setThumbs({})
+        setDoc(eff)
+      } catch (e) {
+        if (!dead) flash(String(e))
+      }
+    })()
+    return () => { dead = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src, stepsKey])
+
   const openPdf = useCallback(async () => {
     const picked = await open({ multiple: false, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
     if (typeof picked !== 'string') return
     try {
       const info = await invoke<{ pageCount: number; sizesPt: [number, number][] }>('inspect_pdf', { path: picked })
-      const bytes = await invoke<ArrayBuffer>('read_pdf_bytes', { path: picked })
-      void pdfRef.current?.cleanup()
-      pdfRef.current = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise
-      pending.current.clear()
-      setThumbs({})
+      const name = picked.split(/[\\/]/).pop() ?? picked
       setCur(0)
-      setDoc({ path: picked, name: picked.split(/[\\/]/).pop() ?? picked, sizesPt: info.sizesPt })
+      setA((p) => ({ ...p, jobName: name.replace(/\.pdf$/i, ''), jobDate: new Date().toLocaleDateString('en-CA') }))
+      setSrc({ path: picked, name, sizesPt: info.sizesPt })
     } catch (e) {
       flash(String(e))
     }
@@ -461,8 +673,10 @@ export default function NUpTool() {
           )
         })}
         {sh.marks.length > 0 && (
-          <svg style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }} width={sh.sheetWidthPt * scale} height={sh.sheetHeightPt * scale}>
-            {sh.marks.map((m, i) => <line key={i} x1={m[0] * scale} y1={m[1] * scale} x2={m[2] * scale} y2={m[3] * scale} stroke="#000" strokeWidth={Math.max(0.5, 0.25 * scale)} />)}
+          <svg style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }} width={sh.sheetWidthPt * scale} height={sh.sheetHeightPt * scale}>
+            <g transform={`translate(${sh.shift[0] * scale} ${sh.shift[1] * scale}) rotate(${sh.shift[2]} ${(sh.sheetWidthPt / 2) * scale} ${(sh.sheetHeightPt / 2) * scale})`}>
+              {sh.marks.map((m, i) => <MarkShape key={i} m={m} k={scale} />)}
+            </g>
           </svg>
         )}
       </div>
@@ -499,7 +713,7 @@ export default function NUpTool() {
                       setMenu(null)
                       if (key === 'open') openPdf()
                       else if (key === 'export') exportPdf()
-                      else if (key === 'close') { setDoc(null); setSummary(null) }
+                      else if (key === 'close') { setSrc(null); setDoc(null); setSummary(null) }
                       else if (key === 'exit') getCurrentWindow().close()
                     }}
                   >
@@ -594,7 +808,24 @@ export default function NUpTool() {
 
           <Card title="Page steps before imposing" help="Steps run top to bottom on a copy of the file.">
             <div className="hint" style={{ marginTop: 0 }}>Run top to bottom on a copy of the file. Your PDF is never changed.</div>
-            <div className="hint">No steps: the file goes to the layout as it is.</div>
+            {steps.length === 0 ? (
+              <div className="hint">No steps: the file goes to the layout as it is.</div>
+            ) : (
+              <div style={{ marginTop: 8 }}>
+                {steps.map((st, i) => (
+                  <StepRow
+                    key={i}
+                    step={st}
+                    index={i}
+                    last={i === steps.length - 1}
+                    unit={unit}
+                    onChange={(n) => setSteps((l) => l.map((x, j) => (j === i ? n : x)))}
+                    onMove={(d) => setSteps((l) => { const n = [...l]; const j = i + d; if (j < 0 || j >= n.length) return l; [n[i], n[j]] = [n[j], n[i]]; return n })}
+                    onRemove={() => setSteps((l) => l.filter((_, j) => j !== i))}
+                  />
+                ))}
+              </div>
+            )}
             <div style={{ position: 'relative', marginTop: 10 }}>
               <button className="btn wide" onClick={() => setStepMenu(!stepMenu)}>+&nbsp; Add a step</button>
               {stepMenu && (
@@ -602,7 +833,7 @@ export default function NUpTool() {
                   <div style={{ position: 'fixed', inset: 0, zIndex: 15 }} onClick={() => setStepMenu(false)} />
                   <div className="drop" style={{ top: 38, left: 8, width: 230, zIndex: 16 }}>
                     {STEP_KINDS.map((k) => (
-                      <button key={k} className="di" onClick={() => { setStepMenu(false); flash(`Step "${k}" isn't built in UniKit yet.`) }}><span>{k}</span></button>
+                      <button key={k} className="di" onClick={() => { setStepMenu(false); setSteps((l) => [...l, { ...STEP_BASE, kind: STEP_IDS[k] }]) }}><span>{k}</span></button>
                     ))}
                   </div>
                 </>
@@ -669,9 +900,9 @@ export default function NUpTool() {
 
           <Card title="Marks" help="Printer's marks drawn around the pages.">
             <MarkRow color="#7c7c82" title="Crop marks" sub="Outer · 4 mm" on={a.cropMarks} onChange={(v) => set('cropMarks', v)} />
-            <MarkRow color="#e86aa8" title="Registration targets" sub="Registration · edge middles" on={false} onChange={() => flash("Registration targets aren't built in UniKit yet.")} />
-            <MarkRow color="#6bc3d9" title="Colour bar" sub="CMYK · bottom" on={false} onChange={() => flash("Colour bar isn't built in UniKit yet.")} />
-            <MarkRow color="#6b9cf2" title="Job slug" sub="{filename} · Sheet {sheet} of {sheets}" on={false} onChange={() => flash("Job slug isn't built in UniKit yet.")} />
+            <MarkRow color="#e86aa8" title="Registration targets" sub="Registration · edge middles" on={a.targetMarks} onChange={(v) => set('targetMarks', v)} />
+            <MarkRow color="#6bc3d9" title="Colour bar" sub="CMYK · bottom" on={a.colourBar} onChange={(v) => set('colourBar', v)} />
+            <MarkRow color="#6b9cf2" title="Job slug" sub="{filename} · Sheet {sheet} of {sheets}" on={a.jobSlug} onChange={(v) => set('jobSlug', v)} />
             <div className="grid2" style={{ marginTop: 10 }}>
               <button className="btn" onClick={() => flash("Adding marks isn't built in UniKit yet.")}>+&nbsp; Add</button>
               <button className="btn primary" onClick={() => flash("Mark editor isn't built in UniKit yet.")}>Edit marks…</button>

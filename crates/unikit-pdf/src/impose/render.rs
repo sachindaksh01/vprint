@@ -12,6 +12,7 @@ use lopdf::content::{Content, Operation};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream};
 use thiserror::Error;
 
+use super::marks::MarkOp;
 use super::{ImposeError, Settings, count_sheets, layout_sheet, per_sheet, sheet_geometry, sheet_order};
 
 #[derive(Debug, Error)]
@@ -24,9 +25,11 @@ pub enum RenderError {
     Io(#[from] std::io::Error),
     #[error("source PDF has no pages")]
     NoPages,
+    #[error("{0}")]
+    Message(String),
 }
 
-fn num(doc: &Document, o: &Object) -> f64 {
+pub(super) fn num(doc: &Document, o: &Object) -> f64 {
     let o = doc.dereference(o).map(|(_, o)| o).unwrap_or(o);
     o.as_float()
         .map(f64::from)
@@ -36,7 +39,7 @@ fn num(doc: &Document, o: &Object) -> f64 {
 
 /// Looks a page attribute up the `/Parent` chain (MediaBox, Resources and
 /// Rotate are all inheritable).
-fn inherited(doc: &Document, page_id: ObjectId, key: &[u8]) -> Option<Object> {
+pub(super) fn inherited(doc: &Document, page_id: ObjectId, key: &[u8]) -> Option<Object> {
     let mut id = page_id;
     for _ in 0..32 {
         let dict = doc.get_dictionary(id).ok()?;
@@ -49,15 +52,15 @@ fn inherited(doc: &Document, page_id: ObjectId, key: &[u8]) -> Option<Object> {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct PageBox {
-    x0: f64,
-    y0: f64,
-    w: f64,
-    h: f64,
-    rotate: i32,
+pub(super) struct PageBox {
+    pub(super) x0: f64,
+    pub(super) y0: f64,
+    pub(super) w: f64,
+    pub(super) h: f64,
+    pub(super) rotate: i32,
 }
 
-fn page_box(doc: &Document, page_id: ObjectId) -> PageBox {
+pub(super) fn page_box(doc: &Document, page_id: ObjectId) -> PageBox {
     let mb = inherited(doc, page_id, b"MediaBox")
         .and_then(|o| doc.dereference(&o).ok().map(|(_, o)| o.clone()))
         .and_then(|o| o.as_array().ok().cloned());
@@ -79,8 +82,8 @@ fn page_box(doc: &Document, page_id: ObjectId) -> PageBox {
 
 /// A loaded source PDF plus the facts the layout engine needs.
 pub struct Source {
-    doc: Document,
-    page_ids: Vec<ObjectId>,
+    pub(super) doc: Document,
+    pub(super) page_ids: Vec<ObjectId>,
     /// Each page's size in points with `/Rotate` applied (what `Src.W/H` is
     /// in the original).
     pub sizes: Vec<(f64, f64)>,
@@ -154,7 +157,7 @@ fn form_matrix(b: PageBox) -> Mat {
     }
 }
 
-fn page_to_form(doc: &mut Document, page_id: ObjectId) -> Result<ObjectId, RenderError> {
+pub(super) fn page_to_form(doc: &mut Document, page_id: ObjectId) -> Result<ObjectId, RenderError> {
     let b = page_box(doc, page_id);
     let resources = inherited(doc, page_id, b"Resources").unwrap_or_else(|| Object::Dictionary(Dictionary::new()));
     let content = doc.get_page_content(page_id)?;
@@ -187,6 +190,75 @@ fn placement_matrix(sheet_h: f64, form: (f64, f64), x: f64, y: f64, w: f64, h: f
     let to_origin = translate(-fw / 2.0, -fh / 2.0);
     let sized = scale(dw / fw, dh / fh);
     mul(mul(mul(to_origin, sized), rotate_cw(f64::from(rot) + fine)), translate(cx, cy))
+}
+
+fn real(v: f64) -> Object {
+    Object::Real(v as f32)
+}
+
+fn latin1(text: &str) -> Vec<u8> {
+    text.chars().map(|c| if (c as u32) < 256 { c as u32 as u8 } else { b'?' }).collect()
+}
+
+/// Draws the marks (y-down points) into PDF operations, as one group moved by
+/// the press-alignment shift `(dx, dy, clockwise degrees)`.
+fn mark_operations(marks: &[MarkOp], sw: f64, sh: f64, shift: (f64, f64, f64)) -> Vec<Operation> {
+    if marks.is_empty() {
+        return vec![];
+    }
+    let y = |v: f64| sh - v;
+    let mut ops = vec![Operation::new("q", vec![])];
+    if shift != (0.0, 0.0, 0.0) {
+        let (cx, cy) = (sw / 2.0, sh / 2.0);
+        let m = mul(mul(translate(-cx, -cy), rotate_cw(shift.2)), translate(cx + shift.0, cy - shift.1));
+        ops.push(Operation::new("cm", m.iter().map(|&v| real(v)).collect()));
+    }
+    for m in marks {
+        match m {
+            MarkOp::Line { x1, y1, x2, y2, w } => {
+                ops.push(Operation::new("G", vec![0.into()]));
+                ops.push(Operation::new("w", vec![real(*w)]));
+                ops.push(Operation::new("m", vec![real(*x1), real(y(*y1))]));
+                ops.push(Operation::new("l", vec![real(*x2), real(y(*y2))]));
+                ops.push(Operation::new("S", vec![]));
+            }
+            MarkOp::Circle { cx, cy, r, w } => {
+                let k = 0.552_284_75 * r;
+                let (cy, r) = (y(*cy), *r);
+                ops.push(Operation::new("G", vec![0.into()]));
+                ops.push(Operation::new("w", vec![real(*w)]));
+                ops.push(Operation::new("m", vec![real(cx + r), real(cy)]));
+                for (x1, y1, x2, y2, x3, y3) in [
+                    (cx + r, cy + k, cx + k, cy + r, *cx, cy + r),
+                    (cx - k, cy + r, cx - r, cy + k, cx - r, cy),
+                    (cx - r, cy - k, cx - k, cy - r, *cx, cy - r),
+                    (cx + k, cy - r, cx + r, cy - k, cx + r, cy),
+                ] {
+                    ops.push(Operation::new("c", vec![real(x1), real(y1), real(x2), real(y2), real(x3), real(y3)]));
+                }
+                ops.push(Operation::new("S", vec![]));
+            }
+            MarkOp::Patch { x, y: top, w, h, cmyk } => {
+                ops.push(Operation::new("k", cmyk.iter().map(|&v| real(v)).collect()));
+                ops.push(Operation::new("re", vec![real(*x), real(y(top + h)), real(*w), real(*h)]));
+                ops.push(Operation::new("f", vec![]));
+                ops.push(Operation::new("G", vec![0.into()]));
+                ops.push(Operation::new("w", vec![real(0.2)]));
+                ops.push(Operation::new("re", vec![real(*x), real(y(top + h)), real(*w), real(*h)]));
+                ops.push(Operation::new("S", vec![]));
+            }
+            MarkOp::Text { x, y: base, size, text } => {
+                ops.push(Operation::new("g", vec![0.into()]));
+                ops.push(Operation::new("BT", vec![]));
+                ops.push(Operation::new("Tf", vec![Object::Name(b"MF".to_vec()), real(*size)]));
+                ops.push(Operation::new("Td", vec![real(*x), real(y(*base))]));
+                ops.push(Operation::new("Tj", vec![Object::String(latin1(text), lopdf::StringFormat::Literal)]));
+                ops.push(Operation::new("ET", vec![]));
+            }
+        }
+    }
+    ops.push(Operation::new("Q", vec![]));
+    ops
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -240,23 +312,24 @@ pub fn impose_document(source: &Source, s: &Settings) -> Result<(Document, Impos
             ops.push(Operation::new("Do", vec![Object::Name(name)]));
             ops.push(Operation::new("Q", vec![]));
         }
-        if !layout.marks.is_empty() {
-            ops.push(Operation::new("q", vec![]));
-            ops.push(Operation::new("G", vec![0.into()]));
-            ops.push(Operation::new("w", vec![Object::Real(0.25)]));
-            for &(x1, y1, x2, y2) in &layout.marks {
-                ops.push(Operation::new("m", vec![Object::Real(x1 as f32), Object::Real((layout.sheet_h - y1) as f32)]));
-                ops.push(Operation::new("l", vec![Object::Real(x2 as f32), Object::Real((layout.sheet_h - y2) as f32)]));
-                ops.push(Operation::new("S", vec![]));
-            }
-            ops.push(Operation::new("Q", vec![]));
-        }
+        let has_text = layout.marks.iter().any(|m| matches!(m, MarkOp::Text { .. }));
+        ops.extend(mark_operations(&layout.marks, layout.sheet_w, layout.sheet_h, layout.shift));
         let content_id = doc.add_object(Object::Stream(Stream::new(
             Dictionary::new(),
             Content { operations: ops }.encode()?,
         )));
         let mut resources = Dictionary::new();
         resources.set("XObject", Object::Dictionary(xobjects));
+        if has_text {
+            let mut font = Dictionary::new();
+            font.set("Type", Object::Name(b"Font".to_vec()));
+            font.set("Subtype", Object::Name(b"Type1".to_vec()));
+            font.set("BaseFont", Object::Name(b"Helvetica".to_vec()));
+            font.set("Encoding", Object::Name(b"WinAnsiEncoding".to_vec()));
+            let mut fonts = Dictionary::new();
+            fonts.set("MF", Object::Dictionary(font));
+            resources.set("Font", Object::Dictionary(fonts));
+        }
         let mut page = Dictionary::new();
         page.set("Type", Object::Name(b"Page".to_vec()));
         page.set("Parent", Object::Reference(root));
@@ -400,5 +473,41 @@ mod tests {
         // form bottom-left (0,0) ends up at the box's top-left: (0, 300)
         let (x, y) = apply(0.0, 0.0);
         assert!(x.abs() < 1e-6 && (y - 300.0).abs() < 1e-6, "({x},{y})");
+    }
+
+    #[test]
+    fn steps_then_impose_with_all_marks_writes_a_readable_pdf() {
+        use crate::impose::steps::{PageStep, apply_file};
+        let dir = std::env::temp_dir();
+        let src_path = dir.join("unikit_steps_src.pdf");
+        let stepped = dir.join("unikit_steps_mid.pdf");
+        let out = dir.join("unikit_steps_out.pdf");
+        let mut d = source(3, 90.0, 55.0).doc;
+        d.save(&src_path).unwrap();
+        // 3 cards in; keep 1-2, repeat each twice
+        let steps = [
+            PageStep { kind: "keep".into(), pages: "1-2".into(), ..PageStep::default() },
+            PageStep { kind: "clone".into(), pattern: "2".into(), ..PageStep::default() },
+        ];
+        assert_eq!(apply_file(&src_path, &steps, &stepped).unwrap(), 4);
+        let s = Settings {
+            rows: 2,
+            columns: 2,
+            crop_marks: true,
+            target_marks: true,
+            colour_bar: true,
+            job_slug: true,
+            job_name: "demo".into(),
+            sheet_width_mm: 210.0,
+            sheet_height_mm: 297.0,
+            ..Settings::default()
+        };
+        let sum = impose_to_file(&Source::load(&stepped).unwrap(), &s, &out).unwrap();
+        assert_eq!(sum.sheets_written, 1);
+        assert_eq!(Source::load(&out).unwrap().page_count(), 1);
+        for p in [src_path, stepped] {
+            let _ = std::fs::remove_file(p);
+        }
+        println!("OUT={}", out.display());
     }
 }

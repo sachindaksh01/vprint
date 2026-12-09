@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use unikit_core::{Category, Registry};
 use unikit_pdf::impose::render::{Source, impose_to_file};
+use unikit_pdf::impose::steps::{self, PageStep};
 use unikit_pdf::impose::{
     LayoutMode, Placement, ScaleMode, Settings, count_sheets, fill_sheet, layout_sheet,
     percent_used, sheet_geometry,
@@ -56,6 +57,11 @@ struct NUpArgs {
     press_rot_deg: f64,
     press_target: u8,
     crop_marks: bool,
+    target_marks: bool,
+    colour_bar: bool,
+    job_slug: bool,
+    job_name: String,
+    job_date: String,
 }
 
 impl Default for NUpArgs {
@@ -93,6 +99,11 @@ impl Default for NUpArgs {
             press_rot_deg: 0.0,
             press_target: 0,
             crop_marks: false,
+            target_marks: false,
+            colour_bar: false,
+            job_slug: false,
+            job_name: String::new(),
+            job_date: String::new(),
         }
     }
 }
@@ -136,6 +147,11 @@ impl From<NUpArgs> for Settings {
             press_rot_deg: a.press_rot_deg,
             press_target: a.press_target,
             crop_marks: a.crop_marks,
+            target_marks: a.target_marks,
+            colour_bar: a.colour_bar,
+            job_slug: a.job_slug,
+            job_name: a.job_name,
+            job_date: a.job_date,
             ..Settings::default()
         }
     }
@@ -211,7 +227,8 @@ struct SheetDto {
     sheet_width_pt: f64,
     sheet_height_pt: f64,
     pages: Vec<PlacedDto>,
-    marks: Vec<(f64, f64, f64, f64)>,
+    marks: Vec<unikit_pdf::impose::marks::MarkOp>,
+    shift: (f64, f64, f64),
 }
 
 /// One sheet's placed pages, for the live preview.
@@ -228,6 +245,7 @@ fn nup_sheet(sizes_pt: Vec<(f64, f64)>, args: NUpArgs, sheet_index: usize) -> Re
             .map(|p| PlacedDto { page: p.page_number, x: p.x, y: p.y, w: p.w, h: p.h, rot: p.rot, fine: p.fine })
             .collect(),
         marks: l.marks.clone(),
+        shift: l.shift,
     })
 }
 
@@ -274,6 +292,23 @@ fn impose_nup(input_path: String, output_path: String, args: NUpArgs) -> Result<
         .map_err(|e| e.to_string())
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SteppedDto {
+    path: String,
+    page_count: usize,
+    sizes_pt: Vec<(f64, f64)>,
+}
+
+/// Runs the page steps on a copy of the file and returns the copy's path.
+#[tauri::command]
+fn apply_steps(path: String, steps: Vec<PageStep>) -> Result<SteppedDto, String> {
+    let dst = std::env::temp_dir().join(format!("unikit-steps-{}.pdf", std::process::id()));
+    steps::apply_file(std::path::Path::new(&path), &steps, &dst).map_err(|e| e.to_string())?;
+    let src = Source::load(&dst).map_err(|e| e.to_string())?;
+    Ok(SteppedDto { path: dst.to_string_lossy().into_owned(), page_count: src.page_count(), sizes_pt: src.sizes })
+}
+
 /// Raw bytes of a PDF, for the in-app page thumbnails (pdf.js).
 #[tauri::command]
 fn read_pdf_bytes(path: String) -> Result<tauri::ipc::Response, String> {
@@ -291,6 +326,7 @@ pub fn run() {
             nup_summary,
             nup_sheet,
             nup_fill,
+            apply_steps,
             read_pdf_bytes
         ])
         .setup(|app| {

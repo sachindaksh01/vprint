@@ -12,7 +12,9 @@
 
 use thiserror::Error;
 
+pub mod marks;
 pub mod render;
+pub mod steps;
 
 pub const PT_PER_MM: f64 = 2.834645669291339;
 
@@ -104,8 +106,13 @@ pub struct Settings {
     pub press_rot_deg: f64,
     /// 0 both sides, 1 front only, 2 back only.
     pub press_target: u8,
-    /// Outer crop marks around the block.
+    /// Printer's marks (see [`marks`]).
     pub crop_marks: bool,
+    pub target_marks: bool,
+    pub colour_bar: bool,
+    pub job_slug: bool,
+    pub job_name: String,
+    pub job_date: String,
 }
 
 impl Default for Settings {
@@ -147,6 +154,11 @@ impl Default for Settings {
             press_rot_deg: 0.0,
             press_target: 0,
             crop_marks: false,
+            target_marks: false,
+            colour_bar: false,
+            job_slug: false,
+            job_name: String::new(),
+            job_date: String::new(),
         }
     }
 }
@@ -613,50 +625,55 @@ pub struct SheetLayout {
     pub sheet_w: f64,
     pub sheet_h: f64,
     pub pages: Vec<PlacedPage>,
-    /// Line segments (x1, y1, x2, y2) in points, y down.
-    pub marks: Vec<(f64, f64, f64, f64)>,
-}
-
-/// Outer crop marks: 4 mm long, 2 mm clear of the block's corners.
-fn crop_marks(pages: &[PlacedPage]) -> Vec<(f64, f64, f64, f64)> {
-    if pages.is_empty() {
-        return vec![];
-    }
-    let l = pages.iter().map(|p| p.x).fold(f64::MAX, f64::min);
-    let t = pages.iter().map(|p| p.y).fold(f64::MAX, f64::min);
-    let r = pages.iter().map(|p| p.x + p.w).fold(f64::MIN, f64::max);
-    let b = pages.iter().map(|p| p.y + p.h).fold(f64::MIN, f64::max);
-    let (len, off) = (mm_to_pt(4.0), mm_to_pt(2.0));
-    let mut m = Vec::new();
-    for (x, dx) in [(l, -1.0), (r, 1.0)] {
-        for (y, dy) in [(t, -1.0), (b, 1.0)] {
-            m.push((x + dx * off, y, x + dx * (off + len), y));
-            m.push((x, y + dy * off, x, y + dy * (off + len)));
-        }
-    }
-    m
+    pub marks: Vec<marks::MarkOp>,
+    /// Press alignment applied to the marks as a group: (dx, dy, clockwise degrees).
+    pub shift: (f64, f64, f64),
 }
 
 pub fn layout_sheet(page_sizes: &[(f64, f64)], s: &Settings, sheet_index: usize) -> Result<SheetLayout, ImposeError> {
     let first = page_sizes.first().copied().unwrap_or((0.0, 0.0));
     let g = sheet_geometry(first.0, first.1, s)?;
     let mut pages = place_sheet(page_sizes, s, sheet_index, &g);
-    apply_press_shift(&mut pages, s, sheet_index, g.sheet_w, g.sheet_h);
-    let marks = if s.crop_marks { crop_marks(&pages) } else { vec![] };
+    let shift = apply_press_shift(&mut pages, s, sheet_index, g.sheet_w, g.sheet_h);
+    // marks are laid out against the unshifted sheet, then shifted as a group
+    let unshifted: Vec<PlacedPage> = pages
+        .iter()
+        .map(|p| {
+            let (cx, cy) = (g.sheet_w / 2.0, g.sheet_h / 2.0);
+            let (sin, cos) = (-shift.2).to_radians().sin_cos();
+            let (mx, my) = (p.x + p.w / 2.0 - shift.0 - cx, p.y + p.h / 2.0 - shift.1 - cy);
+            let (nx, ny) = (cx + mx * cos - my * sin, cy + mx * sin + my * cos);
+            PlacedPage { x: nx - p.w / 2.0, y: ny - p.h / 2.0, fine: 0.0, ..*p }
+        })
+        .collect();
+    let sheets = count_sheets(page_sizes.len(), s, g.per_sheet);
+    let duplex_sheets = if s.duplex { sheets.div_ceil(2) } else { sheets };
+    let marks = marks::build(
+        g.sheet_w,
+        g.sheet_h,
+        &unshifted,
+        &marks::MarkJob {
+            sheet_no: if s.duplex { sheet_index / 2 + 1 } else { sheet_index + 1 },
+            sheets: duplex_sheets,
+            back: s.duplex && sheet_index % 2 == 1,
+            s,
+        },
+    );
     Ok(SheetLayout {
         sheet_w: g.sheet_w,
         sheet_h: g.sheet_h,
         pages,
         marks,
+        shift,
     })
 }
 
 /// `PressShift`: translate then rotate (about the sheet centre) everything on
 /// the sheet; on the back side with "both sides" the shift mirrors so front and
 /// back stay in register.
-fn apply_press_shift(pages: &mut [PlacedPage], s: &Settings, sheet_index: usize, sw: f64, sh: f64) {
+fn apply_press_shift(pages: &mut [PlacedPage], s: &Settings, sheet_index: usize, sw: f64, sh: f64) -> (f64, f64, f64) {
     if s.press_x_mm == 0.0 && s.press_y_mm == 0.0 && s.press_rot_deg == 0.0 {
-        return;
+        return (0.0, 0.0, 0.0);
     }
     let back = s.duplex && sheet_index % 2 == 1;
     let applies = match s.press_target {
@@ -665,7 +682,7 @@ fn apply_press_shift(pages: &mut [PlacedPage], s: &Settings, sheet_index: usize,
         _ => true,
     };
     if !applies {
-        return;
+        return (0.0, 0.0, 0.0);
     }
     let (mut dx, mut dy, mut rot) = (mm_to_pt(s.press_x_mm), mm_to_pt(s.press_y_mm), s.press_rot_deg);
     if s.press_target == 0 && back {
@@ -686,6 +703,7 @@ fn apply_press_shift(pages: &mut [PlacedPage], s: &Settings, sheet_index: usize,
         p.y = ny - p.h / 2.0;
         p.fine = rot;
     }
+    (dx, dy, rot)
 }
 
 /// How many slots a sheet has (`PerSheet`).
