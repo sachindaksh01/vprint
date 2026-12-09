@@ -617,6 +617,7 @@ export default function NUpTool() {
     flash(`Fill sheet: ${r.rows} × ${r.columns} = ${r.count}-up${r.rotated ? ' (pages turned 90°)' : ''}`)
   }, [doc, a])
 
+  const twoSided = a.booklet ? a.bookletPrintAs === 0 : a.duplex
   const statusText = (() => {
     if (note && Date.now() - note.at < 8000) return note.text
     if (!doc) return 'Open a PDF to begin.'
@@ -1091,7 +1092,7 @@ export default function NUpTool() {
               ) : viewAll ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, justifyContent: 'center' }}>
                   {shown.map((i) => (
-                    <div key={i}>{renderSheet(i)}<div className="cap">Sheet {i + 1}</div></div>
+                    <div key={i}>{renderSheet(i)}<div className="cap">Sheet {i + 1}{twoSided ? (i % 2 === 1 ? ' · Back' : ' · Front') : ''}</div></div>
                   ))}
                 </div>
               ) : (
