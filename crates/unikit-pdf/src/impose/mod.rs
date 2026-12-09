@@ -98,6 +98,14 @@ pub struct Settings {
     pub cut_bottom_to_top: bool,
     /// "Resize pages" (Global settings): every page is treated as this size.
     pub resize_mm: Option<(f64, f64)>,
+    /// "Press alignment": nudge the whole sheet (mm, mm, degrees clockwise).
+    pub press_x_mm: f64,
+    pub press_y_mm: f64,
+    pub press_rot_deg: f64,
+    /// 0 both sides, 1 front only, 2 back only.
+    pub press_target: u8,
+    /// Outer crop marks around the block.
+    pub crop_marks: bool,
 }
 
 impl Default for Settings {
@@ -134,6 +142,11 @@ impl Default for Settings {
             cut_right_to_left: false,
             cut_bottom_to_top: false,
             resize_mm: None,
+            press_x_mm: 0.0,
+            press_y_mm: 0.0,
+            press_rot_deg: 0.0,
+            press_target: 0,
+            crop_marks: false,
         }
     }
 }
@@ -150,6 +163,8 @@ pub struct PlacedPage {
     pub w: f64,
     pub h: f64,
     pub rot: i32,
+    /// Extra fine-turn (degrees clockwise) from press alignment.
+    pub fine: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -583,6 +598,7 @@ pub fn place_sheet(
                         w,
                         h,
                         rot: (rot_extra + r) % 360,
+                        fine: 0.0,
                     });
                 }
             }
@@ -597,16 +613,79 @@ pub struct SheetLayout {
     pub sheet_w: f64,
     pub sheet_h: f64,
     pub pages: Vec<PlacedPage>,
+    /// Line segments (x1, y1, x2, y2) in points, y down.
+    pub marks: Vec<(f64, f64, f64, f64)>,
+}
+
+/// Outer crop marks: 4 mm long, 2 mm clear of the block's corners.
+fn crop_marks(pages: &[PlacedPage]) -> Vec<(f64, f64, f64, f64)> {
+    if pages.is_empty() {
+        return vec![];
+    }
+    let l = pages.iter().map(|p| p.x).fold(f64::MAX, f64::min);
+    let t = pages.iter().map(|p| p.y).fold(f64::MAX, f64::min);
+    let r = pages.iter().map(|p| p.x + p.w).fold(f64::MIN, f64::max);
+    let b = pages.iter().map(|p| p.y + p.h).fold(f64::MIN, f64::max);
+    let (len, off) = (mm_to_pt(4.0), mm_to_pt(2.0));
+    let mut m = Vec::new();
+    for (x, dx) in [(l, -1.0), (r, 1.0)] {
+        for (y, dy) in [(t, -1.0), (b, 1.0)] {
+            m.push((x + dx * off, y, x + dx * (off + len), y));
+            m.push((x, y + dy * off, x, y + dy * (off + len)));
+        }
+    }
+    m
 }
 
 pub fn layout_sheet(page_sizes: &[(f64, f64)], s: &Settings, sheet_index: usize) -> Result<SheetLayout, ImposeError> {
     let first = page_sizes.first().copied().unwrap_or((0.0, 0.0));
     let g = sheet_geometry(first.0, first.1, s)?;
+    let mut pages = place_sheet(page_sizes, s, sheet_index, &g);
+    apply_press_shift(&mut pages, s, sheet_index, g.sheet_w, g.sheet_h);
+    let marks = if s.crop_marks { crop_marks(&pages) } else { vec![] };
     Ok(SheetLayout {
         sheet_w: g.sheet_w,
         sheet_h: g.sheet_h,
-        pages: place_sheet(page_sizes, s, sheet_index, &g),
+        pages,
+        marks,
     })
+}
+
+/// `PressShift`: translate then rotate (about the sheet centre) everything on
+/// the sheet; on the back side with "both sides" the shift mirrors so front and
+/// back stay in register.
+fn apply_press_shift(pages: &mut [PlacedPage], s: &Settings, sheet_index: usize, sw: f64, sh: f64) {
+    if s.press_x_mm == 0.0 && s.press_y_mm == 0.0 && s.press_rot_deg == 0.0 {
+        return;
+    }
+    let back = s.duplex && sheet_index % 2 == 1;
+    let applies = match s.press_target {
+        1 => !back,
+        2 => back,
+        _ => true,
+    };
+    if !applies {
+        return;
+    }
+    let (mut dx, mut dy, mut rot) = (mm_to_pt(s.press_x_mm), mm_to_pt(s.press_y_mm), s.press_rot_deg);
+    if s.press_target == 0 && back {
+        if s.tumble_back {
+            dy = -dy;
+        } else {
+            dx = -dx;
+        }
+        rot = -rot;
+    }
+    let (sin, cos) = rot.to_radians().sin_cos();
+    let (cx, cy) = (sw / 2.0, sh / 2.0);
+    for p in pages {
+        let (mx, my) = (p.x + p.w / 2.0 - cx, p.y + p.h / 2.0 - cy);
+        let nx = cx + mx * cos - my * sin + dx;
+        let ny = cy + mx * sin + my * cos + dy;
+        p.x = nx - p.w / 2.0;
+        p.y = ny - p.h / 2.0;
+        p.fine = rot;
+    }
 }
 
 /// How many slots a sheet has (`PerSheet`).
@@ -919,5 +998,26 @@ mod tests {
         let b = layout_sheet(&p, &s, 1).unwrap();
         assert_eq!(page_numbers(&a), vec![1, 3]);
         assert_eq!(page_numbers(&b), vec![2, 4]);
+    }
+}
+
+#[cfg(test)]
+mod press_tests {
+    use super::*;
+
+    #[test]
+    fn press_shift_moves_front_and_mirrors_back() {
+        let a4 = (595.0, 842.0);
+        let mut s = Settings { rows: 1, columns: 2, landscape: true, duplex: true, ..Settings::default() };
+        let base_f = layout_sheet(&[a4, a4], &s, 0).unwrap().pages[0].x;
+        let base_b = layout_sheet(&[a4, a4], &s, 1).unwrap().pages[0].x;
+        s.press_x_mm = 2.0;
+        let f = layout_sheet(&[a4, a4], &s, 0).unwrap().pages[0].x;
+        let b = layout_sheet(&[a4, a4], &s, 1).unwrap().pages[0].x;
+        assert!((f - base_f - mm_to_pt(2.0)).abs() < 1e-6);
+        assert!((b - base_b + mm_to_pt(2.0)).abs() < 1e-6);
+        s.press_target = 1;
+        let b2 = layout_sheet(&[a4, a4], &s, 1).unwrap().pages[0].x;
+        assert!((b2 - base_b).abs() < 1e-6);
     }
 }

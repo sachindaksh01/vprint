@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
@@ -51,6 +52,11 @@ interface Args {
   shuffleRule: string
   layoutCopiesX: number
   layoutCopiesY: number
+  pressXMm: number
+  pressYMm: number
+  pressRotDeg: number
+  pressTarget: number
+  cropMarks: boolean
 }
 
 const DEFAULTS: Args = {
@@ -80,6 +86,11 @@ const DEFAULTS: Args = {
   shuffleRule: '',
   layoutCopiesX: 1,
   layoutCopiesY: 1,
+  pressXMm: 0,
+  pressYMm: 0,
+  pressRotDeg: 0,
+  pressTarget: 0,
+  cropMarks: false,
 }
 
 interface Summary {
@@ -90,8 +101,8 @@ interface Summary {
   sheetHeightPt: number
   error: string | null
 }
-interface Placed { page: number; x: number; y: number; w: number; h: number; rot: number }
-interface SheetData { sheetWidthPt: number; sheetHeightPt: number; pages: Placed[] }
+interface Placed { page: number; x: number; y: number; w: number; h: number; rot: number; fine: number }
+interface SheetData { sheetWidthPt: number; sheetHeightPt: number; pages: Placed[]; marks: [number, number, number, number][] }
 
 const fmt = (v: number) => (Math.round(v * 100) / 100).toString()
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
@@ -174,8 +185,8 @@ function Card(props: { title: string; help?: string; children: ReactNode }) {
   )
 }
 
-function Expander(props: { title: string; children: ReactNode }) {
-  const [openState, setOpen] = useState(false)
+function Expander(props: { title: string; children: ReactNode; defaultOpen?: boolean }) {
+  const [openState, setOpen] = useState(!!props.defaultOpen)
   return (
     <div className={`exp${openState ? ' open' : ''}`}>
       <div className="eh" onClick={() => setOpen(!openState)}>
@@ -186,6 +197,32 @@ function Expander(props: { title: string; children: ReactNode }) {
     </div>
   )
 }
+
+function MarkRow(props: { color: string; title: string; sub: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="mrow">
+      <span className="mico" style={{ background: props.color }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="mt">{props.title}</div>
+        <div className="ms">{props.sub}</div>
+      </div>
+      <button className={`switch${props.on ? ' on' : ''}`} onClick={() => props.onChange(!props.on)}><i /></button>
+    </div>
+  )
+}
+
+/* ───────── menus ───────── */
+
+const MENUS: Record<string, [string, string, string][]> = {
+  File: [['Open PDF…', 'open', 'Ctrl+O'], ['Close file', 'close', 'Ctrl+W'], ['Export PDF…', 'export', 'Ctrl+E'], ['Batch…', 'batch', ''], ['Hot folders…', 'hot', ''], ['Exit', 'exit', '']],
+  Edit: [['Preferences…', 'prefs', ''], ['Theme', 'theme', '']],
+  Presets: [['Save as preset…', 'save', ''], ['No presets saved yet', 'none', '']],
+  About: [['About PrintJi', 'about', ''], ['Check for Updates', 'upd', ''], ['License Information', 'lic', '']],
+  Help: [['How to use PrintJi', 'how', 'F1'], ['Step-by-step guides', 'guides', ''], ['Report a problem…', 'report', '']],
+}
+const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit'])
+
+const STEP_KINDS = ['Pages to use', 'Cut size and bleed', 'Scale', 'Same size for every page', 'Turn pages', 'Copies by pattern', 'Common back or front', 'Reorder in groups', 'Cut sheets back into pages']
 
 /* ───────── dock ───────── */
 
@@ -205,6 +242,8 @@ const DOCK: [string, string, string][] = [
   ['Estimate', 'est', 'Estimate — job pricing'],
   ['PDF Tools', 'pdf', 'PDF Tools — merge, backs, repeats, splits'],
   ['Shrink', 'shrink', 'Shrink PDF'],
+  ['Editor', 'edit', 'PDF Editor — text, whiteout, boxes, images, watermark'],
+  ['Chat', 'chat', 'PrintJi Chat — message and send files between this shop\'s PCs'],
 ]
 
 function DockIcon({ k }: { k: string }) {
@@ -237,7 +276,8 @@ export default function NUpTool() {
   const [cur, setCur] = useState(0)
   const [note, setNote] = useState<{ text: string; at: number } | null>(null)
   const [, setTick] = useState(0)
-  const [fileMenu, setFileMenu] = useState(false)
+  const [menu, setMenu] = useState<string | null>(null)
+  const [stepMenu, setStepMenu] = useState(false)
   const [thumbs, setThumbs] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
 
@@ -402,13 +442,13 @@ export default function NUpTool() {
           const minPx = Math.min(bw, bh)
           return (
             <div key={i}>
-              <div className="pg" style={{ left: p.x * scale, top: p.y * scale, width: bw, height: bh }}>
+              <div className="pg" style={{ left: p.x * scale, top: p.y * scale, width: bw, height: bh, transform: `rotate(${p.fine}deg)` }}>
                 <div className="pgi" style={{ left: (bw - iw) / 2, top: (bh - ih) / 2, width: iw, height: ih, transform: `rotate(${p.rot}deg)` }}>
                   {thumbs[p.page] ? <img src={thumbs[p.page]} draggable={false} /> : <div style={{ width: '100%', height: '100%', background: '#fff' }} />}
                 </div>
               </div>
               {bw >= 4 && bh >= 4 && (
-                <div className="frame" style={{ left: p.x * scale, top: p.y * scale, width: bw, height: bh }}>
+                <div className="frame" style={{ left: p.x * scale, top: p.y * scale, width: bw, height: bh, transform: `rotate(${p.fine}deg)` }}>
                   <b style={{ fontSize: clamp(minPx * 0.22 * 1.4, 12, 110) }}>{p.page}</b>
                   {minPx > 60 && (
                     <small style={{ fontSize: clamp(12 * 1.4, 10, 30) }}>
@@ -420,6 +460,11 @@ export default function NUpTool() {
             </div>
           )
         })}
+        {sh.marks.length > 0 && (
+          <svg style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }} width={sh.sheetWidthPt * scale} height={sh.sheetHeightPt * scale}>
+            {sh.marks.map((m, i) => <line key={i} x1={m[0] * scale} y1={m[1] * scale} x2={m[2] * scale} y2={m[3] * scale} stroke="#000" strokeWidth={Math.max(0.5, 0.25 * scale)} />)}
+          </svg>
+        )}
       </div>
     )
   }
@@ -437,18 +482,38 @@ export default function NUpTool() {
 
   return (
     <div className="pj">
-      <div className="titlebar">
+      <div className="titlebar" data-tauri-drag-region>
+        <svg className="logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#f26b1d" /><path d="M7 15c1-5 4-8 9-8-1 5-4 8-9 8z" fill="#fff" /></svg>
         <span className="brand">PrintJi</span>
-        <div style={{ position: 'relative' }}>
-          <button className="menu" onClick={() => setFileMenu(!fileMenu)}>File</button>
-          {fileMenu && (
-            <div style={{ position: 'absolute', top: 30, left: 0, background: '#fafafc', border: '1px solid rgba(0,0,0,.15)', borderRadius: 10, boxShadow: '0 6px 22px rgba(0,0,0,.2)', padding: 4, zIndex: 20, width: 190 }} onMouseLeave={() => setFileMenu(false)}>
-              <button className="menu" style={{ display: 'block', width: '100%', textAlign: 'left' }} onClick={() => { setFileMenu(false); openPdf() }}>Open PDF…</button>
-              <button className="menu" style={{ display: 'block', width: '100%', textAlign: 'left' }} disabled={!doc} onClick={() => { setFileMenu(false); exportPdf() }}>Export PDF…</button>
-            </div>
-          )}
-        </div>
-        <div className="spacer" />
+        {(Object.keys(MENUS) as string[]).map((m) => (
+          <div key={m} style={{ position: 'relative' }}>
+            <button className={`menu${menu === m ? ' hot' : ''}`} onClick={() => setMenu(menu === m ? null : m)} onMouseEnter={() => menu && setMenu(m)}>{m}</button>
+            {menu === m && (
+              <div className="drop">
+                {MENUS[m].map(([label, key, sc]) => (
+                  <button
+                    key={label}
+                    className="di"
+                    disabled={!MENU_ACTIONS.has(key) || (key === 'export' && !doc) || (key === 'close' && !doc)}
+                    onClick={() => {
+                      setMenu(null)
+                      if (key === 'open') openPdf()
+                      else if (key === 'export') exportPdf()
+                      else if (key === 'close') { setDoc(null); setSummary(null) }
+                      else if (key === 'exit') getCurrentWindow().close()
+                    }}
+                  >
+                    <span>{label}</span><em>{sc}</em>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="spacer" data-tauri-drag-region />
+        <button className="help" title="How to use PrintJi" style={{ width: 22, height: 22 }}>?</button>
+        <button className="menu" style={{ marginLeft: 10 }} onClick={() => flash("Marks aren't all built in UniKit yet — crop marks work from the Marks card.")}>Marks ▾</button>
+        <button className="menu" title="Rules for every module — resize pages, page numbers, export names, die-cutter marks" onClick={() => flash("Global settings aren't built in UniKit yet.")}>Global settings ▾</button>
         <div className="navyseg" title="Units">
           {(['mm', 'cm', 'in', 'pt'] as Unit[]).map((u) => (
             <button key={u} className={u === unit ? 'on' : ''} onClick={() => setUnit(u)}>{u === 'in' ? 'inch' : u}</button>
@@ -456,7 +521,13 @@ export default function NUpTool() {
         </div>
         <button className="pill" onClick={openPdf}>Open PDF</button>
         <button className="pill primary" disabled={!doc || busy || !!summary?.error} onClick={exportPdf}>{busy ? 'Exporting…' : 'Export PDF'}</button>
+        <div className="winctl">
+          <button onClick={() => getCurrentWindow().minimize()}><svg viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" /></svg></button>
+          <button onClick={() => getCurrentWindow().toggleMaximize()}><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" /></svg></button>
+          <button className="x" onClick={() => getCurrentWindow().close()}><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" /></svg></button>
+        </div>
       </div>
+      {menu && <div style={{ position: 'fixed', inset: 0, zIndex: 15 }} onClick={() => setMenu(null)} />}
 
       <div className="dock">
         {DOCK.map(([label, k, tip]) => {
@@ -521,6 +592,24 @@ export default function NUpTool() {
             </Expander>
           </Card>
 
+          <Card title="Page steps before imposing" help="Steps run top to bottom on a copy of the file.">
+            <div className="hint" style={{ marginTop: 0 }}>Run top to bottom on a copy of the file. Your PDF is never changed.</div>
+            <div className="hint">No steps: the file goes to the layout as it is.</div>
+            <div style={{ position: 'relative', marginTop: 10 }}>
+              <button className="btn wide" onClick={() => setStepMenu(!stepMenu)}>+&nbsp; Add a step</button>
+              {stepMenu && (
+                <>
+                  <div style={{ position: 'fixed', inset: 0, zIndex: 15 }} onClick={() => setStepMenu(false)} />
+                  <div className="drop" style={{ top: 38, left: 8, width: 230, zIndex: 16 }}>
+                    {STEP_KINDS.map((k) => (
+                      <button key={k} className="di" onClick={() => { setStepMenu(false); flash(`Step "${k}" isn't built in UniKit yet.`) }}><span>{k}</span></button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </Card>
+
           <Card title="Layout" help="N-up: repeat the pages in a grid of rows × columns on each sheet.">
             <button className="btn primary tall wide" onClick={fill}>Fill sheet — best fit</button>
             <div className="hint">Works out how many fit and sets rows × columns for you.</div>
@@ -576,6 +665,36 @@ export default function NUpTool() {
                 </select>
               </>
             )}
+          </Card>
+
+          <Card title="Marks" help="Printer's marks drawn around the pages.">
+            <MarkRow color="#7c7c82" title="Crop marks" sub="Outer · 4 mm" on={a.cropMarks} onChange={(v) => set('cropMarks', v)} />
+            <MarkRow color="#e86aa8" title="Registration targets" sub="Registration · edge middles" on={false} onChange={() => flash("Registration targets aren't built in UniKit yet.")} />
+            <MarkRow color="#6bc3d9" title="Colour bar" sub="CMYK · bottom" on={false} onChange={() => flash("Colour bar isn't built in UniKit yet.")} />
+            <MarkRow color="#6b9cf2" title="Job slug" sub="{filename} · Sheet {sheet} of {sheets}" on={false} onChange={() => flash("Job slug isn't built in UniKit yet.")} />
+            <div className="grid2" style={{ marginTop: 10 }}>
+              <button className="btn" onClick={() => flash("Adding marks isn't built in UniKit yet.")}>+&nbsp; Add</button>
+              <button className="btn primary" onClick={() => flash("Mark editor isn't built in UniKit yet.")}>Edit marks…</button>
+            </div>
+          </Card>
+
+          <Card title="Press alignment" help="Nudge the whole sheet like a plate shift.">
+            <Expander title="Nudge the whole sheet (plate shift)" defaultOpen>
+              <div className="grid2">
+                <div><div className="lbl">Left / right ({unit})</div><Num value={U(a.pressXMm)} min={-U(100)} max={U(100)} step={step} onChange={(v) => set('pressXMm', M(v))} /></div>
+                <div><div className="lbl">Up / down ({unit})</div><Num value={U(a.pressYMm)} min={-U(100)} max={U(100)} step={step} onChange={(v) => set('pressYMm', M(v))} /></div>
+                <div><div className="lbl">Fine turn (°)</div><Num value={a.pressRotDeg} min={-5} max={5} step={0.1} onChange={(v) => set('pressRotDeg', v)} /></div>
+                <div>
+                  <div className="lbl">Apply to</div>
+                  <select className="combo" style={{ height: 34 }} value={a.pressTarget} onChange={(e) => set('pressTarget', Number(e.target.value))}>
+                    <option value={0}>Both sides</option>
+                    <option value={1}>Front only</option>
+                    <option value={2}>Back only</option>
+                  </select>
+                </div>
+              </div>
+              <div className="hint" style={{ marginTop: 10 }}>The sheet stays put and all the ink moves, like a plate shift. On Both sides, the back mirrors left/right so front and back stay in register. Fine turn straightens a skewed machine.</div>
+            </Expander>
           </Card>
         </div>
 

@@ -1,5 +1,6 @@
 /* Printji look: tokens read from the recovered styles.xaml */
 :root {
+  color-scheme: light;
   --accent: #cc4a0c; --accent-bright: #f26b1d; --accent-text: #c2410c;
   --accent-hover: #b8420a; --accent-pressed: #a33a08; --accent-stroke: #a93c08;
   --t1: #1d1d1f; --t2: #5e5e64; --t3: #86868c; --t4: #b0b0b6;
@@ -117,3 +118,27 @@ input { font: inherit; color: inherit; }
 .design { position: absolute; left: 16px; bottom: 10px; font-size: 12px; color: var(--t2); pointer-events: none; }
 .grid2 > * { min-width: 0; }
 .num input { width: 0; }
+
+select, option { color: #1d1d1f; background-color: #fff; }
+select.combo { color-scheme: light; }
+.logo { width: 22px; height: 22px; margin-right: 8px; }
+.menu.hot { background: rgba(27, 42, 74, 0.1); }
+.menu:disabled { opacity: 0.45; }
+.drop { position: absolute; top: 32px; left: 0; min-width: 210px; background: #fafafc; border: 1px solid rgba(0, 0, 0, 0.15); border-radius: 10px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.2); padding: 5px; z-index: 30; }
+.di { display: flex; width: 100%; justify-content: space-between; gap: 18px; border: 0; background: none; padding: 7px 10px; border-radius: 6px; font-size: 13px; text-align: left; color: var(--t1); }
+.di:hover:not(:disabled) { background: rgba(0, 0, 0, 0.07); }
+.di:disabled { color: var(--t4); }
+.di em { font-style: normal; color: var(--t3); font-size: 12px; }
+.winctl { margin-left: 8px; margin-right: -10px; align-self: stretch; }
+.winctl button { width: 46px; border: 0; background: none; color: var(--navy); display: flex; align-items: center; justify-content: center; }
+.winctl button:hover { background: rgba(27, 42, 74, 0.08); }
+.winctl button.x:hover { background: #c42b1c; color: #fff; }
+.winctl svg { width: 10px; height: 10px; }
+.mrow { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+.mico { width: 22px; height: 22px; border-radius: 6px; flex: none; }
+.mt { font-size: 13px; font-weight: 500; }
+.ms { font-size: 11px; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.switch { width: 40px; height: 22px; border-radius: 11px; border: 1px solid #c4c4cb; background: #e3e3e8; padding: 0; position: relative; flex: none; }
+.switch i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: left 0.12s; }
+.switch.on { background: var(--accent); border-color: var(--accent-stroke); }
+.switch.on i { left: 20px; }

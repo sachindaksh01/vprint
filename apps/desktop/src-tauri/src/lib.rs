@@ -51,6 +51,11 @@ struct NUpArgs {
     shuffle_rule: String,
     layout_copies_x: i32,
     layout_copies_y: i32,
+    press_x_mm: f64,
+    press_y_mm: f64,
+    press_rot_deg: f64,
+    press_target: u8,
+    crop_marks: bool,
 }
 
 impl Default for NUpArgs {
@@ -83,6 +88,11 @@ impl Default for NUpArgs {
             shuffle_rule: String::new(),
             layout_copies_x: 1,
             layout_copies_y: 1,
+            press_x_mm: 0.0,
+            press_y_mm: 0.0,
+            press_rot_deg: 0.0,
+            press_target: 0,
+            crop_marks: false,
         }
     }
 }
@@ -121,6 +131,11 @@ impl From<NUpArgs> for Settings {
             shuffle_rule: a.shuffle_rule,
             layout_copies_x: a.layout_copies_x,
             layout_copies_y: a.layout_copies_y,
+            press_x_mm: a.press_x_mm,
+            press_y_mm: a.press_y_mm,
+            press_rot_deg: a.press_rot_deg,
+            press_target: a.press_target,
+            crop_marks: a.crop_marks,
             ..Settings::default()
         }
     }
@@ -187,6 +202,7 @@ struct PlacedDto {
     w: f64,
     h: f64,
     rot: i32,
+    fine: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -195,6 +211,7 @@ struct SheetDto {
     sheet_width_pt: f64,
     sheet_height_pt: f64,
     pages: Vec<PlacedDto>,
+    marks: Vec<(f64, f64, f64, f64)>,
 }
 
 /// One sheet's placed pages, for the live preview.
@@ -208,8 +225,9 @@ fn nup_sheet(sizes_pt: Vec<(f64, f64)>, args: NUpArgs, sheet_index: usize) -> Re
         pages: l
             .pages
             .iter()
-            .map(|p| PlacedDto { page: p.page_number, x: p.x, y: p.y, w: p.w, h: p.h, rot: p.rot })
+            .map(|p| PlacedDto { page: p.page_number, x: p.x, y: p.y, w: p.w, h: p.h, rot: p.rot, fine: p.fine })
             .collect(),
+        marks: l.marks.clone(),
     })
 }
 

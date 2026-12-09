@@ -138,8 +138,8 @@ fn scale(x: f64, y: f64) -> Mat {
 }
 
 /// Visually clockwise rotation (PDF's y axis points up).
-fn rotate_cw(deg: i32) -> Mat {
-    let r = f64::from(deg).to_radians();
+fn rotate_cw(deg: f64) -> Mat {
+    let r = deg.to_radians();
     let (s, c) = r.sin_cos();
     [c, -s, s, c, 0.0, 0.0]
 }
@@ -180,13 +180,13 @@ fn page_to_form(doc: &mut Document, page_id: ObjectId) -> Result<ObjectId, Rende
 /// The `cm` that draws an upright `form_w x form_h` form into the box
 /// `x,y,w,h` (y down, top-left) turned `rot` degrees clockwise about the
 /// box's centre — the original's `DrawPageImage`.
-fn placement_matrix(sheet_h: f64, form: (f64, f64), x: f64, y: f64, w: f64, h: f64, rot: i32) -> Mat {
+fn placement_matrix(sheet_h: f64, form: (f64, f64), x: f64, y: f64, w: f64, h: f64, rot: i32, fine: f64) -> Mat {
     let (fw, fh) = form;
     let (dw, dh) = if rot == 90 || rot == 270 { (h, w) } else { (w, h) };
     let (cx, cy) = (x + w / 2.0, sheet_h - (y + h / 2.0));
     let to_origin = translate(-fw / 2.0, -fh / 2.0);
     let sized = scale(dw / fw, dh / fh);
-    mul(mul(mul(to_origin, sized), rotate_cw(rot)), translate(cx, cy))
+    mul(mul(mul(to_origin, sized), rotate_cw(f64::from(rot) + fine)), translate(cx, cy))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -233,10 +233,22 @@ pub fn impose_document(source: &Source, s: &Settings) -> Result<(Document, Impos
                 p.w,
                 p.h,
                 p.rot,
+                p.fine,
             );
             ops.push(Operation::new("q", vec![]));
             ops.push(Operation::new("cm", m.iter().map(|&v| Object::Real(v as f32)).collect()));
             ops.push(Operation::new("Do", vec![Object::Name(name)]));
+            ops.push(Operation::new("Q", vec![]));
+        }
+        if !layout.marks.is_empty() {
+            ops.push(Operation::new("q", vec![]));
+            ops.push(Operation::new("G", vec![0.into()]));
+            ops.push(Operation::new("w", vec![Object::Real(0.25)]));
+            for &(x1, y1, x2, y2) in &layout.marks {
+                ops.push(Operation::new("m", vec![Object::Real(x1 as f32), Object::Real((layout.sheet_h - y1) as f32)]));
+                ops.push(Operation::new("l", vec![Object::Real(x2 as f32), Object::Real((layout.sheet_h - y2) as f32)]));
+                ops.push(Operation::new("S", vec![]));
+            }
             ops.push(Operation::new("Q", vec![]));
         }
         let content_id = doc.add_object(Object::Stream(Stream::new(
@@ -369,7 +381,7 @@ mod tests {
     #[test]
     fn upright_placement_matrix_is_a_plain_scale_and_translate() {
         // 100x50 form into a 100x50 box at (10, 20) on a 200pt tall sheet.
-        let m = placement_matrix(200.0, (100.0, 50.0), 10.0, 20.0, 100.0, 50.0, 0);
+        let m = placement_matrix(200.0, (100.0, 50.0), 10.0, 20.0, 100.0, 50.0, 0, 0.0);
         assert!((m[0] - 1.0).abs() < 1e-9 && (m[3] - 1.0).abs() < 1e-9);
         assert!(m[1].abs() < 1e-9 && m[2].abs() < 1e-9);
         assert!((m[4] - 10.0).abs() < 1e-9);
@@ -379,7 +391,7 @@ mod tests {
     #[test]
     fn rotated_90_maps_the_forms_top_left_to_the_boxes_top_right() {
         // A 100x50 form turned 90deg clockwise fills a 50x100 box.
-        let m = placement_matrix(300.0, (100.0, 50.0), 0.0, 0.0, 50.0, 100.0, 90);
+        let m = placement_matrix(300.0, (100.0, 50.0), 0.0, 0.0, 50.0, 100.0, 90, 0.0);
         let apply = |x: f64, y: f64| (x * m[0] + y * m[2] + m[4], x * m[1] + y * m[3] + m[5]);
         // form top-left (0,50) ends up at the box's top-right: (50, 300) in PDF space
         let (x, y) = apply(0.0, 50.0);
