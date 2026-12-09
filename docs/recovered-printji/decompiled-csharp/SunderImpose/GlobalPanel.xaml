@@ -1,0 +1,296 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="SunderImpose.GlobalPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:local="clr-namespace:SunderImpose" Width="500" FontFamily="Segoe UI Variable Text, Segoe UI">
+  <Border Background="{StaticResource PopoverFill}" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="16">
+    <UIElement.Effect>
+      <DropShadowEffect BlurRadius="30" ShadowDepth="6" Opacity="0.20" Color="#000000" />
+    </UIElement.Effect>
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <Grid Row="0" Margin="20,15,14,13">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Global settings" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" />
+          <TextBlock Text="These rules apply in every module — N-up, booklet, gang up, VDP." FontSize="11.5" Foreground="{StaticResource TextTertiary}" TextWrapping="Wrap" Margin="0,3,0,0" />
+        </StackPanel>
+        <local:HelpDot Grid.Column="1" Topic="prefs" VerticalAlignment="Top" Margin="10,2,0,0" />
+      </Grid>
+      <Border Grid.Row="0" Height="1" Background="{StaticResource Separator}" VerticalAlignment="Bottom" />
+      <ScrollViewer Name="Scroll" Grid.Row="1" Padding="18,16,8,18" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly" Focusable="False">
+        <StackPanel>
+          <Grid Margin="13,0,4,7">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Page resize" Style="{StaticResource GroupTitle}" />
+            <local:HelpDot Grid.Column="1" Topic="resize" />
+          </Grid>
+          <Border Style="{StaticResource GroupCard}">
+            <StackPanel>
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=ResizeCheck}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,9,14,9">
+                  <TextBlock Text="Resize all pages" Style="{StaticResource RowLabel}" />
+                  <TextBlock Text="Scale every page of the open PDF to one size before imposing" Style="{StaticResource RowSub}" />
+                </StackPanel>
+                <ui:ToggleSwitch Name="ResizeCheck" Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+              <StackPanel Name="ResizePanel" Visibility="Collapsed">
+                <Border Style="{StaticResource RowLine}" />
+                <Grid Style="{StaticResource SettingRow}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Name="ResizeWLabel" Text="Width (mm)" Style="{StaticResource RowLabel}" Margin="0,0,14,0" />
+                  <local:NumericBox x:Name="ResizeWBox" Grid.Column="1" Width="132" Value="85" Minimum="1" Maximum="5000" SmallChange="1" />
+                </Grid>
+                <Border Style="{StaticResource RowLine}" />
+                <Grid Style="{StaticResource SettingRow}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Name="ResizeHLabel" Text="Height (mm)" Style="{StaticResource RowLabel}" Margin="0,0,14,0" />
+                  <local:NumericBox x:Name="ResizeHBox" Grid.Column="1" Width="132" Value="55" Minimum="1" Maximum="5000" SmallChange="1" />
+                </Grid>
+                <Border Style="{StaticResource RowLine}" />
+                <Grid Style="{StaticResource SettingRow}" MinHeight="52">
+                  <ui:Button Name="ApplyResizeBtn" Content="Apply resize" Style="{StaticResource RowPrimary}" HorizontalAlignment="Right" />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <Grid Margin="13,20,4,7">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Preview page numbers" Style="{StaticResource GroupTitle}" />
+            <local:HelpDot Grid.Column="1" Topic="sheet" />
+          </Grid>
+          <Border Style="{StaticResource GroupCard}">
+            <StackPanel>
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=OvShowCheck}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Show page numbers on the preview" Style="{StaticResource RowLabel}" Margin="0,0,14,0" />
+                <ui:ToggleSwitch Name="OvShowCheck" Grid.Column="1" IsChecked="True" VerticalAlignment="Center" />
+              </Grid>
+              <Border Style="{StaticResource RowLine}" />
+              <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Number size (%)" Style="{StaticResource RowLabel}" Margin="0,0,14,0" />
+                <local:NumericBox x:Name="OvScaleBox" Grid.Column="1" Width="132" Value="140" Minimum="50" Maximum="300" SmallChange="10" IsInteger="True" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <TextBlock Style="{StaticResource GroupNote}" Text="The magenta numbers are preview-only — they never print or export." />
+          <Grid Margin="13,20,4,7">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Export file name" Style="{StaticResource GroupTitle}" />
+            <local:HelpDot Grid.Column="1" Topic="prefs" />
+          </Grid>
+          <Border Style="{StaticResource GroupCard}">
+            <StackPanel>
+              <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Prefix" Style="{StaticResource RowLabel}" Margin="0,0,14,0" />
+                <TextBox Name="FnPrefixBox" Grid.Column="1" Width="200" Style="{StaticResource FieldBox}" />
+              </Grid>
+              <Border Style="{StaticResource RowLine}" />
+              <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Suffix" Style="{StaticResource RowLabel}" Margin="0,0,14,0" />
+                <TextBox Name="FnSuffixBox" Grid.Column="1" Width="200" Style="{StaticResource FieldBox}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <TextBlock Name="FnExample" Style="{StaticResource GroupNote}" />
+          <Grid Margin="13,20,4,7">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Check before every export" Style="{StaticResource GroupTitle}" />
+            <local:HelpDot Grid.Column="1" Topic="batch" />
+          </Grid>
+          <Border Style="{StaticResource GroupCard}">
+            <StackPanel>
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=ChkSizes}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,7,14,7">
+                  <TextBlock Text="Pages of different sizes" Style="{StaticResource RowLabel}" />
+                </StackPanel>
+                <ui:ToggleSwitch Name="ChkSizes" Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+              <Border Style="{StaticResource RowLine}" />
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=ChkSlot}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,7,14,7">
+                  <TextBlock Text="Pages bigger than their slot" Style="{StaticResource RowLabel}" />
+                  <TextBlock Text="Their edges would reach into the neighbours" Style="{StaticResource RowSub}" />
+                </StackPanel>
+                <ui:ToggleSwitch Name="ChkSlot" Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+              <Border Style="{StaticResource RowLine}" />
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=ChkOff}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,7,14,7">
+                  <TextBlock Text="Anything off the sheet" Style="{StaticResource RowLabel}" />
+                </StackPanel>
+                <ui:ToggleSwitch Name="ChkOff" Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+              <Border Style="{StaticResource RowLine}" />
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=ChkPics}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,7,14,7">
+                  <TextBlock Text="Missing mark pictures" Style="{StaticResource RowLabel}" />
+                </StackPanel>
+                <ui:ToggleSwitch Name="ChkPics" Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+              <Border Style="{StaticResource RowLine}" />
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=ChkForms}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,7,14,7">
+                  <TextBlock Text="Comments and form fields" Style="{StaticResource RowLabel}" />
+                  <TextBlock Text="They are never printed on the sheets" Style="{StaticResource RowSub}" />
+                </StackPanel>
+                <ui:ToggleSwitch Name="ChkForms" Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+              <Border Style="{StaticResource RowLine}" />
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=ChkRgb}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,7,14,7">
+                  <TextBlock Text="RGB pictures" Style="{StaticResource RowLabel}" />
+                  <TextBlock Text="Off by default: Press Check covers it" Style="{StaticResource RowSub}" />
+                </StackPanel>
+                <ui:ToggleSwitch Name="ChkRgb" Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+              <Border Style="{StaticResource RowLine}" />
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=ChkDpi}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,7,14,7">
+                  <TextBlock Text="Pictures under 200 dpi" Style="{StaticResource RowLabel}" />
+                  <TextBlock Text="Off by default: Press Check covers it" Style="{StaticResource RowSub}" />
+                </StackPanel>
+                <ui:ToggleSwitch Name="ChkDpi" Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <TextBlock Style="{StaticResource GroupNote}" Text="When a check finds something, Export shows it first — Export anyway, or back to the layout. Batch and hot folders write it beside the file's line." />
+          <Grid Margin="13,20,4,7">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Many files at once" Style="{StaticResource GroupTitle}" />
+            <local:HelpDot Grid.Column="1" Topic="hotfolders" />
+          </Grid>
+          <Border Style="{StaticResource GroupCard}">
+            <StackPanel>
+              <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,7,14,7">
+                  <TextBlock Text="Hot folders" Style="{StaticResource RowLabel}" />
+                  <TextBlock Name="HotFoldersSub" Text="No folders watched" Style="{StaticResource RowSub}" />
+                </StackPanel>
+                <ui:Button Name="HotFoldersBtn" Grid.Column="1" Content="Open…" Style="{StaticResource RowButton}" />
+              </Grid>
+              <Border Style="{StaticResource RowLine}" />
+              <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,7,14,7">
+                  <TextBlock Text="Batch — many files, one preset" Style="{StaticResource RowLabel}" />
+                  <TextBlock Text="Also in File › Batch…" Style="{StaticResource RowSub}" />
+                </StackPanel>
+                <ui:Button Name="BatchBtn" Grid.Column="1" Content="Open…" Style="{StaticResource RowButton}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Grid Margin="13,20,4,7">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Die cutter" Style="{StaticResource GroupTitle}" />
+            <local:HelpDot Grid.Column="1" Topic="marks" />
+          </Grid>
+          <Border Style="{StaticResource GroupCard}">
+            <StackPanel>
+              <Grid Style="{StaticResource SettingRow}" ToolTip="{Binding ToolTip, ElementName=DieMarksCheck}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                  <TextBlock Text="Vulcan die-cutter marks" Style="{StaticResource RowLabel}" />
+                  <TextBlock Text="4 corner dots for the cutter's camera" Style="{StaticResource RowSub}" />
+                </StackPanel>
+                <ui:ToggleSwitch Name="DieMarksCheck" Grid.Column="1" VerticalAlignment="Center" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <TextBlock Style="{StaticResource GroupNote}" Text="Four 5 mm dots, 12.5 mm in from each corner of any sheet size; the corners stay free of artwork. Crop marks, registration targets, the colour bar and text lines are in Marks ▾ at the top." />
+        </StackPanel>
+      </ScrollViewer>
+      <Border Grid.Row="2" Style="{StaticResource DlgBar}" CornerRadius="0,0,15,15" Padding="18,10">
+        <Grid>
+          <TextBlock Name="ScrollHint" Style="{StaticResource DlgCaption}" HorizontalAlignment="Left" Text="Scroll for more" Visibility="Collapsed" />
+          <ui:Button Name="DoneBtn" Content="Done" Style="{StaticResource DlgPrimary}" Height="30" MinWidth="84" HorizontalAlignment="Right" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

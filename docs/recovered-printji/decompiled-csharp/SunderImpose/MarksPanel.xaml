@@ -1,0 +1,67 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<UserControl x:Class="SunderImpose.MarksPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:local="clr-namespace:SunderImpose" Width="680" FontFamily="Segoe UI Variable Text, Segoe UI">
+  <Border Background="{StaticResource PopoverFill}" BorderBrush="#1F000000" BorderThickness="1" CornerRadius="16">
+    <UIElement.Effect>
+      <DropShadowEffect BlurRadius="30" ShadowDepth="6" Opacity="0.20" Color="#000000" />
+    </UIElement.Effect>
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <Grid Row="0" Margin="20,15,14,13">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Marks" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" />
+          <TextBlock Text="Printed on every sheet of this job, in every sheet module. Saved inside presets." FontSize="11.5" Foreground="{StaticResource TextTertiary}" TextWrapping="Wrap" Margin="0,3,0,0" />
+        </StackPanel>
+        <local:HelpDot Grid.Column="1" Topic="marks" VerticalAlignment="Top" Margin="10,2,0,0" />
+      </Grid>
+      <Border Grid.Row="0" Height="1" Background="{StaticResource Separator}" VerticalAlignment="Bottom" />
+      <Grid Name="Body" Row="1" MinHeight="300" MaxHeight="560">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="246" />
+          <ColumnDefinition Width="1" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <DockPanel Grid.Column="0">
+          <Grid DockPanel.Dock="Top" Margin="14,11,10,6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="ON THIS JOB" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextTertiary}" VerticalAlignment="Center" Margin="2,0,0,0" />
+            <ui:Button Name="AddBtn" Grid.Column="1" Content="+  Add mark" Style="{StaticResource RowButton}" />
+          </Grid>
+          <ScrollViewer Name="ListScroll" Template="{StaticResource PlainScrollViewer}" Padding="8,0,8,10" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Name="ListHost" />
+          </ScrollViewer>
+        </DockPanel>
+        <Border Grid.Column="1" Background="{StaticResource Separator}" />
+        <ScrollViewer Name="EditScroll" Grid.Column="2" Template="{StaticResource PlainScrollViewer}" Padding="16,12,14,16" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <StackPanel Name="EditorHost" />
+        </ScrollViewer>
+      </Grid>
+      <Border Grid.Row="2" Style="{StaticResource DlgBar}" CornerRadius="0,0,15,15" Padding="16,10">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <ui:Button Name="StartBtn" Content="Start from  ▾" Style="{StaticResource RowButton}" Margin="0,0,8,0" />
+            <ui:Button Name="DefaultBtn" Content="Make default" Style="{StaticResource RowButton}" Margin="0,0,8,0" />
+            <ui:Button Name="UndoBtn" Content="Undo" Style="{StaticResource RowButton}" Visibility="Collapsed" />
+          </StackPanel>
+          <TextBlock Name="BarNote" Grid.Column="1" Style="{StaticResource DlgCaption}" Margin="10,0,10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <ui:Button Name="DoneBtn" Grid.Column="2" Content="Done" Style="{StaticResource DlgPrimary}" Height="30" MinWidth="84" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

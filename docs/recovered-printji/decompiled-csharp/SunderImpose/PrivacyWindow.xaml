@@ -1,0 +1,79 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="SunderImpose.PrivacyWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" Title="What PrintJi sends" Width="780" Height="800" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#00FFFFFF" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI Variable Text, Segoe UI" xmlns:sunderimpose="clr-namespace:SunderImpose;assembly=SunderImpose">
+  <Border Style="{StaticResource SheetCard}">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="26,22,26,16">
+        <Border Width="40" Height="40" CornerRadius="10" Background="#E3F6E8" Margin="0,0,12,0">
+          <TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="#1E7F3B" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="What PrintJi sends" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" />
+          <TextBlock Text="Everything this app sends to Sunder AI Labs, in plain words." FontSize="11.5" Foreground="{StaticResource TextTertiary}" />
+        </StackPanel>
+      </StackPanel>
+      <ScrollViewer Name="BodyScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="26,0,26,16">
+        <StackPanel>
+          <Grid Margin="0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="12" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource GroupCard}" Padding="14,12">
+              <StackPanel>
+                <TextBlock Text="USAGE REPORTS — SENT SO WE CAN MAKE IT BETTER" Style="{StaticResource GroupTitle}" Foreground="#1E7F3B" Margin="0,0,0,8" />
+                <StackPanel Name="SentRules" />
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource GroupCard}" Padding="14,12">
+              <StackPanel>
+                <TextBlock Text="NEVER IN A USAGE REPORT" Style="{StaticResource GroupTitle}" Foreground="#D70015" Margin="0,0,0,8" />
+                <StackPanel Name="NeverRules" />
+              </StackPanel>
+            </Border>
+          </Grid>
+          <Border Style="{StaticResource GroupCard}" Padding="14,12" Margin="0,12,0,0">
+            <StackPanel>
+              <TextBlock Text="KEPT FOR YOU ON OUR SERVER — ONLY FOR THE FEATURES YOU USE" Style="{StaticResource GroupTitle}" Foreground="{StaticResource AccentFill}" Margin="0,0,0,8" />
+              <StackPanel Name="KeptRules" />
+            </StackPanel>
+          </Border>
+          <Grid Margin="4,18,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="WHAT THIS PC SENT — NEWEST FIRST" Style="{StaticResource GroupTitle}" />
+            <Border Grid.Column="1" Style="{StaticResource SegmentBox}">
+              <StackPanel Orientation="Horizontal">
+                <ui:Button Name="ViewPlain" Content="In words" Style="{StaticResource Segment}" Appearance="Primary" />
+                <ui:Button Name="ViewExact" Content="Exactly as sent" Style="{StaticResource Segment}" Appearance="Secondary" />
+              </StackPanel>
+            </Border>
+          </Grid>
+          <Border Style="{StaticResource GroupCard}" MinHeight="120">
+            <Grid>
+              <StackPanel Name="LogList" Margin="0,4" />
+              <TextBlock Name="LogEmpty" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="30" FontSize="12.5" Foreground="{StaticResource TextTertiary}" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+      <Border Grid.Row="2" Style="{StaticResource DlgBar}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Name="CountText" Style="{StaticResource DlgCaption}" Margin="0,0,12,0" />
+          <ui:Button Name="CloseBtn" Grid.Column="1" Content="Close" Style="{StaticResource DlgPrimary}" />
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

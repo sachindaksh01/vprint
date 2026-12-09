@@ -1,0 +1,2106 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ui:FluentWindow x:Class="SunderImpose.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:local="clr-namespace:SunderImpose" Title="PrintJi" Icon="pack://application:,,,/app_sunderai.png" Width="1180" Height="780" MinWidth="980" MinHeight="600" Background="#00FFFFFF" FontFamily="Segoe UI Variable Text, Segoe UI" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowCornerPreference="Round" WindowStartupLocation="CenterScreen">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Border Grid.Row="0" Grid.RowSpan="2" Background="{StaticResource ToolbarFill}" BorderBrush="{StaticResource NavyEdge}" BorderThickness="0,0,0,1" />
+    <ui:TitleBar Name="TopBar" Grid.Row="0" Title="PrintJi" Tag="toolbar" Height="44" Background="#00FFFFFF">
+      <ui:TitleBar.Icon>
+        <ui:ImageIcon Source="pack://application:,,,/app_sunderai.png" />
+      </ui:TitleBar.Icon>
+      <ui:TitleBar.Header>
+        <StackPanel Name="ToolbarHeader" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Name="BrandText" Text="PrintJi" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource OnNavyText}" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <Menu Background="#00FFFFFF" VerticalAlignment="Center">
+            <MenuItem Foreground="{StaticResource OnNavyText}" Header="File">
+              <MenuItem Name="MenuOpen" Header="Open PDF…" InputGestureText="Ctrl+O" />
+              <MenuItem Name="MenuRecent" Header="Open recent" />
+              <MenuItem Name="MenuClose" Header="Close file" InputGestureText="Ctrl+W" />
+              <MenuItem Name="MenuExport" Header="Export PDF…" InputGestureText="Ctrl+E" />
+              <MenuItem Name="MenuBatch" Header="Batch — many files, one preset…" />
+              <MenuItem Name="MenuHotFolders" Header="Hot folders…" />
+              <Separator />
+              <MenuItem Name="MenuExit" Header="Exit" />
+            </MenuItem>
+            <MenuItem Foreground="{StaticResource OnNavyText}" Header="Edit">
+              <MenuItem Name="MenuPreferences" Header="Preferences…" />
+              <MenuItem Header="Theme">
+                <MenuItem Name="MenuThemeLight" Header="Light" />
+                <MenuItem Name="MenuThemeDark" Header="Dark" />
+              </MenuItem>
+            </MenuItem>
+            <MenuItem Name="MenuPresets" Header="Presets" Foreground="{StaticResource OnNavyText}" />
+            <MenuItem Foreground="{StaticResource OnNavyText}" Header="About">
+              <MenuItem Name="MenuAboutApp" Header="About PrintJi" />
+              <MenuItem Name="MenuCheckUpdates" Header="Check for Updates" />
+              <MenuItem Name="MenuAiPacks" Header="AI Models &amp; Engine…" />
+              <MenuItem Name="MenuLicenseInfo" Header="License Information" />
+              <MenuItem Name="MenuMyAccount" Header="My Account (Online)" />
+            </MenuItem>
+            <MenuItem Foreground="{StaticResource OnNavyText}" Header="Help">
+              <MenuItem Name="MenuHelp" Header="How to use PrintJi" InputGestureText="F1" />
+              <MenuItem Name="MenuGuide" Header="Step-by-step guides, with pictures…" />
+              <MenuItem Name="MenuHelpLang" Header="Help in Hindi  ·  हिंदी में मदद" IsCheckable="True" />
+              <Separator />
+              <MenuItem Name="MenuReportProblem" Header="Report a problem…" />
+              <MenuItem Name="MenuWhatSent" Header="What PrintJi sends…" />
+              <Separator />
+              <MenuItem Name="MenuRepair" Header="Repair PrintJi…" />
+            </MenuItem>
+          </Menu>
+        </StackPanel>
+      </ui:TitleBar.Header>
+      <ui:TitleBar.TrailingContent>
+        <StackPanel Name="ToolbarActions" Orientation="Horizontal" VerticalAlignment="Center">
+          <local:HelpDot x:Name="HeaderHelp" Topic="start" Style="{StaticResource HelpDotOnNavy}" Width="24" Height="24" Margin="0,0,8,0" />
+          <ui:Button Name="LicensePill" Content="Trial" Appearance="Secondary" Style="{StaticResource NavyPill}" Visibility="Collapsed" Margin="0,0,10,0" />
+          <ui:Button Name="UpdatePill" Content="⟳  Restart to update" Appearance="Primary" Style="{StaticResource NavyPill}" Visibility="Collapsed" Margin="0,0,10,0" />
+          <ui:Button Name="MarksBtn" Content="Marks ▾" Appearance="Transparent" Style="{StaticResource NavyPill}" Margin="0,0,4,0" />
+          <ui:Button Name="GlobalBtn" Content="Global settings ▾" Appearance="Transparent" Style="{StaticResource NavyPill}" Margin="0,0,10,0" ToolTip="Rules for every module — resize pages, page numbers, export names, die-cutter marks" />
+          <Border Style="{StaticResource NavySegmentBox}" Margin="0,0,10,0" ToolTip="Units">
+            <StackPanel Orientation="Horizontal">
+              <ui:Button Name="UnitMm" Content="mm" Appearance="Primary" Style="{StaticResource NavySegment}" Padding="11,4" Margin="0,0,1,0" />
+              <ui:Button Name="UnitCm" Content="cm" Appearance="Secondary" Style="{StaticResource NavySegment}" Padding="11,4" Margin="1,0" />
+              <ui:Button Name="UnitIn" Content="inch" Appearance="Secondary" Style="{StaticResource NavySegment}" Padding="11,4" Margin="1,0" />
+              <ui:Button Name="UnitPt" Content="pt" Appearance="Secondary" Style="{StaticResource NavySegment}" Padding="11,4" Margin="1,0,0,0" />
+            </StackPanel>
+          </Border>
+          <ui:Button Name="OpenBtn" Appearance="Secondary" Style="{StaticResource NavyPill}" Margin="0,0,8,0">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource SegGlyph}" Text="" />
+              <TextBlock Text="Open PDF" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="ExportBtn" Appearance="Primary" Style="{StaticResource NavyPill}" IsEnabled="False">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Style="{StaticResource SegGlyph}" Text="" />
+              <TextBlock Text="Export PDF" />
+            </StackPanel>
+          </ui:Button>
+        </StackPanel>
+      </ui:TitleBar.TrailingContent>
+    </ui:TitleBar>
+    <Border Grid.Row="1" Background="#00FFFFFF" Height="60" Padding="10,0">
+      <Border Name="DockBar" Style="{StaticResource DockBox}" HorizontalAlignment="Left">
+        <UniformGrid Name="DockStrip" Rows="1">
+          <ui:Button Name="TabNup" ToolTip="N-up — repeat one design to fill the sheet" Appearance="Primary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="N-up" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabCut" ToolTip="Cut stack — print, stack and cut; every pile stays in page order" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Cut stack" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabBooklet" ToolTip="Booklet — pages fold into a stitched or glued book" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Booklet" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabSideBind" ToolTip="Side Binding — a strip for the pins, in the page's own colours" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Side Bind" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabGangUp" ToolTip="Dutch cut — turn and pack one design for the most pieces per sheet" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Dutch cut" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabGang" ToolTip="Gang up — different designs share one sheet, each with its own quantity" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Gang up" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabPlate" ToolTip="Plate — offset imposition for CTP: several jobs on the press sheet, front and back, work &amp; turn or tumble, gripper and lay, CIP3 ink file" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Plate" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabPressCheck" ToolTip="Press Check — is the file ready for plates? RGB, four-colour black, heavy ink, soft pictures, bleed; the four plates as pictures; fixes you choose" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Press Check" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabVdp" ToolTip="VDP — variable data &amp; numbering" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="VDP" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabDieline" ToolTip="Dieline Studio" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Dieline" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabAiFix" ToolTip="AI Design Fix" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="AI Fix" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabBorder" ToolTip="Border Fit — a border, trim and page size for edge-to-edge designs" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Border Fit" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabEstimate" ToolTip="Estimate — job pricing" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Estimate" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabPdf" ToolTip="PDF Tools — merge, backs, repeats, splits" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="PDF Tools" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabShrink" ToolTip="Shrink PDF — the same pages, a fraction of the size" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Shrink" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabPdfEdit" ToolTip="PDF Editor — text, whiteout, boxes, images, watermark" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Editor" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabChat" ToolTip="PrintJi Chat — message and send files between this shop's PCs, no internet needed" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Chat" />
+            </StackPanel>
+          </ui:Button>
+          <ui:Button Name="TabPrintDesk" ToolTip="Print Desk — customers scan your shop's QR and send a file; it waits here for you to check and print" Appearance="Secondary" Style="{StaticResource DockTile}">
+            <StackPanel>
+              <Border Style="{StaticResource DockTileBg}">
+                <TextBlock Style="{StaticResource DockGlyph}" Text="" />
+              </Border>
+              <TextBlock Style="{StaticResource DockLabel}" Text="Print Desk" />
+            </StackPanel>
+          </ui:Button>
+        </UniformGrid>
+      </Border>
+    </Border>
+    <Popup Name="GlobalPopup" StaysOpen="False" Placement="Bottom" VerticalOffset="6" AllowsTransparency="True" PopupAnimation="Fade" PlacementTarget="{Binding ElementName=GlobalBtn}">
+      <local:GlobalPanel x:Name="GlobalPanel" Margin="12,4,12,14" />
+    </Popup>
+    <Popup Name="MarksPopup" StaysOpen="False" Placement="Bottom" VerticalOffset="6" AllowsTransparency="True" PopupAnimation="Fade" PlacementTarget="{Binding ElementName=MarksBtn}">
+      <local:MarksPanel x:Name="MarksPanel" Margin="12,4,12,14" />
+    </Popup>
+    <Grid Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="302" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Border Grid.Column="0" Background="{StaticResource PanelFill}" BorderBrush="{StaticResource WarmLine}" BorderThickness="0,0,1,0">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,12,12,10">
+          <StackPanel>
+            <StackPanel Name="SheetSection">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="sheet" Margin="8,0,0,7" />
+                    <TextBlock Text="Sheet" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <ComboBox Name="SheetCombo" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <StackPanel Name="CustomPanel" Visibility="Collapsed" Margin="0,0,0,8">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Name="CustomWLabel" Text="Width (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="CustomWBox" Value="330" Minimum="1" Maximum="5000" SmallChange="1" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Name="CustomHLabel" Text="Height (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="CustomHBox" Value="483" Minimum="1" Maximum="5000" SmallChange="1" />
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Keep this size in the list as" Foreground="{StaticResource TextSecondary}" Margin="0,8,0,3" />
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <TextBox Name="SheetNameBox" Grid.Column="0" Style="{StaticResource FieldBox}" MaxLength="40" />
+                      <ui:Button Name="SaveSheetBtn" Grid.Column="1" Content="Save size" Appearance="Secondary" Margin="8,0,0,0" />
+                    </Grid>
+                  </StackPanel>
+                  <ui:Button Name="RemoveSheetBtn" Visibility="Collapsed" Content="Remove from the list" Appearance="Transparent" Foreground="#C2410C" FontSize="12" HorizontalAlignment="Left" Padding="6,3" Margin="-6,-4,0,8" />
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="OrientPortrait" Content="Portrait" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                      <ui:Button Name="OrientLandscape" Content="Landscape" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <Expander Name="PlaceExpander" Header="Where the pages sit" Margin="0,10,0,0">
+                    <StackPanel Margin="0,8,0,2">
+                      <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                          <ui:Button Name="PlaceCentre" Content="Centred" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                          <ui:Button Name="PlaceTopLeft" Content="Top left" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0" />
+                          <ui:Button Name="PlaceTrim" Content="Trim to pages" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                        </StackPanel>
+                      </Border>
+                      <CheckBox Name="SideMarginsCheck" Margin="0,10,0,0">
+                        <TextBlock Text="A different margin on each side" TextWrapping="Wrap" />
+                      </CheckBox>
+                      <Grid Name="SideMarginsGrid" Visibility="Collapsed" Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="10" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                          <RowDefinition Height="Auto" />
+                          <RowDefinition Height="Auto" />
+                          <RowDefinition Height="Auto" />
+                          <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Name="MarginTLabel" Grid.Row="0" Grid.Column="0" Text="Top (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <TextBlock Name="MarginBLabel" Grid.Row="0" Grid.Column="2" Text="Bottom (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="MarginTBox" Grid.Row="1" Grid.Column="0" Value="0" Minimum="0" Maximum="500" SmallChange="1" Margin="0,0,0,8" />
+                        <local:NumericBox x:Name="MarginBBox" Grid.Row="1" Grid.Column="2" Value="0" Minimum="0" Maximum="500" SmallChange="1" Margin="0,0,0,8" />
+                        <TextBlock Name="MarginLLabel" Grid.Row="2" Grid.Column="0" Text="Left (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <TextBlock Name="MarginRLabel" Grid.Row="2" Grid.Column="2" Text="Right (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="MarginLBox" Grid.Row="3" Grid.Column="0" Value="0" Minimum="0" Maximum="500" SmallChange="1" />
+                        <local:NumericBox x:Name="MarginRBox" Grid.Row="3" Grid.Column="2" Value="0" Minimum="0" Maximum="500" SmallChange="1" />
+                      </Grid>
+                      <TextBlock Text="Turn the whole block" Foreground="{StaticResource TextSecondary}" Margin="0,10,0,4" />
+                      <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                          <ui:Button Name="Turn0" Content="0°" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                          <ui:Button Name="Turn90" Content="90°" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0" />
+                          <ui:Button Name="Turn180" Content="180°" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                        </StackPanel>
+                      </Border>
+                      <CheckBox Name="TrimBoxCheck" Margin="0,10,0,0">
+                        <TextBlock Text="Write a trim box around the pages" TextWrapping="Wrap" />
+                      </CheckBox>
+                    </StackPanel>
+                  </Expander>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="StepsCardPanel">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="steps" Margin="8,0,0,7" />
+                    <TextBlock Text="Page steps before imposing" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <TextBlock Text="Run top to bottom on a copy of the file. Your PDF is never changed." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="1,-3,0,8" />
+                  <StackPanel Name="StepsRows" />
+                  <TextBlock Name="StepsNote" FontSize="11.5" TextWrapping="Wrap" Margin="1,2,0,0" Visibility="Collapsed" />
+                  <ui:Button Name="StepsAddBtn" Content="+  Add a step" Appearance="Secondary" HorizontalAlignment="Stretch" Height="32" Margin="0,8,0,0" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <Border Name="LayoutCard" Style="{StaticResource Card}">
+              <StackPanel>
+                <DockPanel>
+                  <local:HelpDot x:Name="LayoutHelp" DockPanel.Dock="Right" Topic="nup" Margin="8,0,0,7" />
+                  <TextBlock Name="LayoutHeader" Text="Layout" Style="{StaticResource SectionHeader}" />
+                </DockPanel>
+                <Border Name="BookletInfo" Visibility="Collapsed" Background="#FFF5ED" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Text="Booklet — fold, stitch or glue" FontWeight="Medium" Foreground="#9A3412" TextWrapping="Wrap" Margin="0,0,0,2" />
+                    <TextBlock Text="Pages fold into signatures of 4 to 64 pages; blanks make the count come out." Foreground="#8A5236" TextWrapping="Wrap" FontSize="11.5" />
+                    <TextBlock Name="BookletStatus" Foreground="#9A3412" FontSize="11.5" TextWrapping="Wrap" Margin="0,5,0,0" />
+                    <TextBlock Name="BookletFitWarn" Visibility="Collapsed" Foreground="#B91C1C" FontWeight="SemiBold" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0" />
+                  </StackPanel>
+                </Border>
+                <StackPanel Name="BookletPanel" Visibility="Collapsed" Margin="0,0,0,10">
+                  <TextBlock Text="Pages on each side of a sheet" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4" />
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="Bk2" Content="2" Appearance="Primary" Style="{StaticResource Segment}" Padding="14,5" Margin="0,0,1,0" />
+                      <ui:Button Name="Bk4" Content="4" Appearance="Secondary" Style="{StaticResource Segment}" Padding="14,5" Margin="1,0" />
+                      <ui:Button Name="Bk8" Content="8" Appearance="Secondary" Style="{StaticResource Segment}" Padding="14,5" Margin="1,0" />
+                      <ui:Button Name="Bk16" Content="16" Appearance="Secondary" Style="{StaticResource Segment}" Padding="12,5" Margin="1,0" />
+                      <ui:Button Name="Bk32" Content="32" Appearance="Secondary" Style="{StaticResource Segment}" Padding="12,5" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Binding" Foreground="{StaticResource TextSecondary}" Margin="0,10,0,4" />
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="BkSaddle" Content="Saddle stitch" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                      <ui:Button Name="BkPerfect" Content="Perfect bound" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel Name="BkSigPanel" Visibility="Collapsed" Margin="0,8,0,0">
+                    <TextBlock Text="Sheets in each signature" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <local:NumericBox x:Name="BkSigBox" Value="1" Minimum="1" Maximum="20" SmallChange="1" IsInteger="True" Width="130" HorizontalAlignment="Left" />
+                    <CheckBox Name="BkEvenCheck" IsChecked="True" Margin="0,8,0,0">
+                      <TextBlock Text="Every signature the same size" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <CheckBox Name="BkCollateCheck" IsChecked="True" Margin="0,6,0,0">
+                      <TextBlock Text="Collating marks on the spine" TextWrapping="Wrap" />
+                    </CheckBox>
+                  </StackPanel>
+                  <TextBlock Text="Print as (work and turn / tumble = one plate)" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,10,0,4" />
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="BkSheetwise" Content="Sheetwise" Appearance="Primary" Style="{StaticResource Segment}" Padding="8,5" Margin="0,0,1,0" />
+                      <ui:Button Name="BkTurn" Content="Turn" Appearance="Secondary" Style="{StaticResource Segment}" Padding="10,5" Margin="1,0" />
+                      <ui:Button Name="BkTumble" Content="Tumble" Appearance="Secondary" Style="{StaticResource Segment}" Padding="10,5" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <CheckBox Name="BkRtlCheck" Margin="0,10,0,0">
+                    <TextBlock Text="Right-to-left binding (Urdu, Arabic)" TextWrapping="Wrap" />
+                  </CheckBox>
+                  <CheckBox Name="BkMiddleCheck" Margin="0,6,0,0">
+                    <TextBlock Text="Blank pages in the middle, not at the end" TextWrapping="Wrap" />
+                  </CheckBox>
+                </StackPanel>
+                <Border Name="GangUpInfo" Visibility="Collapsed" Background="#FFF4E6" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Text="Dutch cut — most pieces per sheet" FontWeight="Medium" Foreground="#8A5A1C" TextWrapping="Wrap" Margin="0,0,0,2" />
+                    <TextBlock Text="Type how many you need; pieces are turned and packed for you, with straight cut lines." Foreground="#8A5A1C" TextWrapping="Wrap" FontSize="11.5" />
+                  </StackPanel>
+                </Border>
+                <StackPanel Name="FillPanel" Margin="0,0,0,12">
+                  <ui:Button Name="FillSheetBtn" Content="Fill sheet — best fit" Appearance="Primary" HorizontalAlignment="Stretch" Height="36" FontWeight="SemiBold" />
+                  <TextBlock Text="Works out how many fit and sets rows × columns for you." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="1,6,0,0" />
+                  <CheckBox Name="RotatePagesCheck" Content="Turn pieces 90°" Margin="0,8,0,0" />
+                </StackPanel>
+                <Grid Name="LayoutGrid" Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Grid.Column="0">
+                    <TextBlock Text="Rows" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <local:NumericBox x:Name="RowsBox" Value="1" Minimum="1" Maximum="50" SmallChange="1" IsInteger="True" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="Columns" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <local:NumericBox x:Name="ColsBox" Value="1" Minimum="1" Maximum="50" SmallChange="1" IsInteger="True" />
+                  </StackPanel>
+                </Grid>
+                <Grid Name="GapMarginGrid" Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+                  <TextBlock Name="GapLabel" Grid.Row="0" Grid.Column="0" Text="Space across (mm)" TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <TextBlock Name="GapYLabel" Grid.Row="0" Grid.Column="2" Text="Space down (mm)" TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <local:NumericBox x:Name="GapBox" Grid.Row="1" Grid.Column="0" Value="0" Minimum="0" Maximum="500" SmallChange="1" />
+                  <local:NumericBox x:Name="GapYBox" Grid.Row="1" Grid.Column="2" Value="0" Minimum="0" Maximum="500" SmallChange="1" />
+                  <TextBlock Name="MarginLabel" Grid.Row="2" Grid.Column="0" Text="Edge margin (mm)" TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}" Margin="0,8,0,3" />
+                  <local:NumericBox x:Name="MarginBox" Grid.Row="3" Grid.Column="0" Value="0" Minimum="0" Maximum="500" SmallChange="1" />
+                </Grid>
+                <StackPanel Name="CutFlowPanel" Visibility="Collapsed" Margin="0,0,0,8">
+                  <TextBlock Text="Pages flow (fastest first)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <ComboBox Name="CutFlowCombo" SelectedIndex="0">
+                    <ComboBoxItem Content="Deep, right, down" />
+                    <ComboBoxItem Content="Deep, down, right" />
+                    <ComboBoxItem Content="Right, deep, down" />
+                    <ComboBoxItem Content="Right, down, deep" />
+                    <ComboBoxItem Content="Down, deep, right" />
+                    <ComboBoxItem Content="Down, right, deep" />
+                  </ComboBox>
+                  <CheckBox Name="CutRtlCheck" Content="Right to left" Margin="0,8,0,0" />
+                  <CheckBox Name="CutBtuCheck" Content="Bottom to top" Margin="0,6,0,0" />
+                </StackPanel>
+                <StackPanel Name="CopiesPanel">
+                  <TextBlock Name="CopiesLabel" Text="Copies" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <local:NumericBox x:Name="CopiesBox" Value="1" Minimum="1" Maximum="1000" SmallChange="1" IsInteger="True" Margin="0,0,0,8" />
+                  <TextBlock Name="GangFitHint" Visibility="Collapsed" Foreground="#8A5A1C" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,8" />
+                </StackPanel>
+                <StackPanel Name="MoreLayoutPanel" Visibility="Collapsed">
+                  <Expander Name="MoreLayoutExpander" Header="More layout">
+                    <StackPanel Margin="0,8,0,2">
+                      <TextBlock Text="Gaps one by one, across (mm)" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,3" />
+                      <TextBox Name="GapListBox" Style="{StaticResource FieldBox}" />
+                      <TextBlock Text="Empty = all the same. e.g. 4 4 8 4 4" Foreground="{StaticResource TextTertiary}" FontSize="11" Margin="1,3,0,0" />
+                      <TextBlock Text="Turn pieces 180° (0 upright, 1 turned)" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,10,0,3" />
+                      <TextBox Name="FlipBox" Style="{StaticResource FieldBox}" />
+                      <TextBlock Text="Repeats along each row. e.g. 0 1" Foreground="{StaticResource TextTertiary}" FontSize="11" Margin="1,3,0,0" />
+                      <StackPanel Name="ShufflePanel">
+                        <TextBlock Text="Page order on each sheet" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,10,0,3" />
+                        <TextBox Name="ShuffleBox" Style="{StaticResource FieldBox}" />
+                        <TextBlock Text="* turns a page, X leaves a slot blank. e.g. 4* 3* 1 2" Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="1,3,0,0" />
+                      </StackPanel>
+                      <TextBlock Text="Copies of the whole layout (across × down)" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,10,0,3" />
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="10" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <local:NumericBox x:Name="LayCopiesXBox" Grid.Column="0" Value="1" Minimum="1" Maximum="10" SmallChange="1" IsInteger="True" />
+                        <local:NumericBox x:Name="LayCopiesYBox" Grid.Column="2" Value="1" Minimum="1" Maximum="10" SmallChange="1" IsInteger="True" />
+                      </Grid>
+                    </StackPanel>
+                  </Expander>
+                </StackPanel>
+                <StackPanel Name="BookletAdvanced" Visibility="Collapsed" Margin="0,4,0,0">
+                  <Expander Header="Thick paper (creep)">
+                    <StackPanel Margin="0,8,0,2">
+                      <TextBlock Text="Paper thickness (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="CreepBox" Value="0" Minimum="0" Maximum="3" SmallChange="0.05" Width="130" HorizontalAlignment="Left" />
+                      <TextBlock Text="Move" Foreground="{StaticResource TextSecondary}" Margin="0,10,0,4" />
+                      <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                          <ui:Button Name="CreepIn" Content="Inner in" Appearance="Primary" Style="{StaticResource Segment}" Padding="9,5" Margin="0,0,1,0" />
+                          <ui:Button Name="CreepOut" Content="Outer out" Appearance="Secondary" Style="{StaticResource Segment}" Padding="9,5" Margin="1,0" />
+                          <ui:Button Name="CreepBoth" Content="Both" Appearance="Secondary" Style="{StaticResource Segment}" Padding="9,5" Margin="1,0,0,0" />
+                        </StackPanel>
+                      </Border>
+                      <TextBlock Text="Total creep (mm, 0 = from the paper)" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,10,0,3" />
+                      <local:NumericBox x:Name="CreepTotalBox" Value="0" Minimum="0" Maximum="10" SmallChange="0.05" Width="130" HorizontalAlignment="Left" />
+                      <TextBlock Name="CreepHint" Text="Inner pages shift toward the spine so margins stay even after the fore-edge trim. Leave 0 for thin booklets." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    </StackPanel>
+                  </Expander>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border Name="SidesDivider" Height="0" Background="#00FFFFFF" Margin="0" />
+            <StackPanel Name="SidesPanel">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="duplex" Margin="8,0,0,7" />
+                    <TextBlock Text="Printing sides" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="SidesSimplex" Content="One side" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                      <ui:Button Name="SidesDuplex" Content="Both sides" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="One side = simplex · Both sides = duplex (front and back)" Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="1,5,0,0" />
+                  <CheckBox Name="GangRotateCheck" Content="Turn back side 180°" Visibility="Collapsed" Margin="0,10,0,0" />
+                  <CheckBox Name="TumbleCheck" Visibility="Collapsed" Margin="0,10,0,0" ToolTip="For presses without auto-duplex: the pile is flipped end-over-end, so the back side is arranged mirrored + upside down — and registers perfectly.">
+                    <TextBlock Text="Flip back side 180° (manual duplex)" TextWrapping="Wrap" />
+                  </CheckBox>
+                  <StackPanel Name="SheetOrderPanel" Visibility="Collapsed" Margin="0,10,0,0">
+                    <TextBlock Text="Sheet order in the PDF" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <ComboBox Name="SheetOrderCombo" SelectedIndex="0">
+                      <ComboBoxItem Content="Front, back, front, back" />
+                      <ComboBoxItem Content="Reversed" />
+                      <ComboBoxItem Content="All fronts, then all backs" />
+                      <ComboBoxItem Content="All fronts, then backs reversed" />
+                    </ComboBox>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="MarksCardPanel">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="marks" Margin="8,0,0,7" />
+                    <TextBlock Text="Marks" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <StackPanel Name="MarksCardRows" />
+                  <TextBlock Name="MarksCardMore" Foreground="{StaticResource TextTertiary}" FontSize="11" Margin="1,4,0,0" Visibility="Collapsed" />
+                  <Grid Margin="0,9,0,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ui:Button Name="MarksAddBtn" Content="+  Add" Appearance="Secondary" HorizontalAlignment="Stretch" Height="32" />
+                    <ui:Button Name="MarksEditBtn" Grid.Column="2" Content="Edit marks…" Appearance="Primary" HorizontalAlignment="Stretch" Height="32" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="PressPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="press" Margin="8,0,0,7" />
+                    <TextBlock Text="Press alignment" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <Expander Name="PressExpander" Header="Nudge the whole sheet (plate shift)">
+                    <StackPanel Margin="0,10,0,2">
+                      <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="10" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                          <TextBlock Text="Left / right (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                          <local:NumericBox x:Name="PressXBox" Value="0" Minimum="-50" Maximum="50" SmallChange="0.5" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                          <TextBlock Text="Up / down (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                          <local:NumericBox x:Name="PressYBox" Value="0" Minimum="-50" Maximum="50" SmallChange="0.5" />
+                        </StackPanel>
+                      </Grid>
+                      <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="10" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                          <TextBlock Text="Fine turn (°)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                          <local:NumericBox x:Name="PressRotBox" Value="0" Minimum="-5" Maximum="5" SmallChange="0.05" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                          <TextBlock Text="Apply to" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                          <ComboBox Name="PressTargetCombo" SelectedIndex="0">
+                            <ComboBoxItem Content="Both sides" />
+                            <ComboBoxItem Content="Front only" />
+                            <ComboBoxItem Content="Back only" />
+                          </ComboBox>
+                        </StackPanel>
+                      </Grid>
+                      <TextBlock Text="The sheet stays put and all the ink moves, like a plate shift. On Both sides, the back mirrors left/right so front and back stay in register. Fine turn straightens a skewed machine." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Expander>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="GangPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#FFF4E6" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Gang up — different designs, one sheet" FontWeight="Medium" Foreground="#8A5A1C" TextWrapping="Wrap" Margin="0,0,0,2" />
+                      <TextBlock Text="Add each design with the quantity you need; they share one sheet with straight cuts." Foreground="#8A5A1C" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="gang" Margin="8,0,0,7" />
+                    <TextBlock Text="Quantity mode" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,6">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="GangManualBtn" Content="Manual" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                      <ui:Button Name="GangAutoBtn" Content="Auto" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Name="GangModeHint" Text="Manual: set how many of each design go on the sheet." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10" />
+                  <ui:Button Name="GangAddBtn" Content="+ Add design" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <StackPanel Name="GangList" />
+                  <TextBlock Name="GangEmptyHint" Text="No designs yet — click + Add design." Foreground="{StaticResource TextTertiary}" FontSize="11.5" Margin="0,2,0,8" />
+                  <Border Name="GangReadoutBox" Background="#FFF5ED" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,4,0,0" Visibility="Collapsed">
+                    <TextBlock Name="GangReadout" Foreground="#9A3412" FontSize="11.5" TextWrapping="Wrap" />
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="PlatePanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#E8EEF6" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Plate — offset imposition for CTP" FontWeight="Medium" Foreground="#2B4C7E" TextWrapping="Wrap" Margin="0,0,0,2" />
+                      <TextBlock Text="Several jobs on the press sheet, front and back the way the sheet turns. Gripper at the bottom, side lay on the left — the press's view." Foreground="#2B4C7E" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="plate" Margin="8,0,0,7" />
+                    <TextBlock Text="Press &amp; sheet" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <ComboBox Name="PlatePressCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" ToolTip="The machine — its biggest sheet and gripper margin" />
+                  <ComboBox Name="PlatePaperCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" ToolTip="The paper on the press this time" />
+                  <Grid Name="PlateCustomGrid" Visibility="Collapsed" Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Sheet W (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="PlateWBox" Value="500" Minimum="50" Maximum="2000" SmallChange="1" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="Sheet H (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="PlateHBox" Value="700" Minimum="50" Maximum="2000" SmallChange="1" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Text="Gripper on" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="PlateGripLongBtn" Content="Long edge" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" ToolTip="The sheet goes in with its long edge to the gripper (landscape on the press)" />
+                      <ui:Button Name="PlateGripShortBtn" Content="Short edge" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" ToolTip="The sheet goes in with its short edge to the gripper" />
+                    </StackPanel>
+                  </Border>
+                  <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="6" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="6" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Gripper (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" TextTrimming="CharacterEllipsis" />
+                      <local:NumericBox x:Name="PlateGripperBox" Value="10" Minimum="0" Maximum="40" SmallChange="1" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="Gap (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="PlateGapBox" Value="3" Minimum="0" Maximum="50" SmallChange="1" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Text="Margin (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="PlateMarginBox" Value="3" Minimum="0" Maximum="50" SmallChange="1" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Text="Both sides" Style="{StaticResource SectionHeader}" />
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,4">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="PlateSingleBtn" Content="Single side" Appearance="Secondary" Style="{StaticResource Segment}" Margin="0,0,1,0" ToolTip="One side only" />
+                      <ui:Button Name="PlateSheetwiseBtn" Content="Sheetwise" Appearance="Primary" Style="{StaticResource Segment}" Margin="1,0,0,0" ToolTip="A front plate and a back plate" />
+                    </StackPanel>
+                  </Border>
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,6">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="PlateTurnBtn" Content="Work &amp; turn" Appearance="Secondary" Style="{StaticResource Segment}" Margin="0,0,1,0" ToolTip="One plate, both sides: the sheet turns side to side (side lot-pit) — gripper stays" />
+                      <ui:Button Name="PlateTumbleBtn" Content="Work &amp; tumble" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" ToolTip="One plate, both sides: the sheet turns end over end (gripper lot-pit) — gripper changes" />
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Name="PlateSchemeHint" Text="" Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6" />
+                  <CheckBox Name="PlateBackRotCheck" Content="Back side rotated 180°" Margin="0,0,0,4" ToolTip="So the finished piece reads the right way up when turned over like a page" />
+                  <CheckBox Name="PlateRotateCheck" Content="Turn pieces 90° where it fits more" IsChecked="True" Margin="0,0,0,10" ToolTip="Each job can also be pinned upright or turned, below" />
+                  <Border Name="PlateSideBox" Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,10" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="PlateFrontBtn" Content="Preview front plate" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                      <ui:Button Name="PlateBackBtn" Content="Back plate" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Jobs on the plate" Style="{StaticResource SectionHeader}" />
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,6">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="PlateManualBtn" Content="Manual" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                      <ui:Button Name="PlateAutoBtn" Content="Auto" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Name="PlateModeHint" Text="Manual: how many of each job sit on the plate." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8" />
+                  <ui:Button Name="PlateAddBtn" Content="+ Add job (PDF, JPG, PNG, TIFF)" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <StackPanel Name="PlateList" />
+                  <TextBlock Name="PlateEmptyHint" Text="No jobs yet — click + Add job, or drop the files on the sheet." Foreground="{StaticResource TextTertiary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,8" />
+                  <TextBlock Text="Marks" Style="{StaticResource SectionHeader}" />
+                  <WrapPanel Margin="0,0,0,4">
+                    <CheckBox Name="PlateRegCheck" Content="Registration" IsChecked="True" Margin="0,0,12,4" />
+                    <CheckBox Name="PlateBarCheck" Content="Colour bar" IsChecked="True" Margin="0,0,12,4" />
+                    <CheckBox Name="PlateCentreCheck" Content="Centre marks" IsChecked="True" Margin="0,0,12,4" />
+                    <CheckBox Name="PlateTicksCheck" Content="Cut ticks" IsChecked="True" Margin="0,0,12,4" />
+                    <CheckBox Name="PlateLayCheck" Content="Side-lay mark" IsChecked="True" Margin="0,0,12,4" />
+                    <CheckBox Name="PlateSlugCheck" Content="Job slug in the gripper" IsChecked="True" Margin="0,0,12,4" />
+                  </WrapPanel>
+                  <TextBlock Text="Job name (on the slug)" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,3" />
+                  <TextBox Name="PlateJobBox" Style="{StaticResource FieldBox}" MaxLength="60" Margin="0,0,0,10" />
+                  <TextBlock Text="For the plate and the console" Style="{StaticResource SectionHeader}" />
+                  <CheckBox Name="PlatePressFixCheck" IsChecked="True" Margin="0,0,0,4" ToolTip="Every RGB colour and picture in the jobs goes through the press ICC profile, vectors kept; black text and fine lines come out on K alone. Untick to send the jobs exactly as they are.">
+                    <TextBlock Text="Press colours: RGB → CMYK, black on K" TextWrapping="Wrap" />
+                  </CheckBox>
+                  <CheckBox Name="PlateCip3Check" Content="Also write the CIP3 PPF ink file" IsChecked="True" Margin="0,0,0,4" ToolTip="Heidelberg CPC / Prinect, Komori PQC and others read it to preset the ink keys — saved beside the plate PDF" />
+                  <CheckBox Name="PlateInvertCheck" Content="Inverted ink preview (only if the console shows a negative)" Margin="0,0,0,8" ToolTip="The standard is 0 = full ink, 255 = none (CIP3 3.5.2). Tick this only for a console that reads it the other way round." />
+                  <TextBlock Name="PlateInkText" Text="" Foreground="{StaticResource TextSecondary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,4" />
+                  <Border Name="PlateReadoutBox" Background="#FFF5ED" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,4,0,0" Visibility="Collapsed">
+                    <TextBlock Name="PlateReadout" Foreground="#9A3412" FontSize="11.5" TextWrapping="Wrap" />
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="PcPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#EEF1F6" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Press Check — ready for plates?" FontWeight="Medium" Foreground="#1F2937" TextWrapping="Wrap" Margin="0,0,0,2" />
+                      <TextBlock Text="What costs a reprint: RGB the RIP converts its own way, black built from four inks, heavy ink, soft pictures, no bleed. Look at the plates — then fix what you choose." Foreground="#374151" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="presscheck" Margin="8,0,0,7" />
+                    <TextBlock Text="File" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <ui:Button Name="PcOpenBtn" Content="Open file — PDF, JPG, PNG, TIFF" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,8" ToolTip="Or drop the file on the page area" />
+                  <TextBlock Name="PcEmptyHint" Text="No file yet — open the file the customer sent, or drop it on the page area." Foreground="{StaticResource TextTertiary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,8" />
+                  <Border Name="PcFileBox" Background="#FAFAFC" BorderBrush="#14000000" BorderThickness="1" CornerRadius="9" Padding="9,7" Margin="0,0,0,10" Visibility="Collapsed">
+                    <StackPanel>
+                      <TextBlock Name="PcFileName" FontSize="12" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="PcFileFacts" FontSize="11" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel Name="PcBody" Visibility="Collapsed">
+                    <Border Name="PcVerdictBox" Background="#F1F2F5" BorderThickness="0" CornerRadius="12" Padding="12,10" Margin="0,0,0,10">
+                      <StackPanel>
+                        <TextBlock Name="PcVerdict" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Name="PcVerdictSub" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                      </StackPanel>
+                    </Border>
+                    <StackPanel Name="PcFindings" Margin="0,0,0,6" />
+                    <TextBlock Text="The plates" Style="{StaticResource SectionHeader}" />
+                    <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,4">
+                      <StackPanel Orientation="Horizontal">
+                        <ui:Button Name="PcViewPageBtn" Content="Page" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" ToolTip="The page as it was designed, in screen colours" />
+                        <ui:Button Name="PcViewAllBtn" Content="All plates" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,1,0" ToolTip="The four plates laid over each other — what the press will print" />
+                        <ui:Button Name="PcViewHeavyBtn" Content="Heavy ink" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" ToolTip="Red wherever the four inks together go over the limit" />
+                      </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,6">
+                      <StackPanel Orientation="Horizontal">
+                        <ui:Button Name="PcViewCBtn" Content="Cyan" Appearance="Secondary" Style="{StaticResource Segment}" Margin="0,0,1,0" ToolTip="The cyan plate alone" />
+                        <ui:Button Name="PcViewMBtn" Content="Mag." Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,1,0" ToolTip="The magenta plate alone" />
+                        <ui:Button Name="PcViewYBtn" Content="Yel." Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,1,0" ToolTip="The yellow plate alone" />
+                        <ui:Button Name="PcViewKBtn" Content="Black" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" ToolTip="The black plate alone — body text should be here and nowhere else" />
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Name="PcInkText" Text="" Foreground="{StaticResource TextSecondary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <Grid Margin="0,0,0,10">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="110" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Grid.Column="0" Text="Ink limit of the press (%)" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <local:NumericBox x:Name="PcTacBox" Grid.Column="2" Value="300" Minimum="200" Maximum="400" SmallChange="10" ToolTip="Coated paper about 300–330, uncoated about 270, newsprint about 240" />
+                    </Grid>
+                    <StackPanel Name="PcFixBox">
+                      <TextBlock Text="Fix — your choice" Style="{StaticResource SectionHeader}" />
+                      <CheckBox Name="PcFixCmyk" Margin="0,0,0,4" ToolTip="Every RGB colour, picture and gradient through the press ICC profile. Text stays text, vectors stay vectors.">
+                        <TextBlock Text="RGB → press CMYK (vectors stay vectors)" TextWrapping="Wrap" />
+                      </CheckBox>
+                      <CheckBox Name="PcFixK" Margin="0,0,0,4" ToolTip="Black and neutral greys come out on the K plate alone — no colour fringes on type">
+                        <TextBlock Text="Black and grey on K alone" TextWrapping="Wrap" />
+                      </CheckBox>
+                      <CheckBox Name="PcFixRich" Margin="0,0,0,4" ToolTip="Black text and shapes thinner than 5 mm that are built from four inks go to K only. Big solids keep their rich black.">
+                        <TextBlock Text="Four-colour black text and fine lines → K" TextWrapping="Wrap" />
+                      </CheckBox>
+                      <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="8" />
+                          <ColumnDefinition Width="110" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox Name="PcFixBleed" Grid.Column="0" VerticalAlignment="Center" ToolTip="The page's own edges mirrored outward. Only offered when the ink runs to the cut and the file has no bleed.">
+                          <TextBlock Text="Add bleed, edges mirrored (mm)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <local:NumericBox x:Name="PcBleedBox" Grid.Column="2" Value="3" Minimum="1" Maximum="10" SmallChange="1" />
+                      </Grid>
+                      <TextBlock Name="PcProfileText" Text="" Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6" />
+                      <TextBlock Name="PcNothingText" Text="Nothing in this file needs one of these fixes." Foreground="{StaticResource TextTertiary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6" Visibility="Collapsed" />
+                      <ui:Button Name="PcFixBtn" Content="Save a press-ready copy" Appearance="Primary" HorizontalAlignment="Stretch" IsEnabled="False" ToolTip="The customer's file is never changed — the copy is saved beside it" />
+                    </StackPanel>
+                    <Border Name="PcReadoutBox" Background="#E6F5EA" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,10,0,0" Visibility="Collapsed">
+                      <TextBlock Name="PcReadout" Foreground="#17643A" FontSize="11.5" TextWrapping="Wrap" />
+                    </Border>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="VdpPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#EDF7EF" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="VDP — Variable Data Printing" FontWeight="Medium" Foreground="#1E6B45" Margin="0,0,0,2" />
+                      <TextBlock Text="Numbering or a data file (Excel / CSV), with live QR, barcode, text and photos — one record per page." Foreground="#1E6B45" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <ui:Button Name="VdpOpenJobBtn" Content="Open job…" Appearance="Secondary" Margin="0,0,6,0" ToolTip="Open a saved VDP job (.svdp) — the design, the data source and every field come back as they were." />
+                    <ui:Button Name="VdpSaveJobBtn" Content="Save job…" Appearance="Secondary" ToolTip="Save this VDP job — the next lot of the same bill book or ID cards opens ready to run, and numbering can carry on." />
+                  </StackPanel>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="vdp" Margin="8,0,0,7" />
+                    <TextBlock Text="Data source" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="VdpNumberBtn" Content="Numbering" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                      <ui:Button Name="VdpCsvBtn" Content="Data file" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel Name="VdpNumberPanel">
+                    <Grid Margin="0,0,0,6">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="Start" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="VdpStartBox" Value="1" Minimum="0" Maximum="100000000" SmallChange="1" IsInteger="True" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="Count" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="VdpCountBox" Value="100" Minimum="1" Maximum="200000" SmallChange="1" IsInteger="True" />
+                      </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="Digits (pad)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="VdpPadBox" Value="4" Minimum="0" Maximum="12" SmallChange="1" IsInteger="True" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="Step" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="VdpStepBox" Value="1" Minimum="1" Maximum="100000" SmallChange="1" IsInteger="True" />
+                      </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="Prefix" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <TextBox Name="VdpPrefixBox" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="Suffix" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <TextBox Name="VdpSuffixBox" />
+                      </StackPanel>
+                    </Grid>
+                  </StackPanel>
+                  <StackPanel Name="VdpCsvPanel" Visibility="Collapsed">
+                    <ui:Button Name="VdpCsvPickBtn" Content="Choose Excel / CSV file…" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                    <TextBlock Name="VdpCsvInfo" Text="No file chosen." Foreground="{StaticResource TextTertiary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6" />
+                    <TextBlock Name="VdpColChipsLabel" Text="Place a column on the design — one click:" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,2,0,4" Visibility="Collapsed" />
+                    <WrapPanel Name="VdpColChips" Margin="0,0,0,6" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,0,6">
+                    <TextBlock Text="Copies of each record" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" TextWrapping="Wrap" ToolTip="Every number / row prints this many times in a row — bill-book style (1,1,2,2…)" />
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <local:NumericBox x:Name="VdpRepeatBox" Grid.Column="0" Value="1" Minimum="1" Maximum="100" SmallChange="1" IsInteger="True" />
+                    </Grid>
+                  </StackPanel>
+                  <Border Height="1" Background="{StaticResource Separator}" Margin="0,6,0,10" />
+                  <TextBlock Text="Page" Style="{StaticResource SectionHeader}" />
+                  <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Width (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="VdpPageWBox" Value="148" Minimum="5" Maximum="5000" SmallChange="1" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="Height (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="VdpPageHBox" Value="105" Minimum="5" Maximum="5000" SmallChange="1" />
+                    </StackPanel>
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <ui:Button Name="VdpTemplateBtn" Content="Template PDF…" Appearance="Secondary" Margin="0,0,6,0" />
+                    <ui:Button Name="VdpTemplateClearBtn" Content="Clear" Appearance="Secondary" />
+                  </StackPanel>
+                  <TextBlock Name="VdpTemplateInfo" Text="No template (blank page)." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6" />
+                  <Border Height="1" Background="{StaticResource Separator}" Margin="0,6,0,10" />
+                  <TextBlock Text="Fields" Style="{StaticResource SectionHeader}" />
+                  <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                      <StackPanel Orientation="Horizontal">
+                        <ui:Button Name="VdpSideFrontBtn" Content="Front" Appearance="Primary" Style="{StaticResource Segment}" Padding="11,4" Margin="0,0,1,0" />
+                        <ui:Button Name="VdpSideBackBtn" Content="Back" Appearance="Secondary" Style="{StaticResource Segment}" Padding="11,4" Margin="1,0,0,0" />
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Name="VdpSideHint" Text="" Foreground="{StaticResource TextTertiary}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <WrapPanel Margin="0,0,0,8">
+                    <ui:Button Name="VdpAddTextBtn" Content="+ Text" Appearance="Secondary" Margin="0,0,4,4" />
+                    <ui:Button Name="VdpAddNumberBtn" Content="+ Number" Appearance="Secondary" Margin="0,0,4,4" />
+                    <ui:Button Name="VdpAddQrBtn" Content="+ QR" Appearance="Secondary" Margin="0,0,4,4" />
+                    <ui:Button Name="VdpAddBarcodeBtn" Content="+ Barcode" Appearance="Secondary" Margin="0,0,4,4" />
+                    <ui:Button Name="VdpAddImageBtn" Content="+ Image" Appearance="Secondary" Margin="0,0,4,4" />
+                  </WrapPanel>
+                  <StackPanel Name="VdpFieldList" />
+                  <TextBlock Name="VdpFieldsHint" Text="Drag a field on the design — it snaps to the page centre and to other fields (Ctrl = place freely). Click it and use the arrow keys: 1 mm, Shift 10 mm, Ctrl 0.1 mm. The pink dot is the point every record holds on to. {n} = the number, {Name} = a column (spelling loose), {date} = today, {book:50} and {leaf:50} = bill-book numbering, {total} = record count, {Name|upper} = capitals." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,8" />
+                  <Border Height="1" Background="{StaticResource Separator}" Margin="0,6,0,10" />
+                  <TextBlock Text="Preview record" Style="{StaticResource SectionHeader}" />
+                  <StackPanel Orientation="Horizontal">
+                    <ui:Button Name="VdpPrevRecBtn" Content="◀" Appearance="Secondary" Margin="0,0,6,0" />
+                    <local:NumericBox x:Name="VdpRecBox" Value="1" Minimum="1" Maximum="200000" SmallChange="1" IsInteger="True" Width="90" />
+                    <ui:Button Name="VdpNextRecBtn" Content="▶" Appearance="Secondary" Margin="6,0,0,0" />
+                  </StackPanel>
+                  <TextBlock Text="Export only records (reprints)" Foreground="{StaticResource TextSecondary}" Margin="0,10,0,3" ToolTip="Reprint a damaged book without running the whole job — e.g. 101 to 150. 0 = to the end." />
+                  <StackPanel Orientation="Horizontal">
+                    <local:NumericBox x:Name="VdpFromBox" Value="1" Minimum="1" Maximum="1000000" SmallChange="1" IsInteger="True" Width="92" />
+                    <TextBlock Text="to" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="8,0" />
+                    <local:NumericBox x:Name="VdpToBox" Value="0" Minimum="0" Maximum="1000000" SmallChange="1" IsInteger="True" Width="92" />
+                  </StackPanel>
+                  <TextBlock Name="VdpReadout" Foreground="#1E6B45" FontSize="11.5" TextWrapping="Wrap" Margin="0,8,0,0" />
+                  <ui:Button Name="VdpCheckBtn" Content="Check all records" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,12,0,0" ToolTip="Goes through every record without writing a PDF: names too long for their box, photos that are missing, barcodes that cannot be made, codes that repeat." />
+                  <ui:Button Name="VdpExportBtn" Content="Export all records (PDF)…" Appearance="Primary" HorizontalAlignment="Stretch" Margin="0,8,0,0" ToolTip="Writes the finished press-ready PDF — one page per record (front + back in duplex)." />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="DielinePanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#F3EFFA" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Dieline — packaging box" FontWeight="Medium" Foreground="#5B3E8E" Margin="0,0,0,2" />
+                      <TextBlock Text="Pick a style and type its size: the inside size and board for a box, the finished size for an envelope or card. The die is drawn 1:1 — blue = cut, red = crease, green = bleed." Foreground="#5B3E8E" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="dieline" Margin="8,0,0,7" />
+                    <TextBlock Text="Box style" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <ui:Button Name="DlCatalogBtn" Content="Browse all box styles" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,8" Icon="{ui:SymbolIcon BoxMultiple24}" />
+                  <ComboBox Name="DlBoxCombo" HorizontalAlignment="Stretch" Margin="0,0,0,10" />
+                  <TextBlock Name="DlLabel1" Text="Length (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <local:NumericBox x:Name="DlBox1" Value="180" Minimum="10" Maximum="800" SmallChange="5" Margin="0,0,0,8" />
+                  <TextBlock Name="DlLabel2" Text="Width (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <local:NumericBox x:Name="DlBox2" Value="120" Minimum="10" Maximum="800" SmallChange="5" Margin="0,0,0,8" />
+                  <TextBlock Name="DlLabel3" Text="Height (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <local:NumericBox x:Name="DlBox3" Value="200" Minimum="10" Maximum="800" SmallChange="5" Margin="0,0,0,4" />
+                  <StackPanel Name="DlBoardRow" Visibility="Collapsed" Margin="0,4,0,0">
+                    <TextBlock Text="Board thickness (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <local:NumericBox x:Name="DlBoardBox" Value="0.5" Minimum="0.2" Maximum="7" SmallChange="0.1" Margin="0,0,0,4" ToolTip="The thickness of the board the box is made from. Every panel is drawn crease to crease as the inside size plus one board thickness, so the box holds exactly the size you typed. 300 gsm board is about 0.4 mm, 350 gsm about 0.5 mm, E-flute 1.5 to 2 mm, B-flute 3 mm." />
+                  </StackPanel>
+                  <Border Background="#F3EFFA" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,6,0,0">
+                    <TextBlock Name="DlReadout" Foreground="#5B3E8E" FontSize="11.5" TextWrapping="Wrap" Text="Loading box styles…" />
+                  </Border>
+                  <ui:Button Name="Dl3DBtn" Content="View in 3D · upload artwork" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,10,0,0" />
+                  <ui:Button Name="DlStudioBtn" Content="Mockup Studio · 3D" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,6,0,0" Visibility="Collapsed" ToolTip="A studio photograph of this box, folded from this very die: see it flat, open or closed, put your artwork on it, turn it, choose the lighting and the background, and save a picture to send to the customer." Icon="{ui:SymbolIcon Camera24}" />
+                  <TextBlock Name="DlExportNote" Text="Export gives a 1:1 PDF plus an SVG and a DXF of the same name." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="AiFixPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#FFF0F3" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="AI Design Fix" FontWeight="Medium" Foreground="#B2124B" Margin="0,0,0,2" />
+                      <TextBlock Text="Customer's JPG / photo → press-ready file. Add the design, pick the size, Export — colour, quality and bleed are handled for you." Foreground="#B2124B" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <ui:Button Name="AfAddBtn" Content="+ Add designs — or drag &amp; drop" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                  <ui:Button Name="AfAddFolderBtn" Content="+ Add a whole folder" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,8" FontSize="12" ToolTip="Every JPG, PNG and PDF in a folder, in one go — the whole job fixed and saved together." />
+                  <StackPanel Name="AfList" />
+                  <TextBlock Name="AfEmptyHint" Text="Nothing yet — add or drop JPG / PNG / PDF files. Every PDF page becomes its own item." Foreground="{StaticResource TextTertiary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,8" />
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="aifix" Margin="8,0,0,7" />
+                    <TextBlock Text="Print size" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <ComboBox Name="AfPresetCombo" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Width (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="AfWBox" Value="210" Minimum="5" Maximum="2000" SmallChange="1" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="Height (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="AfHBox" Value="297" Minimum="5" Maximum="2000" SmallChange="1" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Text=" " Margin="0,0,0,3" />
+                      <ui:Button Name="AfSwapBtn" Content="⇄" Appearance="Secondary" Padding="10,5" ToolTip="Swap width and height" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Name="AfSourceInfo" Text="" FontSize="11.5" Foreground="{StaticResource TextTertiary}" TextWrapping="Wrap" Margin="1,-4,0,10" Visibility="Collapsed" />
+                  <Expander Margin="0,0,0,10">
+                    <HeaderedContentControl.Header>
+                      <TextBlock Text="Fine-tune (optional — the defaults are press-safe)" Foreground="{StaticResource TextSecondary}" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" MaxWidth="222" />
+                    </HeaderedContentControl.Header>
+                    <Border Background="#FFFFFF" BorderBrush="#15000000" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,8,0,0">
+                      <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                          </Grid.ColumnDefinitions>
+                          <StackPanel Grid.Column="0">
+                            <TextBlock Text="Bleed (mm)" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="1,0,0,3" />
+                            <local:NumericBox x:Name="AfBleedBox" Value="3" Minimum="0" Maximum="20" SmallChange="0.5" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="2">
+                            <TextBlock Text="Quality (DPI)" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="1,0,0,3" />
+                            <local:NumericBox x:Name="AfDpiBox" Value="300" Minimum="72" Maximum="1200" SmallChange="50" IsInteger="True" />
+                          </StackPanel>
+                        </Grid>
+                        <Border Height="1" Background="{StaticResource Separator}" Margin="0,0,0,10" />
+                        <TextBlock Text="How the photo fills the size" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="1,0,0,4" />
+                        <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,5">
+                          <StackPanel Orientation="Horizontal">
+                            <ui:Button Name="AfModeFill" Content="Fill" Appearance="Primary" Style="{StaticResource Segment}" Padding="12,4" Margin="0,0,1,0" />
+                            <ui:Button Name="AfModeFit" Content="Fit" Appearance="Secondary" Style="{StaticResource Segment}" Padding="12,4" Margin="1,0" />
+                            <ui:Button Name="AfModeStretch" Content="Stretch" Appearance="Secondary" Style="{StaticResource Segment}" Padding="12,4" Margin="1,0,0,0" />
+                          </StackPanel>
+                        </Border>
+                        <TextBlock Name="AfModeHint" Text="Fill: covers the full size, extra is cropped into the bleed." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="1,0,0,10" />
+                        <Border Height="1" Background="{StaticResource Separator}" Margin="0,0,0,10" />
+                        <CheckBox Name="AfSharpenCheck" IsChecked="True" Margin="0,0,0,6" ToolTip="One switch for the whole clean-up: sharpen for print, remove JPG noise, and keep text edges crisp.">
+                          <TextBlock Text="Print clean-up — sharpen, de-noise, crisp text (recommended)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,9">
+                          <TextBlock Text="Clean-up strength" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0" />
+                          <ComboBox Name="AfCleanCombo" Width="120" SelectedIndex="2">
+                            <ComboBoxItem Content="Off" />
+                            <ComboBoxItem Content="Light" />
+                            <ComboBoxItem Content="Medium" />
+                            <ComboBoxItem Content="Strong" />
+                          </ComboBox>
+                        </StackPanel>
+                        <CheckBox Name="AfAutoColorCheck" IsChecked="True" Margin="0,0,0,9" ToolTip="Photos only: fixes dull WhatsApp colours — white balance, levels, a touch of saturation. Logos and flat art are never touched.">
+                          <TextBlock Text="Auto colour (photos)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox Name="AfFaceCheck" Margin="0,0,0,9" ToolTip="AI face restore (GFPGAN) — blurred ID, passport and wedding photos get clean, natural faces. One-time ~300 MB download.">
+                          <TextBlock Text="Fix faces — ID &amp; wedding photos (AI)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox Name="AfDenoiseCheck" IsChecked="True" Visibility="Collapsed" />
+                        <CheckBox Name="AfSrCheck" IsChecked="True" Margin="0,0,0,9" ToolTip="Regenerates real detail when enlarging small files. One-time 43 MB download, then works offline.">
+                          <TextBlock Text="AI detail on enlargement (recommended)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox Name="AfCmykCheck" IsChecked="True" Margin="0,0,0,9" ToolTip="The press PDF / TIFF is converted through a real press colour profile — the one CorelDRAW uses on this PC (ISO Coated v2, FOGRA39, Japan Color…) — so colours stay as rich as CorelDRAW's own conversion, and black and greys print on K alone. Keep ON for offset printing.">
+                          <TextBlock Text="Press colour CMYK — keep ON for offset" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox Name="AfMarksCheck" IsChecked="True" Margin="0,0,0,9">
+                          <TextBlock Text="Cut marks on the press PDF" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox Name="AfTrimWhiteCheck" Margin="0,0,0,9">
+                          <TextBlock Text="Remove white border (screenshots)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <ComboBox Name="AfSrModelCombo" HorizontalAlignment="Stretch" Visibility="Collapsed" />
+                        <CheckBox Name="AfCmykJpgCheck" Visibility="Collapsed" />
+                        <CheckBox Name="AfCrispCheck" IsChecked="True" Visibility="Collapsed">
+                          <TextBlock Text="Crisp text — solid K edges, vector-sharp type" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <TextBlock Text="For the very best press quality, export TIFF. JPG / PNG exports stay screen-friendly RGB." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="1,2,0,0" />
+                      </StackPanel>
+                    </Border>
+                  </Expander>
+                  <Expander Margin="0,0,0,10">
+                    <HeaderedContentControl.Header>
+                      <TextBlock Text="Repair &amp; background — scans, phone photos, cut-outs" Foreground="{StaticResource TextSecondary}" FontSize="12.5" FontWeight="Medium" TextWrapping="Wrap" MaxWidth="222" />
+                    </HeaderedContentControl.Header>
+                    <Border Background="#FFFFFF" BorderBrush="#15000000" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,8,0,0">
+                      <StackPanel>
+                        <TextBlock Text="What walked in the door" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="1,0,0,6" />
+                        <CheckBox Name="AfDeskewCheck" Margin="0,0,0,8" ToolTip="A job scanned a few degrees crooked is straightened before anything else touches it.">
+                          <TextBlock Text="Straighten a crooked scan" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox Name="AfPerspectiveCheck" Margin="0,0,0,8" ToolTip="A card or page photographed at an angle is squared up to a flat rectangle.">
+                          <TextBlock Text="Square up a photo taken at an angle" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox Name="AfDustCheck" Margin="0,0,0,8" ToolTip="Specks off the scanner glass and fine scratches, without softening the artwork.">
+                          <TextBlock Text="Remove dust &amp; scratches" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox Name="AfDescreenCheck" Margin="0,0,0,4" ToolTip="A scan of something ALREADY PRINTED carries the old halftone screen — reprinting it moirés. This takes the screen out.">
+                          <TextBlock Text="Remove the printed screen (descreen)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <ComboBox Name="AfDescreenCombo" Width="120" HorizontalAlignment="Left" SelectedIndex="1" Margin="22,0,0,10">
+                          <ComboBoxItem Content="Light" />
+                          <ComboBoxItem Content="Medium" />
+                          <ComboBoxItem Content="Strong" />
+                        </ComboBox>
+                        <Border Height="1" Background="{StaticResource Separator}" Margin="0,0,0,10" />
+                        <CheckBox Name="AfCutoutCheck" Margin="0,0,0,4" ToolTip="Takes a PLAIN background off — a white studio sheet, a flat colour behind a logo. A photograph with a real background is left alone and says so.">
+                          <TextBlock Text="Remove the background" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <StackPanel Orientation="Horizontal" Margin="22,0,0,4">
+                          <ComboBox Name="AfCutoutCombo" Width="150" SelectedIndex="0">
+                            <ComboBoxItem Content="Transparent" />
+                            <ComboBoxItem Content="White" />
+                            <ComboBoxItem Content="Black" />
+                            <ComboBoxItem Content="Choose a colour…" />
+                          </ComboBox>
+                          <Border Name="AfCutoutSwatch" Width="22" Height="22" CornerRadius="5" Margin="8,0,0,0" BorderBrush="#33000000" BorderThickness="1" Visibility="Collapsed" />
+                        </StackPanel>
+                        <TextBlock Text="Transparent needs a PNG or TIFF export — a JPG or PDF cannot hold it." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="22,0,0,10" />
+                        <Border Height="1" Background="{StaticResource Separator}" Margin="0,0,0,10" />
+                        <TextBlock Text="Press safety (with press colour CMYK on)" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="1,0,0,6" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,9">
+                          <TextBlock Text="Total ink" Foreground="{StaticResource TextSecondary}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0" />
+                          <ComboBox Name="AfInkCombo" Width="150" SelectedIndex="0" ToolTip="The most ink the paper can take. Over the limit the sheet sets slowly, offsets and blocks in the pile.">
+                            <ComboBoxItem Content="Coated — 300%" />
+                            <ComboBoxItem Content="Uncoated — 270%" />
+                            <ComboBoxItem Content="Newsprint — 240%" />
+                            <ComboBoxItem Content="No limit" />
+                          </ComboBox>
+                        </StackPanel>
+                        <CheckBox Name="AfRichBlackCheck" IsChecked="True" Margin="0,0,0,8" ToolTip="Big solid blacks get a cyan/magenta/yellow bed under the K so they print deep instead of washed-out grey. Thin text stays K-only.">
+                          <TextBlock Text="Rich black under big solid blacks" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox Name="AfSkinGuardCheck" IsChecked="True" Margin="0,0,0,2" ToolTip="Skin is never forced onto K alone — faces keep their warmth on press.">
+                          <TextBlock Text="Keep skin tones natural" TextWrapping="Wrap" />
+                        </CheckBox>
+                      </StackPanel>
+                    </Border>
+                  </Expander>
+                  <Border Name="AfReadoutBox" Background="#FFF0F3" BorderThickness="0" CornerRadius="12" Padding="10,8" Visibility="Collapsed">
+                    <TextBlock Name="AfReadout" Foreground="#B2124B" FontSize="11.5" TextWrapping="Wrap" />
+                  </Border>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="BorderPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#E6F6F4" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Border Fit" FontWeight="Medium" Foreground="#0F766E" Margin="0,0,0,2" />
+                      <TextBlock Text="A design that runs to the very edge gets a proper border in its own colours, the messy outer millimetres trimmed, and lands centred on the page you print." Foreground="#0F766E" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <ui:Button Name="BfAddBtn" Content="+ Add designs — or drag &amp; drop" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <StackPanel Name="BfList" />
+                  <TextBlock Name="BfEmptyHint" Text="Nothing yet — add or drop JPG / PNG / TIFF / PDF files. Every PDF page becomes its own page." Foreground="{StaticResource TextTertiary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,8" />
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="borderfit" Margin="8,0,0,7" />
+                    <TextBlock Text="Page size" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <ComboBox Name="BfSizeCombo" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <Grid Name="BfCustomGrid" Margin="0,0,0,8" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Name="BfWLabel" Text="Width (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="BfWBox" Value="210" Minimum="0.1" Maximum="5000" SmallChange="1" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Name="BfHLabel" Text="Height (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="BfHBox" Value="297" Minimum="0.1" Maximum="5000" SmallChange="1" />
+                    </StackPanel>
+                  </Grid>
+                  <StackPanel Name="BfOrientRow" Margin="0,0,0,10">
+                    <TextBlock Text="Orientation" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left">
+                      <StackPanel Orientation="Horizontal">
+                        <ui:Button Name="BfOrientAuto" Content="Auto" Appearance="Primary" Style="{StaticResource Segment}" Padding="10,4" Margin="0,0,1,0" ToolTip="The page turns with the design: a wide design gets a landscape page" />
+                        <ui:Button Name="BfOrientPortrait" Content="Portrait" Appearance="Secondary" Style="{StaticResource Segment}" Padding="10,4" Margin="1,0" />
+                        <ui:Button Name="BfOrientLandscape" Content="Landscape" Appearance="Secondary" Style="{StaticResource Segment}" Padding="10,4" Margin="1,0,0,0" />
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Text="Border" Style="{StaticResource SectionHeader}" />
+                  <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Name="BfBorderLabel" Text="Border width (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="BfBorderBox" Value="3" Minimum="0" Maximum="200" SmallChange="0.5" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="The design's own colours continue into it; the cut lands inside." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                  </Grid>
+                  <TextBlock Text="The fill and trim below apply to" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,6">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="BfScopeAll" Content="All pages" Appearance="Primary" Style="{StaticResource Segment}" Padding="10,4" Margin="0,0,1,0" />
+                      <ui:Button Name="BfScopeThis" Content="This page only" Appearance="Secondary" Style="{StaticResource Segment}" Padding="10,4" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Name="BfScopeNote" Text="" Foreground="#0F766E" FontSize="11" TextWrapping="Wrap" Margin="1,-4,0,4" Visibility="Collapsed" />
+                  <ui:Button Name="BfResetPageBtn" Content="Back to the job rule for this page" Appearance="Secondary" Padding="10,4" FontSize="11.5" Margin="0,0,0,8" Visibility="Collapsed" />
+                  <TextBlock Text="Fill the border with" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <ComboBox Name="BfFillCombo" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                    <ComboBoxItem Content="Continue the design's edges" />
+                    <ComboBoxItem Content="One colour" />
+                    <ComboBoxItem Content="Gradient of two colours" />
+                    <ComboBoxItem Content="Mirror the design (photos)" />
+                  </ComboBox>
+                  <StackPanel Name="BfSmoothRow" Margin="0,0,0,8">
+                    <Grid>
+                      <TextBlock Text="Smoothness" Foreground="{StaticResource TextSecondary}" FontSize="11.5" />
+                      <TextBlock Name="BfSmoothLabel" Text="45" Foreground="{StaticResource TextTertiary}" FontSize="11.5" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Slider Name="BfSmoothSlider" Minimum="0" Maximum="100" Value="45" SmallChange="5" LargeChange="20" IsMoveToPointEnabled="True" Margin="0,2,0,0" />
+                    <TextBlock Text="Left = the exact edge pixels stretched out · right = one flat colour per side." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="1,2,0,0" />
+                  </StackPanel>
+                  <StackPanel Name="BfColorRows" Visibility="Collapsed" Margin="0,0,0,8">
+                    <TextBlock Text="From the design's edges — tap a swatch" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="1,0,0,4" />
+                    <WrapPanel Name="BfPaletteRow" Margin="0,0,0,6" />
+                    <Grid Margin="0,0,0,6">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <Border Name="BfSwatch1" Grid.Column="0" Width="30" Height="30" CornerRadius="8" BorderBrush="#33000000" BorderThickness="1" Background="#FFFFFFFF" Margin="0,0,8,0" />
+                      <TextBox Name="BfColor1Box" Grid.Column="1" Text="" VerticalAlignment="Center" ToolTip="Colour as #RRGGBB — empty = picked from the design" />
+                      <ui:Button Name="BfPick1Btn" Grid.Column="2" Content="Pick" Appearance="Secondary" Padding="10,5" Margin="8,0,0,0" ToolTip="Then click anywhere on the preview to take that colour" />
+                    </Grid>
+                    <StackPanel Name="BfGradientRows">
+                      <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Name="BfSwatch2" Grid.Column="0" Width="30" Height="30" CornerRadius="8" BorderBrush="#33000000" BorderThickness="1" Background="#FFFFFFFF" Margin="0,0,8,0" />
+                        <TextBox Name="BfColor2Box" Grid.Column="1" Text="" VerticalAlignment="Center" ToolTip="Second colour as #RRGGBB — empty = picked from the design" />
+                        <ui:Button Name="BfPick2Btn" Grid.Column="2" Content="Pick" Appearance="Secondary" Padding="10,5" Margin="8,0,0,0" ToolTip="Then click anywhere on the preview to take that colour" />
+                      </Grid>
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Runs" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox Name="BfGradDirCombo" Width="160">
+                          <ComboBoxItem Content="Top → bottom" />
+                          <ComboBoxItem Content="Left → right" />
+                          <ComboBoxItem Content="Diagonal" />
+                        </ComboBox>
+                      </StackPanel>
+                    </StackPanel>
+                  </StackPanel>
+                  <TextBlock Text="Trim the design's edges" Style="{StaticResource SectionHeader}" />
+                  <CheckBox Name="BfTrimSameCheck" IsChecked="True" Margin="0,0,0,6">
+                    <TextBlock Text="Same on all four sides" TextWrapping="Wrap" />
+                  </CheckBox>
+                  <Grid Name="BfTrimOneGrid" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Name="BfTrimAllLabel" Text="Trim (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="BfTrimAllBox" Value="0" Minimum="0" Maximum="100" SmallChange="0.5" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="Takes the blurred or odd outer strip off the design before it is placed. 1–3 mm is usual." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+                  </Grid>
+                  <Grid Name="BfTrimFourGrid" Margin="0,0,0,8" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="6" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="6" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="6" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Top" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="BfTrimTBox" Value="0" Minimum="0" Maximum="100" SmallChange="0.5" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="Bottom" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="BfTrimBBox" Value="0" Minimum="0" Maximum="100" SmallChange="0.5" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                      <TextBlock Text="Left" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="BfTrimLBox" Value="0" Minimum="0" Maximum="100" SmallChange="0.5" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="6">
+                      <TextBlock Text="Right" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="BfTrimRBox" Value="0" Minimum="0" Maximum="100" SmallChange="0.5" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Name="BfTrimUnitNote" Text="Trim values are in mm." Foreground="{StaticResource TextTertiary}" FontSize="11" Margin="1,-4,0,8" Visibility="Collapsed" />
+                  <TextBlock Text="Options" Style="{StaticResource SectionHeader}" />
+                  <CheckBox Name="BfMarksCheck" Margin="0,0,0,6" ToolTip="Thin cut marks in the border at the design's corners — for jobs cut back to the design.">
+                    <TextBlock Text="Cut marks at the design's corners" TextWrapping="Wrap" />
+                  </CheckBox>
+                  <CheckBox Name="BfGuideCheck" IsChecked="True" Margin="0,0,0,8" ToolTip="A dashed line on the preview only — never in the file.">
+                    <TextBlock Text="Show the design's edge on the preview" TextWrapping="Wrap" />
+                  </CheckBox>
+                  <Border Name="BfReadoutBox" Background="#E6F6F4" BorderThickness="0" CornerRadius="12" Padding="10,8" Visibility="Collapsed">
+                    <TextBlock Name="BfReadout" Foreground="#0F766E" FontSize="11.5" TextWrapping="Wrap" />
+                  </Border>
+                  <TextBlock Text="Export gives one PDF with every page. Save these settings as a preset (Presets menu) to run them from the right-click menu on PDF and photo files." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="EstimatePanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#EFF5FF" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Estimate — offset job pricing" FontWeight="Medium" Foreground="#0B5CAD" Margin="0,0,0,2" />
+                      <TextBlock Text="Answer the questions on the board — every rate comes from your own rate card and any line can be overtyped." Foreground="#42648C" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <Border Name="EstProdSeg" Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,10">
+                    <StackPanel Orientation="Horizontal">
+                      <ui:Button Name="EstProdCat" Content="Catalogue / Brochure" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                      <ui:Button Name="EstProdBox" Content="Box" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel Name="EstCatInputs">
+                    <DockPanel>
+                      <local:HelpDot DockPanel.Dock="Right" Topic="estimate" Margin="8,0,0,7" />
+                      <TextBlock Text="Page size" Style="{StaticResource SectionHeader}" />
+                    </DockPanel>
+                    <ComboBox Name="EstCatSize" HorizontalAlignment="Stretch" Margin="0,0,0,8" SelectedIndex="0">
+                      <ComboBoxItem Content="A4 — 210 × 297 mm" />
+                      <ComboBoxItem Content="A5 — 148 × 210 mm" />
+                      <ComboBoxItem Content="8.5 × 11 in" />
+                      <ComboBoxItem Content="Custom size…" />
+                    </ComboBox>
+                    <Grid Name="EstPageCustom" Visibility="Collapsed" Margin="0,0,0,8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="Width (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="EstPageW" Value="210" Minimum="30" Maximum="700" SmallChange="1" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="Height (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="EstPageH" Value="297" Minimum="30" Maximum="700" SmallChange="1" />
+                      </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="Pages" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="EstPagesBox" Value="16" Minimum="4" Maximum="2000" SmallChange="4" IsInteger="True" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="Books / copies" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="EstQtyBox" Value="1000" Minimum="1" Maximum="1000000" SmallChange="100" IsInteger="True" />
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Printing" Style="{StaticResource SectionHeader}" />
+                    <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                      <StackPanel Orientation="Horizontal">
+                        <ui:Button Name="EstCol4" Content="4 colour" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                        <ui:Button Name="EstCol2" Content="2 colour" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0" />
+                        <ui:Button Name="EstCol1" Content="1 colour" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                      </StackPanel>
+                    </Border>
+                    <Grid Margin="0,0,0,8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="Inner paper GSM" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <ComboBox Name="EstGsmCombo" HorizontalAlignment="Stretch" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="Inner paper brand" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <ComboBox Name="EstInnerBrand" HorizontalAlignment="Stretch" />
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Wastage sheets" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <local:NumericBox x:Name="EstWastageBox" Value="100" Minimum="0" Maximum="10000" SmallChange="50" IsInteger="True" Margin="0,0,0,8" />
+                    <TextBlock Text="Binding" Style="{StaticResource SectionHeader}" />
+                    <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Left" Margin="0,0,0,8">
+                      <StackPanel Orientation="Horizontal">
+                        <ui:Button Name="EstBindPin" Content="Centre pin" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                        <ui:Button Name="EstBindPerfect" Content="Perfect" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="Cover" Style="{StaticResource SectionHeader}" />
+                    <ComboBox Name="EstCoverCombo" HorizontalAlignment="Stretch" Margin="0,0,0,8" SelectedIndex="0">
+                      <ComboBoxItem Content="Self cover — same paper" />
+                      <ComboBoxItem Content="Separate thicker cover" />
+                    </ComboBox>
+                    <StackPanel Name="EstCoverPanel" Visibility="Collapsed" Margin="0,0,0,8">
+                      <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="10" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                          <TextBlock Text="Cover GSM" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                          <ComboBox Name="EstCoverGsm" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                          <TextBlock Text="Cover paper brand" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                          <ComboBox Name="EstCoverBrand" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                      </Grid>
+                      <CheckBox Name="EstCoverLam" Content="Lamination on cover" IsChecked="True" />
+                    </StackPanel>
+                    <CheckBox Name="EstLamCheck" Content="Lamination on inside pages" Margin="0,0,0,8" />
+                  </StackPanel>
+                  <StackPanel Name="EstBoxInputs" Visibility="Collapsed">
+                    <DockPanel>
+                      <local:HelpDot DockPanel.Dock="Right" Topic="estimate" Margin="8,0,0,7" />
+                      <TextBlock Text="Open blank size (flat, after die)" Style="{StaticResource SectionHeader}" />
+                    </DockPanel>
+                    <Grid Margin="0,0,0,8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="Width (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="EstBlankW" Value="250" Minimum="20" Maximum="900" SmallChange="5" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="Height (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="EstBlankH" Value="180" Minimum="20" Maximum="900" SmallChange="5" />
+                      </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Text="Quantity (boxes)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <local:NumericBox x:Name="EstBoxQty" Value="1000" Minimum="1" Maximum="1000000" SmallChange="100" IsInteger="True" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Text="Board GSM" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                        <ComboBox Name="EstBoxGsm" HorizontalAlignment="Stretch" />
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Wastage sheets" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <local:NumericBox x:Name="EstBoxWastage" Value="100" Minimum="0" Maximum="10000" SmallChange="50" IsInteger="True" Margin="0,0,0,8" />
+                    <TextBlock Text="Phases — tick what the job needs" Style="{StaticResource SectionHeader}" />
+                    <CheckBox Name="EstPhPrint" Content="4-colour printing + plates" IsChecked="True" Margin="0,0,0,5" />
+                    <CheckBox Name="EstPhLam" Content="Lamination" IsChecked="True" Margin="0,0,0,5" />
+                    <CheckBox Name="EstPhCoat" Content="Coating (UV / aqueous)" Margin="0,0,0,5" />
+                    <CheckBox Name="EstPhEmboss" Content="Embossing" Margin="0,0,0,5" />
+                    <CheckBox Name="EstPhLeaf" Content="Foil leafing" Margin="0,0,0,5" />
+                    <CheckBox Name="EstPhDieMake" Content="Die making (new die)" IsChecked="True" Margin="0,0,0,5" />
+                    <CheckBox Name="EstPhDieCut" Content="Die cutting" IsChecked="True" Margin="0,0,0,5" />
+                    <CheckBox Name="EstPhPaste" Content="Pasting" IsChecked="True" Margin="0,0,0,8" />
+                  </StackPanel>
+                  <Border Height="1" Background="{StaticResource Separator}" Margin="0,4,0,10" />
+                  <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="10" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Design charges (₹)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="EstDesignBox" Value="0" Minimum="0" Maximum="1000000" SmallChange="100" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="Design note" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <TextBox Name="EstDesignNote" Padding="6,5" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Text="Customer" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <TextBox Name="EstCustomerBox" Padding="6,5" Margin="0,0,0,8" />
+                  <TextBlock Text="Notes (appear on the quotation)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <TextBox Name="EstNotesBox" Padding="6,5" AcceptsReturn="True" MinHeight="48" TextWrapping="Wrap" Margin="0,0,0,10" />
+                  <ui:Button Name="EstSaveBtn" Content="Save quote" Appearance="Primary" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ui:Button Name="EstRatesBtn" Grid.Column="0" Content="Rate card…" Appearance="Secondary" HorizontalAlignment="Stretch" />
+                    <ui:Button Name="EstRestoreBtn" Grid.Column="2" Content="Restore cloud" Appearance="Secondary" HorizontalAlignment="Stretch" />
+                  </Grid>
+                  <TextBlock Text="Saved quotes" Style="{StaticResource SectionHeader}" />
+                  <ComboBox Name="EstHistoryCombo" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                  <ui:Button Name="EstLoadBtn" Content="Load selected quote" Appearance="Secondary" HorizontalAlignment="Stretch" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="PdfPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#EAF3F8" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="PDF Tools" FontWeight="Medium" Foreground="#23617E" Margin="0,0,0,2" />
+                      <TextBlock Text="Merge, common backs, repeats, odd/even passes, custom order, rotate, split — the daily PDF surgery, press style." Foreground="#3A6E88" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <ui:Button Name="PdfAddBtn" Content="+ Add PDF files — in job order" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <StackPanel Name="PdfList" />
+                  <TextBlock Name="PdfEmptyHint" Text="No files yet — add the PDFs this job needs." Foreground="{StaticResource TextTertiary}" FontSize="11.5" Margin="0,2,0,8" />
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="pdftools" Margin="8,0,0,7" />
+                    <TextBlock Text="Operation" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <ComboBox Name="PdfOpCombo" HorizontalAlignment="Stretch" Margin="0,0,0,8" SelectedIndex="0">
+                    <ComboBoxItem Content="Merge — files in order" />
+                    <ComboBoxItem Content="Common back behind every page" />
+                    <ComboBoxItem Content="Repeat each page × N" />
+                    <ComboBoxItem Content="Repeat the whole file × N" />
+                    <ComboBoxItem Content="Reverse the order" />
+                    <ComboBoxItem Content="Odd pages only (duplex pass 1)" />
+                    <ComboBoxItem Content="Even pages only (duplex pass 2)" />
+                    <ComboBoxItem Content="Custom page order…" />
+                    <ComboBoxItem Content="Rotate pages…" />
+                    <ComboBoxItem Content="Split into parts of N pages" />
+                  </ComboBox>
+                  <StackPanel Name="PdfOptBack" Visibility="Collapsed" Margin="0,0,0,8">
+                    <ComboBox Name="PdfBackPos" HorizontalAlignment="Stretch" SelectedIndex="0">
+                      <ComboBoxItem Content="Back AFTER each front (F, B, F, B…)" />
+                      <ComboBoxItem Content="Back BEFORE each front (B, F, B, F…)" />
+                    </ComboBox>
+                    <TextBlock Text="The LAST file in the list is the back. One page = same back behind all; many pages = they cycle." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
+                  </StackPanel>
+                  <StackPanel Name="PdfOptN" Visibility="Collapsed" Margin="0,0,0,8">
+                    <TextBlock Name="PdfNLabel" Text="N =" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <local:NumericBox x:Name="PdfNBox" Value="2" Minimum="1" Maximum="5000" SmallChange="1" IsInteger="True" Width="120" HorizontalAlignment="Left" />
+                  </StackPanel>
+                  <StackPanel Name="PdfOptOrder" Visibility="Collapsed" Margin="0,0,0,8">
+                    <TextBlock Text="Page order" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                    <TextBox Name="PdfOrderBox" Padding="6,5" Text="1-end" />
+                    <TextBlock Text="Examples:  5,1-3,9-end   ·   10-1 (backwards)" Foreground="{StaticResource TextTertiary}" FontSize="11" Margin="0,3,0,0" />
+                  </StackPanel>
+                  <Grid Name="PdfOptRotate" Visibility="Collapsed" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="10" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Which pages" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <ComboBox Name="PdfRotWhich" SelectedIndex="0">
+                        <ComboBoxItem Content="All" />
+                        <ComboBoxItem Content="Odd" />
+                        <ComboBoxItem Content="Even" />
+                      </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Text="Turn by" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <ComboBox Name="PdfRotAngle" SelectedIndex="1">
+                        <ComboBoxItem Content="90°" />
+                        <ComboBoxItem Content="180°" />
+                        <ComboBoxItem Content="270°" />
+                      </ComboBox>
+                    </StackPanel>
+                  </Grid>
+                  <Border Background="#EAF3F8" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,2,0,10">
+                    <TextBlock Name="PdfReadout" Foreground="#23617E" FontSize="11.5" TextWrapping="Wrap" Text="Add files to see the result here." />
+                  </Border>
+                  <ui:Button Name="PdfSaveBtn" Content="Save PDF…" Appearance="Primary" HorizontalAlignment="Stretch" IsEnabled="False" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="ShrinkPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#F6EDE3" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Shrink PDF" FontWeight="Medium" Foreground="#7C4A1E" Margin="0,0,0,2" />
+                      <TextBlock Text="The same pages, a fraction of the size. A picture, font or profile the file carries again and again is kept once — made for CorelDRAW print merges and albums that come out in gigabytes." Foreground="#8A5A2B" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="shrink" Margin="8,0,0,7" />
+                    <TextBlock Text="Files" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <ui:Button Name="ShrinkAddBtn" Content="+ Add PDF files — or drag &amp; drop" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <StackPanel Name="ShrinkList" />
+                  <TextBlock Name="ShrinkEmptyHint" Text="No files yet — add the PDFs that came out too big." Foreground="{StaticResource TextTertiary}" FontSize="11.5" Margin="0,2,0,8" />
+                  <Border Background="#F6EDE3" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,2,0,10">
+                    <TextBlock Name="ShrinkReadout" Foreground="#7C4A1E" FontSize="11.5" TextWrapping="Wrap" Text="Each file is saved beside the original as name_small.pdf. The pages stay exactly the same." />
+                  </Border>
+                  <ui:Button Name="ShrinkRunBtn" Content="Shrink — save beside the files" Appearance="Primary" HorizontalAlignment="Stretch" IsEnabled="False" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="SideBindPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#FCE7F1" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="Side Binding" FontWeight="Medium" Foreground="#9D174D" Margin="0,0,0,2" />
+                      <TextBlock Text="A book of single leaves, pinned through the side. Every page grows by a strip on its binding side, filled with the page's own colours — nothing of the design goes under the pins." Foreground="#A8326B" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="sidebind" Margin="8,0,0,7" />
+                    <TextBlock Text="The book" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <ui:Button Name="SbAddBtn" Content="Open the book (PDF)" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                  <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Name="SbFileText" Text="No book yet — add the PDF, or drop it here." Foreground="{StaticResource TextTertiary}" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <ui:Button Name="SbClearBtn" Grid.Column="1" Content="Clear" Appearance="Secondary" Padding="9,3" FontSize="11.5" Margin="8,0,0,0" Visibility="Collapsed" />
+                  </Grid>
+                  <TextBlock Text="Printing and binding" Style="{StaticResource SectionHeader}" />
+                  <TextBlock Text="Printed on" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <ComboBox Name="SbSidesCombo" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Binding side" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <ComboBox Name="SbEdgeCombo" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Name="SbStripLabel" Text="Strip (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="SbStripBox" Value="10" Minimum="0" Maximum="100" SmallChange="1" />
+                    </StackPanel>
+                  </Grid>
+                  <TextBlock Name="SbSideNote" Text="" Foreground="#A8326B" FontSize="11" TextWrapping="Wrap" Margin="1,0,0,10" />
+                  <TextBlock Text="Fill the strip with" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                  <ComboBox Name="SbFillCombo" HorizontalAlignment="Stretch" Margin="0,0,0,8" />
+                  <StackPanel Name="SbSmoothRow" Margin="0,0,0,8">
+                    <Grid>
+                      <TextBlock Text="Smoothness" Foreground="{StaticResource TextSecondary}" FontSize="11.5" />
+                      <TextBlock Name="SbSmoothLabel" Text="45" Foreground="{StaticResource TextTertiary}" FontSize="11.5" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Slider Name="SbSmoothSlider" Minimum="0" Maximum="100" Value="45" SmallChange="5" LargeChange="20" IsMoveToPointEnabled="True" Margin="0,2,0,0" />
+                    <TextBlock Text="Left = the exact edge pixels stretched out · right = one flat colour." Foreground="{StaticResource TextTertiary}" FontSize="11" TextWrapping="Wrap" Margin="1,2,0,0" />
+                  </StackPanel>
+                  <Grid Name="SbColorRow" Visibility="Collapsed" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Name="SbSwatch" Grid.Column="0" Width="30" Height="30" CornerRadius="8" BorderBrush="#33000000" BorderThickness="1" Background="#FFFFFFFF" Margin="0,0,8,0" />
+                    <ui:TextBox Name="SbColorBox" Grid.Column="1" PlaceholderText="#RRGGBB — empty = the edge's main colour" />
+                  </Grid>
+                  <CheckBox Name="SbPinCheck" Content="Print marks where the pins go" Margin="0,2,0,6" />
+                  <Grid Name="SbPinRow" Visibility="Collapsed" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Text="Pins" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="SbPinsBox" Value="2" Minimum="1" Maximum="6" SmallChange="1" IsInteger="True" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Name="SbPinInsetLabel" Text="From edge (mm)" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3" />
+                      <local:NumericBox x:Name="SbPinInsetBox" Value="5" Minimum="0" Maximum="100" SmallChange="0.5" />
+                    </StackPanel>
+                  </Grid>
+                  <Border Background="#FCE7F1" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,4,0,10">
+                    <TextBlock Name="SbReadout" Foreground="#9D174D" FontSize="11.5" TextWrapping="Wrap" Text="Each page gets a strip for the pins on its binding side, in the page's own colours." />
+                  </Border>
+                  <ui:Button Name="SbExportBtn" Content="Save the bound pages — one PDF" Appearance="Primary" HorizontalAlignment="Stretch" IsEnabled="False" />
+                  <ui:Button Name="SbImposeBtn" Content="Lay the saved pages out in N-up" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,6,0,0" Visibility="Collapsed" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="PdfEditPanel" Visibility="Collapsed">
+              <Border Style="{StaticResource Card}">
+                <StackPanel>
+                  <Border Background="#F4F0FA" BorderThickness="0" CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+                    <StackPanel>
+                      <TextBlock Text="PDF Editor" FontWeight="Medium" Foreground="#5B3E8E" Margin="0,0,0,2" />
+                      <TextBlock Text="Fix a PDF the press way: cover the old with whiteout, type the new on top, drop a logo, stamp a watermark — then save. Edits burn into the file." Foreground="#6B4FA0" TextWrapping="Wrap" FontSize="11.5" />
+                    </StackPanel>
+                  </Border>
+                  <ui:Button Name="PeOpenBtn" Content="Open PDF to edit…" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,10" />
+                  <DockPanel>
+                    <local:HelpDot DockPanel.Dock="Right" Topic="pdfedit" Margin="8,0,0,7" />
+                    <TextBlock Text="Tools — click one, then click on the page" Style="{StaticResource SectionHeader}" />
+                  </DockPanel>
+                  <WrapPanel Margin="0,0,0,4">
+                    <ui:Button Name="PeToolSelect" Content="Select" Appearance="Primary" Margin="0,0,4,4" />
+                    <ui:Button Name="PeToolText" Content="+ Text" Appearance="Secondary" Margin="0,0,4,4" />
+                    <ui:Button Name="PeToolWhite" Content="+ Whiteout" Appearance="Secondary" Margin="0,0,4,4" />
+                    <ui:Button Name="PeToolBox" Content="+ Box" Appearance="Secondary" Margin="0,0,4,4" />
+                    <ui:Button Name="PeToolLine" Content="+ Line" Appearance="Secondary" Margin="0,0,4,4" />
+                    <ui:Button Name="PeToolImage" Content="+ Image" Appearance="Secondary" Margin="0,0,4,4" />
+                  </WrapPanel>
+                  <ui:Button Name="PeWatermarkBtn" Content="+ Watermark on all pages" Appearance="Secondary" HorizontalAlignment="Stretch" Margin="0,0,0,10" />
+                  <StackPanel Name="PePropCard" Visibility="Collapsed">
+                    <Border Background="#FAFAFC" BorderBrush="#14000000" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,0,0,10">
+                      <StackPanel>
+                        <TextBlock Text="Selected item" Style="{StaticResource SectionHeader}" />
+                        <StackPanel Name="PePropTextRow">
+                          <TextBlock Text="Text" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                          <TextBox Name="PePropText" Padding="6,4" AcceptsReturn="True" MinHeight="34" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        </StackPanel>
+                        <StackPanel Name="PePropFontRow">
+                          <TextBlock Text="Font (Hindi? pick Nirmala UI)" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                          <ComboBox Name="PePropFont" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                        </StackPanel>
+                        <Grid Margin="0,0,0,6">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                          </Grid.ColumnDefinitions>
+                          <StackPanel Grid.Column="0">
+                            <TextBlock Text="Size (pt)" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                            <local:NumericBox x:Name="PePropSize" Value="14" Minimum="4" Maximum="300" SmallChange="1" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="2">
+                            <TextBlock Text="Rotate (°)" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                            <local:NumericBox x:Name="PePropRot" Value="0" Minimum="-180" Maximum="180" SmallChange="5" IsInteger="True" />
+                          </StackPanel>
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                          </Grid.ColumnDefinitions>
+                          <StackPanel Grid.Column="0">
+                            <TextBlock Text="Colour #hex" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                            <TextBox Name="PePropColor" Padding="6,4" />
+                          </StackPanel>
+                          <StackPanel Name="PePropFillRow" Grid.Column="2">
+                            <TextBlock Text="Fill #hex / none" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                            <TextBox Name="PePropFill" Padding="6,4" />
+                          </StackPanel>
+                        </Grid>
+                        <StackPanel Name="PePropStrokeRow">
+                          <TextBlock Text="Line width (mm)" Foreground="{StaticResource TextSecondary}" FontSize="11.5" Margin="0,0,0,3" />
+                          <local:NumericBox x:Name="PePropStroke" Value="0.6" Minimum="0.1" Maximum="20" SmallChange="0.1" Width="120" HorizontalAlignment="Left" Margin="0,0,0,6" />
+                        </StackPanel>
+                        <CheckBox Name="PePropBold" Content="Bold" Margin="0,0,0,5" />
+                        <CheckBox Name="PePropAll" Margin="0,0,0,8">
+                          <TextBlock Text="Repeat on ALL pages (same place)" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                          </Grid.ColumnDefinitions>
+                          <ui:Button Name="PePropDup" Grid.Column="0" Content="Duplicate" Appearance="Secondary" HorizontalAlignment="Stretch" />
+                          <ui:Button Name="PePropDel" Grid.Column="2" Content="Delete" Appearance="Secondary" HorizontalAlignment="Stretch" />
+                        </Grid>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                  <ui:Button Name="PeSaveBtn" Content="Save edited PDF…" Appearance="Primary" HorizontalAlignment="Stretch" IsEnabled="False" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel Name="DesignStrip" Visibility="Collapsed">
+              <Border Height="1" Background="{StaticResource Separator}" Margin="0,12,0,8" />
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Design: " Foreground="#86867F" />
+                <TextBlock Name="DesignSizeText" Text="—" Foreground="{StaticResource TextPrimary}" />
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+      <Grid Column="1">
+        <Border>
+          <Border.Background>
+            <RadialGradientBrush Center="0.5,0.18" RadiusX="0.9" RadiusY="0.75">
+              <GradientStop Color="#F3F1ED" Offset="0" />
+              <GradientStop Color="#ECEAE6" Offset="0.65" />
+              <GradientStop Color="#E5E2DD" Offset="1" />
+            </RadialGradientBrush>
+          </Border.Background>
+        </Border>
+        <Border>
+          <Border.Background>
+            <DrawingBrush TileMode="Tile" Viewport="0,0,24,24" ViewportUnits="Absolute" Viewbox="0,0,24,24" ViewboxUnits="Absolute">
+              <DrawingBrush.Drawing>
+                <GeometryDrawing Brush="#10000000">
+                  <GeometryDrawing.Geometry>
+                    <EllipseGeometry Center="1,1" RadiusX="1" RadiusY="1" />
+                  </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+              </DrawingBrush.Drawing>
+            </DrawingBrush>
+          </Border.Background>
+        </Border>
+        <ScrollViewer Name="PreviewScroll" Background="#00FFFFFF" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <Grid MinWidth="{Binding ViewportWidth, ElementName=PreviewScroll}" MinHeight="{Binding ViewportHeight, ElementName=PreviewScroll}">
+            <Grid Name="PreviewBox" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="28">
+              <Border Name="SheetShadow" Background="#FFFFFFFF" SnapsToDevicePixels="True" Visibility="Collapsed">
+                <UIElement.Effect>
+                  <DropShadowEffect BlurRadius="26" ShadowDepth="4" Opacity="0.16" Color="#000000" />
+                </UIElement.Effect>
+              </Border>
+              <Image Name="PreviewImage" Stretch="Fill" />
+              <Grid Name="AfSideGrid" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="16" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image Name="AfOrigImage" Grid.Column="0" Stretch="Uniform" />
+                <Border Grid.Column="0" Background="#B8202733" CornerRadius="7" Padding="8,3" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
+                  <TextBlock Text="ORIGINAL" Foreground="#E8B4B4" FontSize="10.5" FontWeight="Bold" />
+                </Border>
+                <Image Name="AfFixedImage" Grid.Column="2" Stretch="Uniform" />
+                <Border Grid.Column="2" Background="#B8202733" CornerRadius="7" Padding="8,3" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
+                  <TextBlock Text="FIXED — PRESS READY" Foreground="#7FE6A0" FontSize="10.5" FontWeight="Bold" />
+                </Border>
+              </Grid>
+              <Canvas Name="OverlayCanvas" />
+            </Grid>
+            <StackPanel Name="StripHost" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="28" Visibility="Collapsed" />
+            <StackPanel Name="PreviewHint" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="36,22">
+              <TextBlock Name="HomeGreeting" Text="" FontSize="10.5" FontWeight="SemiBold" Foreground="#8A8C94" HorizontalAlignment="Center" Margin="0,0,0,12" Visibility="Collapsed" />
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,22">
+                <Border Name="HomeTile" Width="58" Height="58" CornerRadius="17" Background="{StaticResource DockNup}" Margin="0,0,16,0" VerticalAlignment="Center">
+                  <UIElement.Effect>
+                    <DropShadowEffect BlurRadius="20" ShadowDepth="5" Direction="270" Opacity="0.28" Color="#1D4ED8" />
+                  </UIElement.Effect>
+                  <TextBlock Name="HintIcon" Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="27" Foreground="#FFFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center" MaxWidth="470">
+                  <TextBlock Name="HintTitle" Text="N-up imposition" Foreground="#1D1D1F" FontSize="23" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Name="HintSub" Text="Repeat one design across the sheet, ready to print and cut." Foreground="#6E6E76" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+              </StackPanel>
+              <Grid Name="HomeDrop" Width="560" Height="150" Cursor="Hand">
+                <Rectangle Name="HomeDropDash" RadiusX="20" RadiusY="20" Stroke="#5AF26B1D" StrokeThickness="1.5" StrokeDashArray="5 4" Fill="#B8FFFFFF" />
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <TextBlock Text="" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="30" Foreground="#C2410C" HorizontalAlignment="Center" />
+                  <TextBlock Name="HomeDropTitle" Text="Drop a PDF here" FontSize="16" FontWeight="SemiBold" Foreground="#1D1D1F" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,9,0,0">
+                    <TextBlock Text="or" FontSize="12.5" Foreground="#8A8C94" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ui:Button Name="HomeOpenBtn" Appearance="Primary" Style="{StaticResource ToolbarPill}">
+                      <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource SegGlyph}" Text="" />
+                        <TextBlock Name="HomeOpenLabel" Text="Open PDF" />
+                      </StackPanel>
+                    </ui:Button>
+                    <TextBlock Text="Ctrl+O" FontSize="11.5" Foreground="#8A8C94" VerticalAlignment="Center" Margin="10,0,0,0" />
+                  </StackPanel>
+                </StackPanel>
+              </Grid>
+              <StackPanel Name="HomeRecent" Width="560" Margin="0,22,0,0" Visibility="Collapsed">
+                <Grid Margin="2,0,2,6">
+                  <TextBlock Text="RECENT" FontSize="10.5" FontWeight="SemiBold" Foreground="#8A8C94" VerticalAlignment="Center" />
+                  <TextBlock Name="HomeRecentClear" Text="Clear" FontSize="11.5" Foreground="#C2410C" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand" ToolTip="Forget the recent files list (the files themselves stay)" />
+                </Grid>
+                <StackPanel Name="HomeRecentList" Orientation="Horizontal" />
+              </StackPanel>
+              <StackPanel Name="HintSteps" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,22,0,0" />
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+        <Border Name="AfHud" Visibility="Collapsed" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,14,0,0" Background="#EB1D2430" CornerRadius="14" Padding="14,7" BorderBrush="#33FFFFFF" BorderThickness="1">
+          <UIElement.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.40" Color="#000000" />
+          </UIElement.Effect>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <CheckBox Name="AfProofCheck" Content="CMYK view" IsChecked="True" Foreground="#DDE6EE" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <CheckBox Name="AfPaletteCheck" Content="Palette" IsChecked="True" Foreground="#DDE6EE" FontSize="12" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+        <Border Name="AfPaletteBar" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18" Background="#EB1D2430" CornerRadius="14" Padding="12,7" BorderBrush="#33FFFFFF" BorderThickness="1">
+          <UIElement.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.40" Color="#000000" />
+          </UIElement.Effect>
+          <StackPanel Name="AfPaletteRow" Orientation="Horizontal" />
+        </Border>
+        <Border Name="AfBusy" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#D9151B26" CornerRadius="14" Padding="20,14" BorderBrush="#33FFFFFF" BorderThickness="1">
+          <UIElement.Effect>
+            <DropShadowEffect BlurRadius="20" ShadowDepth="3" Opacity="0.45" Color="#000000" />
+          </UIElement.Effect>
+          <StackPanel Orientation="Horizontal">
+            <ui:ProgressRing IsIndeterminate="True" Width="24" Height="24" Margin="0,0,12,0" />
+            <TextBlock Name="AfBusyText" Text="Processing…" Foreground="#FFFFFFFF" FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+        <Border Name="DlDimBar" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18" Background="#EB1D2430" CornerRadius="14" Padding="14,8" BorderBrush="#33FFFFFF" BorderThickness="1">
+          <UIElement.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.40" Color="#000000" />
+          </UIElement.Effect>
+          <StackPanel Orientation="Horizontal">
+            <StackPanel VerticalAlignment="Center" Margin="2,0,12,0">
+              <TextBlock Text="✎ RESIZE" Foreground="#7FE6A0" FontSize="9.5" FontWeight="Bold" />
+              <TextBlock Text="tap a value" Foreground="#7E8B98" FontSize="9.5" />
+            </StackPanel>
+            <StackPanel Name="DlDimCol1">
+              <TextBlock Name="DlDimLabel1" Text="Length" Foreground="#9FB2C2" FontSize="10" HorizontalAlignment="Center" Margin="0,0,0,2" />
+              <Border Background="#26FFFFFF" CornerRadius="6" Padding="4,1">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBox Name="DlDim1" Width="52" Text="180" MaxLength="5" Background="#00FFFFFF" BorderThickness="0" Foreground="#FFFFFFFF" CaretBrush="#FFFFFFFF" FontSize="16" FontWeight="SemiBold" TextAlignment="Center" Padding="0" />
+                  <TextBlock Text="mm" Foreground="#9FB2C2" FontSize="10.5" VerticalAlignment="Center" Margin="1,0,3,0" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <Border Width="1" Background="#2EFFFFFF" Margin="11,3" />
+            <StackPanel Name="DlDimCol2">
+              <TextBlock Name="DlDimLabel2" Text="Width" Foreground="#9FB2C2" FontSize="10" HorizontalAlignment="Center" Margin="0,0,0,2" />
+              <Border Background="#26FFFFFF" CornerRadius="6" Padding="4,1">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBox Name="DlDim2" Width="52" Text="120" MaxLength="5" Background="#00FFFFFF" BorderThickness="0" Foreground="#FFFFFFFF" CaretBrush="#FFFFFFFF" FontSize="16" FontWeight="SemiBold" TextAlignment="Center" Padding="0" />
+                  <TextBlock Text="mm" Foreground="#9FB2C2" FontSize="10.5" VerticalAlignment="Center" Margin="1,0,3,0" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <Border Width="1" Background="#2EFFFFFF" Margin="11,3" />
+            <StackPanel Name="DlDimCol3">
+              <TextBlock Name="DlDimLabel3" Text="Height" Foreground="#9FB2C2" FontSize="10" HorizontalAlignment="Center" Margin="0,0,0,2" />
+              <Border Background="#26FFFFFF" CornerRadius="6" Padding="4,1">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBox Name="DlDim3" Width="52" Text="200" MaxLength="5" Background="#00FFFFFF" BorderThickness="0" Foreground="#FFFFFFFF" CaretBrush="#FFFFFFFF" FontSize="16" FontWeight="SemiBold" TextAlignment="Center" Padding="0" />
+                  <TextBlock Text="mm" Foreground="#9FB2C2" FontSize="10.5" VerticalAlignment="Center" Margin="1,0,3,0" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Name="DlCatalog" Visibility="Collapsed" Background="#F4F6FA">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Row="0" Margin="28,22,28,8">
+              <StackPanel>
+                <TextBlock Text="Choose a box style" FontSize="21" FontWeight="SemiBold" Foreground="#1C1C1E" />
+                <TextBlock Text="Every dieline is parametric — pick a style, then set your exact size." FontSize="12.5" Foreground="#8E8E93" Margin="0,3,0,0" />
+              </StackPanel>
+              <ui:Button Name="DlCatalogClose" Content="Close" Appearance="Secondary" HorizontalAlignment="Right" VerticalAlignment="Top" Padding="14,5" />
+            </Grid>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+              <WrapPanel Name="DlCatalogWrap" Margin="20,4,20,22" HorizontalAlignment="Center" />
+            </ScrollViewer>
+          </Grid>
+        </Border>
+        <Border Name="EstView" Visibility="Collapsed" Background="#F4F6FA">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="30,20,30,30" MaxWidth="880" HorizontalAlignment="Center">
+              <Grid Margin="0,0,0,6">
+                <StackPanel>
+                  <TextBlock Name="EstViewTitle" Text="Price estimate" FontSize="21" FontWeight="SemiBold" Foreground="#1C1C1E" />
+                  <TextBlock Name="EstViewSub" Text="Answer a few taps — the rate comes out by itself." FontSize="12.5" Foreground="#8E8E93" Margin="0,3,0,0" />
+                </StackPanel>
+                <Border Style="{StaticResource SegmentBox}" HorizontalAlignment="Right" VerticalAlignment="Top">
+                  <StackPanel Orientation="Horizontal">
+                    <ui:Button Name="EstModeEasy" Content="Easy" Appearance="Primary" Style="{StaticResource Segment}" Margin="0,0,1,0" />
+                    <ui:Button Name="EstModeExpert" Content="Expert" Appearance="Secondary" Style="{StaticResource Segment}" Margin="1,0,0,0" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+              <StackPanel Name="EstWizardHost" Margin="0,10,0,0" />
+              <StackPanel Name="EstExpertHost" Visibility="Collapsed">
+                <TextBlock Text="SHEET OPTIONS" FontSize="11" FontWeight="SemiBold" Foreground="#8E8E93" Margin="1,8,0,7" />
+                <WrapPanel Name="EstSheetWrap" Margin="0,0,0,4" />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                  <TextBlock Text="Custom sheet (in):" Foreground="#6E6E73" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBox Name="EstCustomW" Width="52" Padding="5,3" TextAlignment="Center" />
+                  <TextBlock Text="×" Foreground="#6E6E73" VerticalAlignment="Center" Margin="6,0" />
+                  <TextBox Name="EstCustomH" Width="52" Padding="5,3" TextAlignment="Center" />
+                </StackPanel>
+                <Border Background="#FFFFFFFF" CornerRadius="14" BorderBrush="#E4E7EC" BorderThickness="1" Padding="20,14">
+                  <StackPanel>
+                    <StackPanel Name="EstLinesPanel" />
+                    <Grid Margin="0,14,0,2">
+                      <StackPanel>
+                        <TextBlock Text="TOTAL" FontSize="11" FontWeight="SemiBold" Foreground="#8E8E93" />
+                        <TextBlock Name="EstPerPieceText" FontSize="12" Foreground="#6E6E73" Margin="0,4,0,0" />
+                      </StackPanel>
+                      <TextBlock Name="EstTotalText" Text="₹ 0" FontSize="24" FontWeight="Bold" Foreground="#C2410C" HorizontalAlignment="Right" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Grid>
+    <Border Grid.Row="3" Background="{StaticResource HeaderFill}" BorderBrush="{StaticResource WarmLine}" BorderThickness="0,1,0,0" Padding="14,5">
+      <Grid>
+        <TextBlock Name="StatusText" Text="Ready" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" FontSize="12.5" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <Border Name="ViewModeBox" Style="{StaticResource SegmentBox}" Margin="0,0,10,0" Visibility="Collapsed">
+            <StackPanel Orientation="Horizontal">
+              <ui:Button Name="ViewSingleBtn" Content="Single" ToolTip="One sheet at a time — full interaction" Appearance="Primary" Style="{StaticResource PillBtn}" Margin="0,0,1,0" />
+              <ui:Button Name="ViewAllBtn" Content="All sheets" ToolTip="Every sheet stacked — scroll through the whole job" Appearance="Secondary" Style="{StaticResource PillBtn}" Margin="1,0,0,0" />
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource SegmentBox}">
+            <StackPanel Orientation="Horizontal">
+              <ui:Button Name="FitBtn" Content="Fit" ToolTip="Fit the sheet to the window" Appearance="Secondary" Style="{StaticResource PillBtn}" Margin="0,0,1,0" />
+              <ui:Button Name="ZoomOutBtn" Content="−" ToolTip="Zoom out  (Shift + scroll)" Appearance="Secondary" Style="{StaticResource PillBtn}" Margin="1,0" />
+              <TextBlock Name="ZoomLabel" Text="100%" VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}" MinWidth="48" TextAlignment="Center" FontWeight="Medium" FontSize="12" />
+              <ui:Button Name="ZoomInBtn" Content="+" ToolTip="Zoom in  (Shift + scroll)" Appearance="Secondary" Style="{StaticResource PillBtn}" Margin="1,0,0,0" />
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource SegmentBox}" Margin="10,0,0,0">
+            <StackPanel Orientation="Horizontal">
+              <ui:Button Name="PrevBtn" Content="‹" ToolTip="Previous sheet  (Page Up)" Appearance="Secondary" Style="{StaticResource PillBtn}" IsEnabled="False" Margin="0,0,1,0" />
+              <TextBlock Name="SheetLabel" Text="—" VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}" MinWidth="110" TextAlignment="Center" FontWeight="Medium" FontSize="12" />
+              <ui:Button Name="NextBtn" Content="›" ToolTip="Next sheet  (Page Down)" Appearance="Secondary" Style="{StaticResource PillBtn}" IsEnabled="False" Margin="1,0,0,0" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</ui:FluentWindow>

@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ui:FluentWindow x:Class="SunderImpose.RestoreCloudWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" Title="Restore from cloud" Width="560" SizeToContent="Height" MinWidth="480" Background="#00FFFFFF" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowStartupLocation="CenterOwner" xmlns:sunderimpose="clr-namespace:SunderImpose;assembly=SunderImpose">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <ui:TitleBar Grid.Row="0" Title="Restore from cloud" />
+    <StackPanel Grid.Row="1" Margin="26,6,26,22">
+      <TextBlock Text="Restore from cloud" FontSize="20" FontWeight="SemiBold" Foreground="#1D1D1F" />
+      <TextBlock Text="Every activated PC on this serial keeps its own backup. Pick which PC's presets and settings to bring here — the current files are kept as a backup first." FontSize="12" Foreground="#8A8A8E" Margin="0,3,0,14" TextWrapping="Wrap" />
+      <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+        <StackPanel Name="SlotPanel" />
+      </ScrollViewer>
+      <TextBlock Name="StatusText" Text="Checking the cloud…" FontSize="12.5" Foreground="#C2410C" Margin="2,8,0,0" TextWrapping="Wrap" />
+    </StackPanel>
+  </Grid>
+</ui:FluentWindow>

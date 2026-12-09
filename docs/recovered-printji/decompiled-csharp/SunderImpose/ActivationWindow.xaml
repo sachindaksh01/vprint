@@ -1,0 +1,67 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="SunderImpose.ActivationWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" xmlns:local="clr-namespace:SunderImpose" Title="Activate PrintJi" Width="500" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#00FFFFFF" WindowStartupLocation="CenterScreen" ShowInTaskbar="True" FontFamily="Segoe UI Variable Text, Segoe UI">
+  <Border Style="{StaticResource SheetCard}">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <StackPanel Grid.Row="0" Margin="28,24,28,18">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+          <Image Source="pack://application:,,,/app_sunderai.png" Width="40" Height="40" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="PrintJi" FontSize="17" FontWeight="SemiBold" Foreground="#1D1D1F" />
+            <TextBlock Text="by Sunder AI Labs Private Limited" FontSize="11.5" Foreground="#8A8C94" />
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+          <TextBlock Name="HeadText" Text="Activate your copy" FontSize="20" FontWeight="SemiBold" Foreground="#1D1D1F" />
+          <local:HelpDot Topic="activate" Margin="10,5,0,0" />
+        </StackPanel>
+        <TextBlock Name="SubText" Text="Enter the serial key from Sunder AI Labs — or start the free 7-day trial. An internet connection is needed." Foreground="#5E5E66" TextWrapping="Wrap" FontSize="12.5" Margin="0,0,0,16" />
+        <Border Name="EarlyBirdCard" Visibility="Collapsed" Background="#FFF5ED" BorderBrush="#F6CFB2" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,0,16">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+              <TextBlock Text="Early-bird — FREE FOR LIFE" FontSize="14.5" FontWeight="SemiBold" Foreground="#9A3412" />
+              <TextBlock Text="All modules and every future update, for ever. Limited time — just your name and WhatsApp number." FontSize="12" Foreground="#5C4033" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+            <ui:Button Name="EarlyBirdBtn" Grid.Column="1" Content="Claim it free" Style="{StaticResource DlgPrimary}" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+        <Border CornerRadius="10" BorderBrush="#C9CDD3" BorderThickness="1" Background="#FFFFFF" Padding="2">
+          <TextBox Name="SerialBox" BorderThickness="0" Background="#00FFFFFF" FontSize="18" FontFamily="Consolas" CharacterCasing="Upper" MaxLength="29" TextAlignment="Center" Padding="6,10" Foreground="#1D1D1F" HorizontalContentAlignment="Center" />
+        </Border>
+        <Grid Name="OrRow" Margin="0,12,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Border Grid.Column="0" Height="1" Background="#E6E7EB" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="  or  " Foreground="#A6A6AE" FontSize="11.5" />
+          <Border Grid.Column="2" Height="1" Background="#E6E7EB" VerticalAlignment="Center" />
+        </Grid>
+        <ui:Button Name="TryDemoBtn" Content="Start the free 7-day trial — all modules" Style="{StaticResource DlgSecondary}" HorizontalAlignment="Stretch" Margin="0,10,0,0" />
+        <ProgressBar Name="Busy" IsIndeterminate="True" Height="3" Background="#00FFFFFF" Foreground="#C2410C" BorderThickness="0" Margin="0,12,0,0" Visibility="Collapsed" />
+        <TextBlock Name="StatusText" Text="" Foreground="#B02A2A" TextWrapping="Wrap" FontSize="12.5" Margin="0,8,0,0" />
+      </StackPanel>
+      <Border Grid.Row="1" Style="{StaticResource DlgBar}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Name="DeviceText" Grid.Column="0" Style="{StaticResource DlgCaption}" Margin="0,0,12,0" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <ui:Button Name="QuitBtn" Content="Quit" Style="{StaticResource DlgSecondary}" Margin="0,0,10,0" />
+            <ui:Button Name="ActivateBtn" Content="Activate" Style="{StaticResource DlgPrimary}" MinWidth="110" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

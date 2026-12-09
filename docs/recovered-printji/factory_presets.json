@@ -1,0 +1,80 @@
+[
+  {
+    "Id": "f_cards24_1319",
+    "Name": "Cards 24-up (13×19, duplex)",
+    "InContextMenu": true,
+    "Mode": 0,
+    "Rows": 8, "Columns": 3, "Gap": 3, "Margin": 12, "Copies": 24,
+    "Unit": 0, "SheetIndex": 3,
+    "Duplex": true, "CropOuter": true
+  },
+  {
+    "Id": "f_cards12_1218",
+    "Name": "Cards 12-up (12×18, duplex)",
+    "InContextMenu": true,
+    "Mode": 0,
+    "Rows": 4, "Columns": 3, "Gap": 3, "Margin": 12, "Copies": 12,
+    "Unit": 0, "SheetIndex": 2,
+    "Duplex": true, "CropOuter": true
+  },
+  {
+    "Id": "f_billa5_1926",
+    "Name": "Bill book A5 4-up (19×26, cut stack)",
+    "InContextMenu": true,
+    "Mode": 1,
+    "Rows": 2, "Columns": 2, "Gap": 0, "Margin": 10, "Copies": 1,
+    "Unit": 0, "SheetIndex": 7,
+    "CropOuter": true
+  },
+  {
+    "Id": "f_a4_2up_1319",
+    "Name": "A4 2-up (13×19, cut stack)",
+    "InContextMenu": true,
+    "Mode": 1,
+    "Rows": 1, "Columns": 2, "Gap": 0, "Margin": 8, "Copies": 1,
+    "Unit": 0, "SheetIndex": 3, "Landscape": true,
+    "CropOuter": true
+  },
+  {
+    "Id": "f_labels35_1218",
+    "Name": "Labels 35-up (12×18)",
+    "InContextMenu": true,
+    "Mode": 0,
+    "Rows": 7, "Columns": 5, "Gap": 2, "Margin": 10, "Copies": 35,
+    "Unit": 0, "SheetIndex": 2,
+    "CropOuter": true
+  },
+  {
+    "Id": "f_border_a4_3mm",
+    "Name": "Border Fit — A4, 3 mm border",
+    "InContextMenu": true,
+    "Kind": "border",
+    "Unit": 0,
+    "Border": {
+      "Size": "a4", "Orientation": "auto", "BorderMm": 3, "CutMarks": false, "RasterDpi": 200,
+      "Fill": { "Fill": "match", "Smooth": 45, "TrimTopMm": 1, "TrimBottomMm": 1, "TrimLeftMm": 1, "TrimRightMm": 1 }
+    }
+  },
+  {
+    "Id": "f_border_letter_3mm",
+    "Name": "Border Fit — Letter 8.5×11, 3 mm border",
+    "InContextMenu": true,
+    "Kind": "border",
+    "Unit": 2,
+    "Border": {
+      "Size": "letter", "Orientation": "auto", "BorderMm": 3, "CutMarks": false, "RasterDpi": 200,
+      "Fill": { "Fill": "match", "Smooth": 45, "TrimTopMm": 1, "TrimBottomMm": 1, "TrimLeftMm": 1, "TrimRightMm": 1 }
+    }
+  },
+  {
+    "Id": "f_border_keep_3mm",
+    "Name": "Border Fit — keep size + 3 mm bleed",
+    "InContextMenu": true,
+    "Kind": "border",
+    "Unit": 0,
+    "Border": {
+      "Size": "keep", "Orientation": "auto", "BorderMm": 3, "CutMarks": true, "RasterDpi": 200,
+      "Fill": { "Fill": "match", "Smooth": 45, "TrimTopMm": 1, "TrimBottomMm": 1, "TrimLeftMm": 1, "TrimRightMm": 1 }
+    }
+  }
+]

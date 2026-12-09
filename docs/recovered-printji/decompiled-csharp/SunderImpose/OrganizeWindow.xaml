@@ -1,0 +1,29 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ui:FluentWindow x:Class="SunderImpose.OrganizeWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" Title="Organize pages" Width="960" Height="680" MinWidth="640" MinHeight="440" Background="#00FFFFFF" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica" WindowStartupLocation="CenterScreen" xmlns:sunderimpose="clr-namespace:SunderImpose;assembly=SunderImpose">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <ui:TitleBar Grid.Row="0" Title="Organize pages" />
+    <StackPanel Grid.Row="1" Margin="24,4,24,10">
+      <TextBlock Text="Organize pages" FontSize="20" FontWeight="SemiBold" Foreground="#1D1D1F" />
+      <TextBlock Name="HintText" Text="Move, turn or remove pages — then save a fresh PDF. The original files stay untouched." FontSize="12" Foreground="#8A8A8E" Margin="0,2,0,0" TextWrapping="Wrap" />
+    </StackPanel>
+    <ScrollViewer Grid.Row="2" Margin="16,0,16,0" VerticalScrollBarVisibility="Auto">
+      <WrapPanel Name="PagePanel" Margin="8,0" />
+    </ScrollViewer>
+    <Border Grid.Row="3" Background="#F4F5F7" BorderBrush="#E4E7EC" BorderThickness="0,1,0,0" Padding="24,12">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Name="StatusText" Text="Loading pages…" FontSize="12.5" Foreground="#55555E" VerticalAlignment="Center" TextWrapping="Wrap" />
+        <ui:Button Name="SaveBtn" Grid.Column="1" Content="Save new PDF" Appearance="Primary" Padding="18,7" IsEnabled="False" />
+      </Grid>
+    </Border>
+  </Grid>
+</ui:FluentWindow>

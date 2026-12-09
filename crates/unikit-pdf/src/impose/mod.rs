@@ -1,0 +1,374 @@
+//! N-up imposition: lay multiple copies of a source page out on a grid on a
+//! larger sheet (e.g. 8 business cards on one A4 sheet).
+//!
+//! This is a from-scratch design: only the *behaviour* (grid math, gap/margin
+//! handling, scale modes, sheet-growing placement) was studied from our own
+//! recovered Printji binary for reference; nothing here is copied code.
+//!
+//! Everything is computed in millimetres. Conversion to PDF points happens at
+//! render time, in whichever crate writes the PDF.
+
+use thiserror::Error;
+
+/// How a source page is sized onto its grid cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScaleMode {
+    /// Scale the page to exactly fill its cell (ignoring aspect ratio).
+    #[default]
+    FitToCell,
+    /// Keep the page at its own size; the cell is sized to match it.
+    Native,
+}
+
+/// Where the filled grid sits on the sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Placement {
+    /// Centre the grid within the margins (default).
+    #[default]
+    Center,
+    /// Anchor the grid to the top-left margin.
+    TopLeft,
+    /// Grow the sheet so it is exactly margins + grid, no leftover space.
+    ShrinkSheetToFit,
+}
+
+/// Settings for one N-up layout. All lengths are millimetres.
+#[derive(Debug, Clone)]
+pub struct NUpSettings {
+    pub sheet_width_mm: f64,
+    pub sheet_height_mm: f64,
+    pub landscape: bool,
+
+    pub rows: u32,
+    pub columns: u32,
+
+    /// Uniform gap between cells, used when `column_gaps_mm` is empty.
+    pub gap_mm: f64,
+    /// Per-column-boundary gaps (cycled if shorter than `columns - 1`).
+    /// Empty means "use `gap_mm` for every gap".
+    pub column_gaps_mm: Vec<f64>,
+    pub row_gap_mm: f64,
+
+    pub margin_top_mm: f64,
+    pub margin_bottom_mm: f64,
+    pub margin_left_mm: f64,
+    pub margin_right_mm: f64,
+
+    pub scale_mode: ScaleMode,
+    pub placement: Placement,
+
+    /// Source page size, used directly in [`ScaleMode::Native`] and to
+    /// compute the cell's aspect-matched content area in [`ScaleMode::FitToCell`].
+    pub page_width_mm: f64,
+    pub page_height_mm: f64,
+}
+
+impl Default for NUpSettings {
+    fn default() -> Self {
+        Self {
+            sheet_width_mm: 210.0, // A4
+            sheet_height_mm: 297.0,
+            landscape: false,
+            rows: 1,
+            columns: 1,
+            gap_mm: 0.0,
+            column_gaps_mm: Vec::new(),
+            row_gap_mm: 0.0,
+            margin_top_mm: 0.0,
+            margin_bottom_mm: 0.0,
+            margin_left_mm: 0.0,
+            margin_right_mm: 0.0,
+            scale_mode: ScaleMode::FitToCell,
+            placement: Placement::Center,
+            page_width_mm: 210.0,
+            page_height_mm: 297.0,
+        }
+    }
+}
+
+#[derive(Debug, Error, PartialEq)]
+pub enum ImposeError {
+    #[error("rows and columns must each be at least 1")]
+    EmptyGrid,
+    #[error(
+        "sheet is too small for {rows}x{columns} cells with the given gaps and margins \
+         (cell would be {width_mm:.2} x {height_mm:.2} mm)"
+    )]
+    SheetTooSmall {
+        rows: u32,
+        columns: u32,
+        width_mm: f64,
+        height_mm: f64,
+    },
+}
+
+/// One source page placed on the sheet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PagePlacement {
+    pub row: u32,
+    pub col: u32,
+    pub x_mm: f64,
+    pub y_mm: f64,
+    pub w_mm: f64,
+    pub h_mm: f64,
+}
+
+/// The computed layout for one sheet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SheetLayout {
+    pub sheet_width_mm: f64,
+    pub sheet_height_mm: f64,
+    pub cell_width_mm: f64,
+    pub cell_height_mm: f64,
+    pub placements: Vec<PagePlacement>,
+}
+
+/// Compute the grid layout for one N-up sheet.
+///
+/// Column gaps may vary (an uneven cut layout); row gaps are uniform.
+/// Scaling and margins follow [`ScaleMode`] / [`Placement`].
+pub fn layout(settings: &NUpSettings) -> Result<SheetLayout, ImposeError> {
+    let s = settings;
+    if s.rows == 0 || s.columns == 0 {
+        return Err(ImposeError::EmptyGrid);
+    }
+    let rows = s.rows;
+    let cols = s.columns;
+
+    let (mut sheet_w, mut sheet_h) = (s.sheet_width_mm, s.sheet_height_mm);
+    if s.landscape && sheet_w < sheet_h {
+        std::mem::swap(&mut sheet_w, &mut sheet_h);
+    }
+
+    let col_gaps = column_gaps(s, cols);
+    let total_col_gap: f64 = col_gaps.iter().sum();
+    let total_row_gap = s.row_gap_mm * (rows.saturating_sub(1)) as f64;
+
+    let available_w = sheet_w - s.margin_left_mm - s.margin_right_mm - total_col_gap;
+    let available_h = sheet_h - s.margin_top_mm - s.margin_bottom_mm - total_row_gap;
+
+    let (cell_w, cell_h) = match s.scale_mode {
+        ScaleMode::FitToCell => (available_w / cols as f64, available_h / rows as f64),
+        ScaleMode::Native => (s.page_width_mm, s.page_height_mm),
+    };
+
+    if cell_w <= 0.0 || cell_h <= 0.0 {
+        return Err(ImposeError::SheetTooSmall {
+            rows,
+            columns: cols,
+            width_mm: cell_w,
+            height_mm: cell_h,
+        });
+    }
+
+    // Column left-edges and row top-edges, relative to the grid's own origin.
+    let mut col_x = vec![0.0f64; cols as usize];
+    for i in 1..cols as usize {
+        col_x[i] = col_x[i - 1] + cell_w + col_gaps[i - 1];
+    }
+    let mut row_y = vec![0.0f64; rows as usize];
+    for i in 1..rows as usize {
+        row_y[i] = row_y[i - 1] + cell_h + s.row_gap_mm;
+    }
+
+    let grid_w = col_x[cols as usize - 1] + cell_w;
+    let grid_h = row_y[rows as usize - 1] + cell_h;
+
+    let (origin_x, origin_y, out_sheet_w, out_sheet_h) = match s.placement {
+        Placement::TopLeft => (s.margin_left_mm, s.margin_top_mm, sheet_w, sheet_h),
+        Placement::ShrinkSheetToFit => (
+            s.margin_left_mm,
+            s.margin_top_mm,
+            grid_w + s.margin_left_mm + s.margin_right_mm,
+            grid_h + s.margin_top_mm + s.margin_bottom_mm,
+        ),
+        Placement::Center => (
+            s.margin_left_mm + (available_w - grid_w) / 2.0,
+            s.margin_top_mm + (available_h - grid_h) / 2.0,
+            sheet_w,
+            sheet_h,
+        ),
+    };
+
+    let mut placements = Vec::with_capacity((rows * cols) as usize);
+    for r in 0..rows {
+        for c in 0..cols {
+            placements.push(PagePlacement {
+                row: r,
+                col: c,
+                x_mm: origin_x + col_x[c as usize],
+                y_mm: origin_y + row_y[r as usize],
+                w_mm: cell_w,
+                h_mm: cell_h,
+            });
+        }
+    }
+
+    Ok(SheetLayout {
+        sheet_width_mm: out_sheet_w,
+        sheet_height_mm: out_sheet_h,
+        cell_width_mm: cell_w,
+        cell_height_mm: cell_h,
+        placements,
+    })
+}
+
+fn column_gaps(s: &NUpSettings, cols: u32) -> Vec<f64> {
+    let n = cols.saturating_sub(1) as usize;
+    if s.column_gaps_mm.is_empty() {
+        vec![s.gap_mm; n]
+    } else {
+        (0..n)
+            .map(|i| s.column_gaps_mm[i % s.column_gaps_mm.len()])
+            .collect()
+    }
+}
+
+/// How many sheets are needed to place `page_count` source pages at
+/// `copies` copies each, `per_sheet` pages per sheet (rows * columns),
+/// doubling up for duplex (two logical sides share one physical sheet).
+pub fn sheets_needed(page_count: u32, per_sheet: u32, copies: u32, duplex: bool) -> u32 {
+    let per_sheet = per_sheet.max(1);
+    let copies = copies.max(1);
+    if page_count == 0 {
+        return 1;
+    }
+    if !duplex {
+        return (page_count * copies).div_ceil(per_sheet).max(1);
+    }
+    let sides = page_count.div_ceil(2); // front+back pairs
+    let logical_sheets = (sides * copies).div_ceil(per_sheet).max(1);
+    // round up to an even number of physical sheet-sides (front, back)
+    logical_sheets.div_ceil(2) * 2
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn cards(rows: u32, columns: u32) -> NUpSettings {
+        NUpSettings {
+            sheet_width_mm: 210.0,
+            sheet_height_mm: 297.0,
+            rows,
+            columns,
+            gap_mm: 3.0,
+            row_gap_mm: 3.0,
+            margin_top_mm: 10.0,
+            margin_bottom_mm: 10.0,
+            margin_left_mm: 10.0,
+            margin_right_mm: 10.0,
+            page_width_mm: 90.0,
+            page_height_mm: 55.0,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn simple_grid_fills_available_area() {
+        let s = cards(4, 2);
+        let out = layout(&s).unwrap();
+        assert_eq!(out.placements.len(), 8);
+        // available width = 210 - 20 - 3 = 187, / 2 = 93.5
+        assert!((out.cell_width_mm - 93.5).abs() < 1e-9);
+        // available height = 297 - 20 - 3*3 = 268, / 4 = 67.0
+        assert!((out.cell_height_mm - 67.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn centered_grid_is_centered() {
+        let s = cards(1, 1);
+        let out = layout(&s).unwrap();
+        let p = out.placements[0];
+        // one cell fills the whole available area, so it sits exactly at the margin
+        assert!((p.x_mm - 10.0).abs() < 1e-6);
+        assert!((p.y_mm - 10.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn landscape_swaps_sheet_dimensions() {
+        let mut s = cards(1, 1);
+        s.landscape = true;
+        let out = layout(&s).unwrap();
+        assert_eq!(out.sheet_width_mm, 297.0);
+        assert_eq!(out.sheet_height_mm, 210.0);
+    }
+
+    #[test]
+    fn top_left_placement_ignores_centering() {
+        let mut s = cards(2, 2);
+        s.placement = Placement::TopLeft;
+        let out = layout(&s).unwrap();
+        let first = out
+            .placements
+            .iter()
+            .find(|p| p.row == 0 && p.col == 0)
+            .unwrap();
+        assert!((first.x_mm - 10.0).abs() < 1e-6);
+        assert!((first.y_mm - 10.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn shrink_sheet_to_fit_grows_with_content() {
+        let mut s = cards(2, 2);
+        s.placement = Placement::ShrinkSheetToFit;
+        let out = layout(&s).unwrap();
+        let expected_w = out.cell_width_mm * 2.0 + s.gap_mm + s.margin_left_mm + s.margin_right_mm;
+        assert!((out.sheet_width_mm - expected_w).abs() < 1e-6);
+    }
+
+    #[test]
+    fn native_scale_keeps_page_size() {
+        let mut s = cards(1, 1);
+        s.scale_mode = ScaleMode::Native;
+        let out = layout(&s).unwrap();
+        assert_eq!(out.cell_width_mm, 90.0);
+        assert_eq!(out.cell_height_mm, 55.0);
+    }
+
+    #[test]
+    fn too_many_cells_errors_instead_of_negative_size() {
+        let s = cards(100, 100);
+        assert!(matches!(layout(&s), Err(ImposeError::SheetTooSmall { .. })));
+    }
+
+    #[test]
+    fn zero_rows_or_columns_errors() {
+        let mut s = cards(0, 2);
+        assert_eq!(layout(&s), Err(ImposeError::EmptyGrid));
+        s.rows = 2;
+        s.columns = 0;
+        assert_eq!(layout(&s), Err(ImposeError::EmptyGrid));
+    }
+
+    #[test]
+    fn per_column_gaps_cycle() {
+        let mut s = cards(1, 3);
+        s.column_gaps_mm = vec![2.0, 5.0];
+        let out = layout(&s).unwrap();
+        let by_col = |c: u32| out.placements.iter().find(|p| p.col == c).unwrap();
+        let gap0 = by_col(1).x_mm - (by_col(0).x_mm + out.cell_width_mm);
+        let gap1 = by_col(2).x_mm - (by_col(1).x_mm + out.cell_width_mm);
+        assert!((gap0 - 2.0).abs() < 1e-6);
+        assert!((gap1 - 5.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn sheets_needed_simplex() {
+        assert_eq!(sheets_needed(10, 4, 1, false), 3); // ceil(10/4)
+        assert_eq!(sheets_needed(8, 4, 1, false), 2);
+        assert_eq!(sheets_needed(0, 4, 1, false), 1);
+    }
+
+    #[test]
+    fn sheets_needed_with_copies() {
+        assert_eq!(sheets_needed(1, 4, 24, false), 6); // 24 copies of 1 page, 4-up
+    }
+
+    #[test]
+    fn sheets_needed_duplex_rounds_to_even() {
+        // 3 pages duplex -> 2 sides (page1+2, page3+blank), 1-up -> 2 sheet-sides -> stays 2
+        assert_eq!(sheets_needed(3, 1, 1, true), 2);
+    }
+}

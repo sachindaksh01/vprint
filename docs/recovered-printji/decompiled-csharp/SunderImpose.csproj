@@ -1,0 +1,104 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>SunderImpose</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>True</UseWPF>
+    <UseWindowsForms>True</UseWindowsForms>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ApplicationDefinition Remove="SunderImpose\App.xaml" />
+    <ApplicationDefinition Include="SunderImpose\App.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="app.xaml" />
+    <Page Remove="styles.xaml" />
+    <Page Remove="SunderImpose\AboutWindow.xaml" />
+    <Page Remove="SunderImpose\ActivationWindow.xaml" />
+    <Page Remove="SunderImpose\Box3DWindow.xaml" />
+    <Page Remove="SunderImpose\ChatWindow.xaml" />
+    <Page Remove="SunderImpose\CtxOpsWindow.xaml" />
+    <Page Remove="SunderImpose\EnginePacksWindow.xaml" />
+    <Page Remove="SunderImpose\FeedbackWindow.xaml" />
+    <Page Remove="SunderImpose\GlobalPanel.xaml" />
+    <Page Remove="SunderImpose\HelpWindow.xaml" />
+    <Page Remove="SunderImpose\IntroWindow.xaml" />
+    <Page Remove="SunderImpose\LicenseWindow.xaml" />
+    <Page Remove="SunderImpose\MainWindow.xaml" />
+    <Page Remove="SunderImpose\MarksPanel.xaml" />
+    <Page Remove="SunderImpose\NumericBox.xaml" />
+    <Page Remove="SunderImpose\OrganizeWindow.xaml" />
+    <Page Remove="SunderImpose\PreferencesWindow.xaml" />
+    <Page Remove="SunderImpose\PresetsWindow.xaml" />
+    <Page Remove="SunderImpose\PrivacyWindow.xaml" />
+    <Page Remove="SunderImpose\PromptWindow.xaml" />
+    <Page Remove="SunderImpose\RestoreCloudWindow.xaml" />
+    <Page Remove="SunderImpose\RunPresetWindow.xaml" />
+    <Page Remove="SunderImpose\UpdateWindow.xaml" />
+    <Page Include="styles.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="styles.xaml" />
+    <Page Include="SunderImpose\AboutWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="aboutwindow.xaml" />
+    <Page Include="SunderImpose\ActivationWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="activationwindow.xaml" />
+    <Page Include="SunderImpose\Box3DWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="box3dwindow.xaml" />
+    <Page Include="SunderImpose\ChatWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="chatwindow.xaml" />
+    <Page Include="SunderImpose\CtxOpsWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="ctxopswindow.xaml" />
+    <Page Include="SunderImpose\EnginePacksWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="enginepackswindow.xaml" />
+    <Page Include="SunderImpose\FeedbackWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="feedbackwindow.xaml" />
+    <Page Include="SunderImpose\GlobalPanel.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="globalpanel.xaml" />
+    <Page Include="SunderImpose\HelpWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="helpwindow.xaml" />
+    <Page Include="SunderImpose\IntroWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="introwindow.xaml" />
+    <Page Include="SunderImpose\LicenseWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="licensewindow.xaml" />
+    <Page Include="SunderImpose\MainWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="mainwindow.xaml" />
+    <Page Include="SunderImpose\MarksPanel.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="markspanel.xaml" />
+    <Page Include="SunderImpose\NumericBox.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="numericbox.xaml" />
+    <Page Include="SunderImpose\OrganizeWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="organizewindow.xaml" />
+    <Page Include="SunderImpose\PreferencesWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="preferenceswindow.xaml" />
+    <Page Include="SunderImpose\PresetsWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="presetswindow.xaml" />
+    <Page Include="SunderImpose\PrivacyWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="privacywindow.xaml" />
+    <Page Include="SunderImpose\PromptWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="promptwindow.xaml" />
+    <Page Include="SunderImpose\RestoreCloudWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="restorecloudwindow.xaml" />
+    <Page Include="SunderImpose\RunPresetWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="runpresetwindow.xaml" />
+    <Page Include="SunderImpose\UpdateWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="updatewindow.xaml" />
+    <Resource Remove="app_sunderai.png" />
+    <Resource Remove="printji_munshi.png" />
+    <Resource Remove="printji_wordmark.png" />
+    <Resource Include="app_sunderai.png" LogicalName="app_sunderai.png" />
+    <Resource Include="printji_munshi.png" LogicalName="printji_munshi.png" />
+    <Resource Include="printji_wordmark.png" LogicalName="printji_wordmark.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Wpf.Ui">
+      <HintPath>..\..\..\..\..\..\Programs\Sunder Impose\app\9.5.6\Wpf.Ui.dll</HintPath>
+    </Reference>
+    <Reference Include="SunderLicensing">
+      <HintPath>..\..\..\..\..\..\Programs\Sunder Impose\app\9.5.6\SunderLicensing.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp">
+      <HintPath>..\..\..\..\..\..\Programs\Sunder Impose\app\9.5.6\PdfSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="SkiaSharp">
+      <HintPath>..\..\..\..\..\..\Programs\Sunder Impose\app\9.5.6\SkiaSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Management">
+      <HintPath>..\..\..\..\..\..\Programs\Sunder Impose\app\9.5.6\System.Management.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.Wpf">
+      <HintPath>..\..\..\..\..\..\Programs\Sunder Impose\app\9.5.6\Microsoft.Web.WebView2.Wpf.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.Core">
+      <HintPath>..\..\..\..\..\..\Programs\Sunder Impose\app\9.5.6\Microsoft.Web.WebView2.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="zxing">
+      <HintPath>..\..\..\..\..\..\Programs\Sunder Impose\app\9.5.6\zxing.dll</HintPath>
+    </Reference>
+    <Reference Include="PDFtoImage">
+      <HintPath>..\..\..\..\..\..\Programs\Sunder Impose\app\9.5.6\PDFtoImage.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

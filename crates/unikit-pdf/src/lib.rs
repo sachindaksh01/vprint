@@ -1,5 +1,7 @@
 //! PDF category. Tools are added here one at a time from approved specs.
 
+pub mod impose;
+
 use unikit_core::Registry;
 
 /// Category id used by every PDF tool.

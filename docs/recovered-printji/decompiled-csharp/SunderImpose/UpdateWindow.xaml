@@ -1,0 +1,46 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="SunderImpose.UpdateWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml" Title="Check for Updates — PrintJi" Width="540" Height="580" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="#00FFFFFF" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontFamily="Segoe UI Variable Text, Segoe UI" xmlns:sunderimpose="clr-namespace:SunderImpose;assembly=SunderImpose">
+  <Border Style="{StaticResource SheetCard}">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <Grid Row="0" Margin="28,24,28,16">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,16">
+          <Image Source="pack://application:,,,/app_sunderai.png" Width="40" Height="40" Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Updates" FontSize="18" FontWeight="SemiBold" Foreground="#1D1D1F" />
+            <TextBlock Name="CurrentText" Text="You are on version —" FontSize="11.5" Foreground="#8A8C94" />
+          </StackPanel>
+        </StackPanel>
+        <Border Name="Banner" Grid.Row="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,16" Background="#FFF5ED">
+          <TextBlock Name="BannerText" Text="Checking for updates…" FontSize="13.5" Foreground="#9A3412" TextWrapping="Wrap" />
+        </Border>
+        <TextBlock Grid.Row="2" Text="What's new" FontSize="14" FontWeight="SemiBold" Foreground="#1D1D1F" Margin="2,0,0,8" />
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+          <StackPanel Name="ChangelogHost" />
+        </ScrollViewer>
+      </Grid>
+      <Border Grid.Row="1" Style="{StaticResource DlgBar}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Name="StatusText" Grid.Column="0" Style="{StaticResource DlgCaption}" Margin="0,0,12,0" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal">
+            <ui:Button Name="CheckBtn" Content="Check again" Style="{StaticResource DlgSecondary}" Margin="0,0,10,0" />
+            <ui:Button Name="CloseBtn" Content="Close" Style="{StaticResource DlgPrimary}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>
