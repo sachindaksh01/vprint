@@ -1,568 +1,923 @@
-//! N-up imposition: lay multiple copies of a source page out on a grid on a
-//! larger sheet (e.g. 8 business cards on one A4 sheet).
+//! N-up / Cut & Stack imposition engine.
 //!
-//! This is a from-scratch design: only the *behaviour* (grid math, gap/margin
-//! handling, scale modes, sheet-growing placement) was studied from our own
-//! recovered Printji binary for reference; nothing here is copied code.
+//! This is a line-by-line port of the behaviour of our own lost Printji
+//! `ImpositionEngine` (recovered, decompiled source in
+//! `docs/recovered-printji/`): `SheetGeometry`, `ForEachSlot`,
+//! `CountSheetsCore`, `SheetOrder`, `FillSheet`, and the gap/flip/shuffle rule
+//! parsers. Names follow the original so the two can be read side by side.
 //!
-//! Everything is computed in millimetres. Conversion to PDF points happens at
-//! render time, in whichever crate writes the PDF.
+//! Coordinates are in points, origin at the sheet's TOP-LEFT with y growing
+//! DOWN (like the original's PdfSharp). Converting to PDF's bottom-up space is
+//! the renderer's job ([`render`]).
 
 use thiserror::Error;
 
 pub mod render;
 
-/// How a source page is sized onto its grid cell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ScaleMode {
-    /// Scale the page to exactly fill its cell (ignoring aspect ratio).
-    #[default]
-    FitToCell,
-    /// Keep the page at its own size; the cell is sized to match it.
-    Native,
+pub const PT_PER_MM: f64 = 2.834645669291339;
+
+pub fn mm_to_pt(mm: f64) -> f64 {
+    mm * PT_PER_MM
 }
 
-/// How source pages are assigned to the grid's cells.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ContentMode {
-    /// Standard N-up: consecutive source pages fill consecutive cells,
-    /// sheet after sheet (page 1 in the first cell, page 2 in the next,
-    /// and so on, wrapping to a new sheet once one is full). This is what
-    /// "N-up" means for a multi-page document.
-    #[default]
-    Sequential,
-    /// Every source page gets its own sheet(s), repeated to fill every
-    /// cell. For printing many copies of a single design (business cards,
-    /// labels) rather than imposing a multi-page document.
-    RepeatEachPage,
-}
-
-/// Where the filled grid sits on the sheet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Placement {
-    /// Centre the grid within the margins (default).
-    #[default]
-    Center,
-    /// Anchor the grid to the top-left margin.
-    TopLeft,
-    /// Grow the sheet so it is exactly margins + grid, no leftover space.
-    ShrinkSheetToFit,
-}
-
-/// Settings for one N-up layout. All lengths are millimetres.
-#[derive(Debug, Clone)]
-pub struct NUpSettings {
-    pub sheet_width_mm: f64,
-    pub sheet_height_mm: f64,
-    pub landscape: bool,
-
-    pub rows: u32,
-    pub columns: u32,
-
-    /// Uniform gap between cells, used when `column_gaps_mm` is empty.
-    pub gap_mm: f64,
-    /// Per-column-boundary gaps (cycled if shorter than `columns - 1`).
-    /// Empty means "use `gap_mm` for every gap".
-    pub column_gaps_mm: Vec<f64>,
-    pub row_gap_mm: f64,
-
-    pub margin_top_mm: f64,
-    pub margin_bottom_mm: f64,
-    pub margin_left_mm: f64,
-    pub margin_right_mm: f64,
-
-    pub scale_mode: ScaleMode,
-    pub placement: Placement,
-
-    /// Source page size, used directly in [`ScaleMode::Native`] and to
-    /// compute the cell's aspect-matched content area in [`ScaleMode::FitToCell`].
-    pub page_width_mm: f64,
-    pub page_height_mm: f64,
-
-    pub content_mode: ContentMode,
-    /// Whole-job copies: in [`ContentMode::Sequential`], the source page
-    /// sequence repeats this many times before being split across sheets.
-    pub copies: u32,
-}
-
-impl Default for NUpSettings {
-    fn default() -> Self {
-        Self {
-            sheet_width_mm: 210.0, // A4
-            sheet_height_mm: 297.0,
-            landscape: false,
-            rows: 1,
-            columns: 1,
-            gap_mm: 0.0,
-            column_gaps_mm: Vec::new(),
-            row_gap_mm: 0.0,
-            margin_top_mm: 0.0,
-            margin_bottom_mm: 0.0,
-            margin_left_mm: 0.0,
-            margin_right_mm: 0.0,
-            scale_mode: ScaleMode::FitToCell,
-            placement: Placement::Center,
-            page_width_mm: 210.0,
-            page_height_mm: 297.0,
-            content_mode: ContentMode::Sequential,
-            copies: 1,
-        }
-    }
+pub fn pt_to_mm(pt: f64) -> f64 {
+    pt / PT_PER_MM
 }
 
 #[derive(Debug, Error, PartialEq)]
 pub enum ImposeError {
-    #[error("rows and columns must each be at least 1")]
-    EmptyGrid,
-    #[error(
-        "sheet is too small for {rows}x{columns} cells with the given gaps and margins \
-         (cell would be {width_mm:.2} x {height_mm:.2} mm)"
-    )]
-    SheetTooSmall {
-        rows: u32,
-        columns: u32,
-        width_mm: f64,
-        height_mm: f64,
-    },
+    #[error("Sheet is too small for the chosen rows, columns, gap and margin.")]
+    SheetTooSmall,
 }
 
-/// One source page placed on the sheet.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PagePlacement {
-    pub row: u32,
-    pub col: u32,
-    pub x_mm: f64,
-    pub y_mm: f64,
-    pub w_mm: f64,
-    pub h_mm: f64,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LayoutMode {
+    #[default]
+    NUp,
+    CutStack,
 }
 
-/// The computed layout for one sheet.
+/// `ScaleMode.ActualSize` is what the N-up tab always uses: pages go in at
+/// their real size, centred in the slot. `FitToCell` makes the slots fill the
+/// sheet and scales each page uniformly to fit its slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScaleMode {
+    #[default]
+    ActualSize,
+    FitToCell,
+}
+
+/// "Where the pages sit".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Placement {
+    #[default]
+    Centred,
+    TopLeft,
+    /// The sheet shrinks to the block plus margins.
+    TrimToPages,
+}
+
 #[derive(Debug, Clone, PartialEq)]
-pub struct SheetLayout {
+pub struct Settings {
+    pub layout_mode: LayoutMode,
     pub sheet_width_mm: f64,
     pub sheet_height_mm: f64,
-    pub cell_width_mm: f64,
-    pub cell_height_mm: f64,
-    pub placements: Vec<PagePlacement>,
+    pub landscape: bool,
+    pub rows: i32,
+    pub columns: i32,
+    /// "Space across". `gap_y_mm` ("Space down") follows it until set.
+    pub gap_mm: f64,
+    pub gap_y_mm: Option<f64>,
+    /// "Edge margin" — used for all four sides unless `side_margins`.
+    pub margin_mm: f64,
+    pub side_margins: bool,
+    pub margin_top_mm: f64,
+    pub margin_bottom_mm: f64,
+    pub margin_left_mm: f64,
+    pub margin_right_mm: f64,
+    pub scale_mode: ScaleMode,
+    /// "Turn pieces 90°".
+    pub rotate_pages: bool,
+    pub copies: i32,
+    pub duplex: bool,
+    /// "Flip back side 180° (manual duplex)".
+    pub tumble_back: bool,
+    /// 0 front/back interleaved, 1 reversed, 2 all fronts then backs,
+    /// 3 all fronts then backs reversed.
+    pub sheet_order: u8,
+    pub placement: Placement,
+    /// "Turn the whole block": 0, 90 or 180.
+    pub block_turn: i32,
+    pub gap_list: String,
+    pub flip_rule: String,
+    pub shuffle_rule: String,
+    pub layout_copies_x: i32,
+    pub layout_copies_y: i32,
+    pub cut_flow: String,
+    pub cut_right_to_left: bool,
+    pub cut_bottom_to_top: bool,
+    /// "Resize pages" (Global settings): every page is treated as this size.
+    pub resize_mm: Option<(f64, f64)>,
 }
 
-/// Compute the grid layout for one N-up sheet.
-///
-/// Column gaps may vary (an uneven cut layout); row gaps are uniform.
-/// Scaling and margins follow [`ScaleMode`] / [`Placement`].
-pub fn layout(settings: &NUpSettings) -> Result<SheetLayout, ImposeError> {
-    let s = settings;
-    if s.rows == 0 || s.columns == 0 {
-        return Err(ImposeError::EmptyGrid);
-    }
-    let rows = s.rows;
-    let cols = s.columns;
-
-    let (mut sheet_w, mut sheet_h) = (s.sheet_width_mm, s.sheet_height_mm);
-    if s.landscape && sheet_w < sheet_h {
-        std::mem::swap(&mut sheet_w, &mut sheet_h);
-    }
-
-    let col_gaps = column_gaps(s, cols);
-    let total_col_gap: f64 = col_gaps.iter().sum();
-    let total_row_gap = s.row_gap_mm * (rows.saturating_sub(1)) as f64;
-
-    let available_w = sheet_w - s.margin_left_mm - s.margin_right_mm - total_col_gap;
-    let available_h = sheet_h - s.margin_top_mm - s.margin_bottom_mm - total_row_gap;
-
-    let (cell_w, cell_h) = match s.scale_mode {
-        ScaleMode::FitToCell => (available_w / cols as f64, available_h / rows as f64),
-        ScaleMode::Native => (s.page_width_mm, s.page_height_mm),
-    };
-
-    if cell_w <= 0.0 || cell_h <= 0.0 {
-        return Err(ImposeError::SheetTooSmall {
-            rows,
-            columns: cols,
-            width_mm: cell_w,
-            height_mm: cell_h,
-        });
-    }
-
-    // Column left-edges, relative to the grid's own origin (x grows right).
-    let mut col_x = vec![0.0f64; cols as usize];
-    for i in 1..cols as usize {
-        col_x[i] = col_x[i - 1] + cell_w + col_gaps[i - 1];
-    }
-    // Row bottom-edges, relative to the grid's own origin. PDF/sheet space
-    // has y growing *upward* from the bottom, but row 0 must be the
-    // top-most row (reading order: row 0 is page 1, which belongs at the
-    // top of the sheet) — so row 0 gets the *largest* y, built by walking
-    // from the last (bottom) row upward.
-    let mut row_y = vec![0.0f64; rows as usize];
-    for i in (0..rows as usize - 1).rev() {
-        row_y[i] = row_y[i + 1] + cell_h + s.row_gap_mm;
-    }
-
-    let grid_w = col_x[cols as usize - 1] + cell_w;
-    let grid_h = row_y[0] + cell_h;
-
-    let (origin_x, origin_y, out_sheet_w, out_sheet_h) = match s.placement {
-        Placement::TopLeft => (
-            s.margin_left_mm,
-            sheet_h - s.margin_top_mm - grid_h,
-            sheet_w,
-            sheet_h,
-        ),
-        Placement::ShrinkSheetToFit => (
-            s.margin_left_mm,
-            s.margin_bottom_mm,
-            grid_w + s.margin_left_mm + s.margin_right_mm,
-            grid_h + s.margin_top_mm + s.margin_bottom_mm,
-        ),
-        Placement::Center => (
-            s.margin_left_mm + (available_w - grid_w) / 2.0,
-            s.margin_bottom_mm + (available_h - grid_h) / 2.0,
-            sheet_w,
-            sheet_h,
-        ),
-    };
-
-    let mut placements = Vec::with_capacity((rows * cols) as usize);
-    for r in 0..rows {
-        for c in 0..cols {
-            placements.push(PagePlacement {
-                row: r,
-                col: c,
-                x_mm: origin_x + col_x[c as usize],
-                y_mm: origin_y + row_y[r as usize],
-                w_mm: cell_w,
-                h_mm: cell_h,
-            });
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            layout_mode: LayoutMode::NUp,
+            sheet_width_mm: 330.2,
+            sheet_height_mm: 482.6,
+            landscape: false,
+            rows: 1,
+            columns: 1,
+            gap_mm: 0.0,
+            gap_y_mm: None,
+            margin_mm: 0.0,
+            side_margins: false,
+            margin_top_mm: 0.0,
+            margin_bottom_mm: 0.0,
+            margin_left_mm: 0.0,
+            margin_right_mm: 0.0,
+            scale_mode: ScaleMode::ActualSize,
+            rotate_pages: false,
+            copies: 1,
+            duplex: false,
+            tumble_back: false,
+            sheet_order: 0,
+            placement: Placement::Centred,
+            block_turn: 0,
+            gap_list: String::new(),
+            flip_rule: String::new(),
+            shuffle_rule: String::new(),
+            layout_copies_x: 1,
+            layout_copies_y: 1,
+            cut_flow: String::new(),
+            cut_right_to_left: false,
+            cut_bottom_to_top: false,
+            resize_mm: None,
         }
     }
+}
 
-    Ok(SheetLayout {
-        sheet_width_mm: out_sheet_w,
-        sheet_height_mm: out_sheet_h,
-        cell_width_mm: cell_w,
-        cell_height_mm: cell_h,
-        placements,
+/// One source page placed on a sheet. `x`/`y` are the top-left of the
+/// (already rotated) box, in points, y down; `rot` is the clockwise rotation
+/// in degrees applied to the page inside that box.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlacedPage {
+    pub page_number: u32,
+    pub link_id: i64,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub rot: i32,
+}
+
+#[derive(Debug, Clone)]
+pub struct Geometry {
+    pub sheet_w: f64,
+    pub sheet_h: f64,
+    pub slot_w: f64,
+    pub slot_h: f64,
+    pub gap_x: f64,
+    pub gap_y: f64,
+    pub block_w: f64,
+    pub block_h: f64,
+    pub full_w: f64,
+    pub full_h: f64,
+    pub origin_x: f64,
+    pub origin_y: f64,
+    pub rows: usize,
+    pub cols: usize,
+    pub copies_x: usize,
+    pub copies_y: usize,
+    pub turn: i32,
+    pub per_sheet: usize,
+    pub col_x: Vec<f64>,
+    pub row_y: Vec<f64>,
+}
+
+impl Geometry {
+    fn copy_x(&self, cx: usize) -> f64 {
+        cx as f64 * (self.block_w + self.gap_x)
+    }
+
+    fn copy_y(&self, cy: usize) -> f64 {
+        cy as f64 * (self.block_h + self.gap_y)
+    }
+
+    /// Map a rectangle in block space to sheet space, applying the whole-block
+    /// turn, and mirroring for the back side. Returns `(x, y, w, h, rot)`.
+    fn place(&self, x: f64, y: f64, w: f64, h: f64, back: bool, tumble: bool) -> (f64, f64, f64, f64, i32) {
+        let turn = if back { (360 - self.turn) % 360 } else { self.turn };
+        let swapped = turn == 90 || turn == 270;
+        let (bw, bh) = if swapped {
+            (self.full_h, self.full_w)
+        } else {
+            (self.full_w, self.full_h)
+        };
+        let mut ox = self.origin_x;
+        let mut oy = self.origin_y;
+        if back {
+            if tumble {
+                oy = self.sheet_h - self.origin_y - bh;
+            } else {
+                ox = self.sheet_w - self.origin_x - bw;
+            }
+        }
+        match turn {
+            180 => (ox + self.full_w - x - w, oy + self.full_h - y - h, w, h, 180),
+            90 => (ox + self.full_h - y - h, oy + x, h, w, 90),
+            270 => (ox + y, oy + self.full_w - x - w, h, w, 270),
+            _ => (ox + x, oy + y, w, h, 0),
+        }
+    }
+}
+
+fn gap_y_of(s: &Settings) -> f64 {
+    match s.gap_y_mm {
+        Some(v) if v >= 0.0 => v,
+        _ => s.gap_mm,
+    }
+}
+
+/// `(left, top, right, bottom)` in points.
+fn margins_pt(s: &Settings) -> (f64, f64, f64, f64) {
+    if !s.side_margins {
+        let m = mm_to_pt(s.margin_mm);
+        (m, m, m, m)
+    } else {
+        (
+            mm_to_pt(s.margin_left_mm.max(0.0)),
+            mm_to_pt(s.margin_top_mm.max(0.0)),
+            mm_to_pt(s.margin_right_mm.max(0.0)),
+            mm_to_pt(s.margin_bottom_mm.max(0.0)),
+        )
+    }
+}
+
+fn tokens(t: &str) -> impl Iterator<Item = &str> {
+    t.split([' ', ',', ';', '\t']).filter(|x| !x.is_empty())
+}
+
+pub fn parse_gap_list(t: &str) -> Option<Vec<f64>> {
+    let mut list = Vec::new();
+    for item in tokens(t) {
+        match item.parse::<f64>() {
+            Ok(v) if v >= 0.0 => list.push(v),
+            _ => return None,
+        }
+    }
+    if list.is_empty() { None } else { Some(list) }
+}
+
+pub fn parse_flip(t: &str) -> Option<Vec<bool>> {
+    let list: Vec<bool> = tokens(t)
+        .map(|x| x == "1" || x.eq_ignore_ascii_case("y"))
+        .collect();
+    if list.iter().any(|&b| b) { Some(list) } else { None }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShuffleToken {
+    pub n: i64,
+    pub turn: bool,
+    pub blank: bool,
+}
+
+pub fn parse_shuffle(t: &str) -> Option<Vec<ShuffleToken>> {
+    let mut list = Vec::new();
+    for item in tokens(t) {
+        if item.eq_ignore_ascii_case("x") {
+            list.push(ShuffleToken { n: 0, turn: false, blank: true });
+            continue;
+        }
+        let turn = item.ends_with('*');
+        let digits = if turn { &item[..item.len() - 1] } else { item };
+        match digits.parse::<i64>() {
+            Ok(n) if n >= 1 => list.push(ShuffleToken { n, turn, blank: false }),
+            _ => return None,
+        }
+    }
+    if list.is_empty() { None } else { Some(list) }
+}
+
+fn normalise_flow(f: &str) -> String {
+    let f = f.to_uppercase();
+    if f.chars().count() != 3 || !f.contains('D') || !f.contains('R') || !f.contains('W') {
+        "DRW".to_string()
+    } else {
+        f
+    }
+}
+
+fn sheet_dims_pt(s: &Settings) -> (f64, f64) {
+    let (mut w, mut h) = (s.sheet_width_mm, s.sheet_height_mm);
+    if s.landscape && w < h {
+        std::mem::swap(&mut w, &mut h);
+    }
+    (mm_to_pt(w), mm_to_pt(h))
+}
+
+/// `SheetGeometry` for the N-up / Cut & Stack modes. `src_w`/`src_h` are the
+/// first page's size in points.
+pub fn sheet_geometry(src_w: f64, src_h: f64, s: &Settings) -> Result<Geometry, ImposeError> {
+    let (mut sheet_w, mut sheet_h) = sheet_dims_pt(s);
+    let gap = mm_to_pt(s.gap_mm);
+    let gap_y = mm_to_pt(gap_y_of(s));
+    let (ml, mt, mr, mb) = margins_pt(s);
+
+    let rows = s.rows.max(1) as usize;
+    let cols = s.columns.max(1) as usize;
+    let copies_x = s.layout_copies_x.max(1) as usize;
+    let copies_y = s.layout_copies_y.max(1) as usize;
+
+    let (mut w0, mut h0) = match s.resize_mm {
+        Some((w, h)) => (mm_to_pt(w), mm_to_pt(h)),
+        None => (src_w, src_h),
+    };
+    if s.rotate_pages {
+        std::mem::swap(&mut w0, &mut h0);
+    }
+
+    let (slot_w, slot_h) = if s.scale_mode == ScaleMode::FitToCell {
+        (
+            (sheet_w - ml - mr - gap * ((cols * copies_x) as f64 - 1.0)) / (cols * copies_x) as f64,
+            (sheet_h - mt - mb - gap_y * ((rows * copies_y) as f64 - 1.0)) / (rows * copies_y) as f64,
+        )
+    } else {
+        (w0, h0)
+    };
+    if slot_w <= 0.0 || slot_h <= 0.0 {
+        return Err(ImposeError::SheetTooSmall);
+    }
+
+    let gap_list = parse_gap_list(&s.gap_list);
+    let mut col_x = vec![0.0; cols];
+    for i in 1..cols {
+        let g = match &gap_list {
+            Some(list) => mm_to_pt(list[(i - 1) % list.len()]),
+            None => gap,
+        };
+        col_x[i] = col_x[i - 1] + slot_w + g;
+    }
+    let mut row_y = vec![0.0; rows];
+    for i in 1..rows {
+        row_y[i] = row_y[i - 1] + slot_h + gap_y;
+    }
+
+    let block_w = col_x[cols - 1] + slot_w;
+    let block_h = row_y[rows - 1] + slot_h;
+    let full_w = copies_x as f64 * block_w + (copies_x as f64 - 1.0) * gap;
+    let full_h = copies_y as f64 * block_h + (copies_y as f64 - 1.0) * gap_y;
+
+    let turn = if s.block_turn == 90 || s.block_turn == 180 { s.block_turn } else { 0 };
+    let (turned_w, turned_h) = if turn == 90 { (full_h, full_w) } else { (full_w, full_h) };
+
+    let (origin_x, origin_y) = match s.placement {
+        Placement::TopLeft => (ml, mt),
+        Placement::TrimToPages => {
+            sheet_w = turned_w + ml + mr;
+            sheet_h = turned_h + mt + mb;
+            (ml, mt)
+        }
+        Placement::Centred => (
+            ml + (sheet_w - ml - mr - turned_w) / 2.0,
+            mt + (sheet_h - mt - mb - turned_h) / 2.0,
+        ),
+    };
+
+    Ok(Geometry {
+        sheet_w,
+        sheet_h,
+        slot_w,
+        slot_h,
+        gap_x: gap,
+        gap_y,
+        block_w,
+        block_h,
+        full_w,
+        full_h,
+        origin_x,
+        origin_y,
+        rows,
+        cols,
+        copies_x,
+        copies_y,
+        turn,
+        per_sheet: rows * cols,
+        col_x,
+        row_y,
     })
 }
 
-/// Works out the rows x columns that fit the most copies of
-/// `page_width_mm` x `page_height_mm` onto the sheet, given its margins and
-/// gap ("Fill sheet — best fit"). When `allow_rotate` is true, also tries
-/// the page turned 90 degrees and returns whichever orientation fits more
-/// cells; the returned `bool` says whether that was the rotated one.
-/// Returns `None` if not even one cell fits.
-pub fn best_fit(settings: &NUpSettings, allow_rotate: bool) -> Option<(u32, u32, bool)> {
-    let s = settings;
-    let (mut sheet_w, mut sheet_h) = (s.sheet_width_mm, s.sheet_height_mm);
-    if s.landscape && sheet_w < sheet_h {
-        std::mem::swap(&mut sheet_w, &mut sheet_h);
-    }
-    let avail_w = sheet_w - s.margin_left_mm - s.margin_right_mm;
-    let avail_h = sheet_h - s.margin_top_mm - s.margin_bottom_mm;
-    if avail_w <= 0.0 || avail_h <= 0.0 {
-        return None;
-    }
-
-    let fit = |page_w: f64, page_h: f64| -> Option<(u32, u32)> {
-        if page_w <= 0.0 || page_h <= 0.0 {
-            return None;
-        }
-        let cols = ((avail_w + s.gap_mm) / (page_w + s.gap_mm)).floor();
-        let rows = ((avail_h + s.row_gap_mm) / (page_h + s.row_gap_mm)).floor();
-        if cols < 1.0 || rows < 1.0 {
-            None
-        } else {
-            Some((rows as u32, cols as u32))
-        }
-    };
-
-    let normal = fit(s.page_width_mm, s.page_height_mm).map(|(r, c)| (r, c, false));
-    let rotated = if allow_rotate {
-        fit(s.page_height_mm, s.page_width_mm).map(|(r, c)| (r, c, true))
-    } else {
-        None
-    };
-
-    match (normal, rotated) {
-        (Some(n), Some(r)) => Some(if r.0 * r.1 > n.0 * n.1 { r } else { n }),
-        (Some(n), None) => Some(n),
-        (None, Some(r)) => Some(r),
-        (None, None) => None,
-    }
-}
-
-/// Works out which source page (1-based) goes in each cell of each sheet,
-/// for `page_count` source pages and `cells_per_sheet` cells. Shared by the
-/// real PDF renderer and by a UI preview that wants the same plan without
-/// touching a PDF. `None` means an empty cell (the tail of the last sheet).
-pub fn plan_sheets(
-    page_count: u32,
-    cells_per_sheet: u32,
-    content_mode: ContentMode,
-    copies: u32,
-) -> Vec<Vec<Option<u32>>> {
-    let cells_per_sheet = cells_per_sheet.max(1) as usize;
-    if page_count == 0 {
-        return Vec::new();
-    }
-
-    match content_mode {
-        ContentMode::RepeatEachPage => (1..=page_count)
-            .map(|page| vec![Some(page); cells_per_sheet])
-            .collect(),
-        ContentMode::Sequential => {
-            let copies = copies.max(1);
-            let mut sequence = Vec::with_capacity(page_count as usize * copies as usize);
-            for _ in 0..copies {
-                sequence.extend(1..=page_count);
-            }
-            sequence
-                .chunks(cells_per_sheet)
-                .map(|chunk| {
-                    let mut cells: Vec<Option<u32>> = chunk.iter().map(|&p| Some(p)).collect();
-                    cells.resize(cells_per_sheet, None);
-                    cells
-                })
-                .collect()
-        }
-    }
-}
-
-fn column_gaps(s: &NUpSettings, cols: u32) -> Vec<f64> {
-    let n = cols.saturating_sub(1) as usize;
-    if s.column_gaps_mm.is_empty() {
-        vec![s.gap_mm; n]
-    } else {
-        (0..n)
-            .map(|i| s.column_gaps_mm[i % s.column_gaps_mm.len()])
-            .collect()
-    }
-}
-
-/// How many sheets are needed to place `page_count` source pages at
-/// `copies` copies each, `per_sheet` pages per sheet (rows * columns),
-/// doubling up for duplex (two logical sides share one physical sheet).
-pub fn sheets_needed(page_count: u32, per_sheet: u32, copies: u32, duplex: bool) -> u32 {
-    let per_sheet = per_sheet.max(1);
-    let copies = copies.max(1);
+/// `CountSheetsCore` (N-up / Cut & Stack).
+pub fn count_sheets(page_count: usize, s: &Settings, per_sheet: usize) -> usize {
     if page_count == 0 {
         return 1;
     }
-    if !duplex {
+    let per_sheet = per_sheet.max(1);
+    if s.layout_mode == LayoutMode::NUp && parse_shuffle(&s.shuffle_rule).is_some() {
+        let n = page_count.div_ceil(per_sheet).max(1);
+        return if s.duplex { n.div_ceil(2) * 2 } else { n };
+    }
+    let copies = s.copies.max(1) as usize;
+    if !s.duplex {
         return (page_count * copies).div_ceil(per_sheet).max(1);
     }
-    let sides = page_count.div_ceil(2); // front+back pairs
-    let logical_sheets = (sides * copies).div_ceil(per_sheet).max(1);
-    // round up to an even number of physical sheet-sides (front, back)
-    logical_sheets.div_ceil(2) * 2
+    let pairs = page_count.div_ceil(2);
+    (pairs * copies).div_ceil(per_sheet).max(1) * 2
+}
+
+/// Order in which the sheets are written to the PDF ("Sheet order in the PDF").
+pub fn sheet_order(s: &Settings, sheets: usize) -> Vec<usize> {
+    let all: Vec<usize> = (0..sheets).collect();
+    if !s.duplex || s.sheet_order == 0 || sheets < 2 {
+        return all;
+    }
+    let fronts: Vec<usize> = all.iter().copied().filter(|i| i % 2 == 0).collect();
+    let backs: Vec<usize> = all.iter().copied().filter(|i| i % 2 == 1).collect();
+    match s.sheet_order {
+        1 => all.into_iter().rev().collect(),
+        2 => fronts.into_iter().chain(backs).collect(),
+        3 => fronts.into_iter().chain(backs.into_iter().rev()).collect(),
+        _ => all,
+    }
+}
+
+fn cut_unit(
+    s: &Settings,
+    g: &Geometry,
+    flow: &str,
+    plain_flow: bool,
+    ordinal: usize,
+    r: usize,
+    c: usize,
+    depth: usize,
+    depth_count: usize,
+) -> usize {
+    if plain_flow {
+        return ordinal * depth_count + depth;
+    }
+    let rr = if s.cut_bottom_to_top { g.rows - 1 - r } else { r };
+    let cc = if s.cut_right_to_left { g.cols - 1 - c } else { c };
+    let mut total = 0;
+    let mut mult = 1;
+    for ch in flow.chars() {
+        total += match ch {
+            'R' => cc,
+            'D' => depth,
+            _ => rr,
+        } * mult;
+        mult *= match ch {
+            'R' => g.cols,
+            'D' => depth_count,
+            _ => g.rows,
+        };
+    }
+    total
+}
+
+/// `ForEachSlot` for N-up / Cut & Stack: every page that lands on sheet
+/// `sheet_index`. `page_sizes` are the pages' sizes in points (rotation of the
+/// source page already applied), index 0 = page 1.
+pub fn place_sheet(
+    page_sizes: &[(f64, f64)],
+    s: &Settings,
+    sheet_index: usize,
+    g: &Geometry,
+) -> Vec<PlacedPage> {
+    let mut out = Vec::new();
+    let page_count = page_sizes.len();
+    let per_sheet = g.per_sheet;
+    let copies = s.copies.max(1) as usize;
+    let duplex = s.duplex;
+    let cut = s.layout_mode == LayoutMode::CutStack;
+    let total_sheets = count_sheets(page_count, s, per_sheet);
+    let depth_count = if duplex { (total_sheets / 2).max(1) } else { total_sheets };
+    let flip = parse_flip(&s.flip_rule);
+    let shuffle = if cut { None } else { parse_shuffle(&s.shuffle_rule) };
+    let is_back = duplex && sheet_index % 2 == 1;
+    let mirror = is_back && shuffle.is_none();
+    let flow = normalise_flow(&s.cut_flow);
+    let plain_flow = flow == "DRW" && !s.cut_right_to_left && !s.cut_bottom_to_top;
+
+    let mut ordinal: usize = 0;
+    for j in 0..g.rows {
+        for k in 0..g.cols {
+            let slot = ordinal;
+            ordinal += 1;
+            let cell = j * g.cols + k;
+            let mut rot_extra: i32 = 0;
+            let mut tumble_flag = false;
+            let page: i64;
+            let link: i64;
+
+            if let Some(list) = &shuffle {
+                let token = list[cell % list.len()];
+                if token.blank {
+                    continue;
+                }
+                page = (sheet_index * per_sheet) as i64 + token.n;
+                if page < 1 || page > page_count as i64 {
+                    continue;
+                }
+                if token.turn {
+                    rot_extra = 180;
+                }
+                link = (sheet_index * per_sheet + cell) as i64;
+            } else if !duplex {
+                let n = if cut {
+                    cut_unit(s, g, &flow, plain_flow, slot, j, k, sheet_index, total_sheets)
+                } else {
+                    sheet_index * per_sheet + slot
+                };
+                if n >= page_count * copies {
+                    continue;
+                }
+                page = (n / copies) as i64 + 1;
+                link = n as i64;
+            } else {
+                let physical = sheet_index / 2;
+                let pairs = page_count.div_ceil(2);
+                let n = if cut {
+                    cut_unit(s, g, &flow, plain_flow, slot, j, k, physical, depth_count)
+                } else {
+                    physical * per_sheet + slot
+                };
+                if n >= pairs * copies {
+                    continue;
+                }
+                let u = (n / copies) as i64;
+                page = if is_back { 2 * u + 2 } else { 2 * u + 1 };
+                if page > page_count as i64 {
+                    continue;
+                }
+                if is_back && s.tumble_back {
+                    rot_extra = 180;
+                    tumble_flag = true;
+                }
+                link = n as i64;
+            }
+
+            if let Some(f) = &flip {
+                if f[cell % f.len()] {
+                    rot_extra += 180;
+                }
+            }
+
+            let (mut w0, mut h0) = match s.resize_mm {
+                Some((w, h)) => (mm_to_pt(w), mm_to_pt(h)),
+                None => page_sizes[(page - 1) as usize],
+            };
+            if s.rotate_pages {
+                std::mem::swap(&mut w0, &mut h0);
+                rot_extra += if is_back { 270 } else { 90 };
+            }
+            if w0 <= 0.0 || h0 <= 0.0 {
+                continue;
+            }
+            let (pw, ph) = if s.scale_mode == ScaleMode::FitToCell {
+                let k = (g.slot_w / w0).min(g.slot_h / h0);
+                (w0 * k, h0 * k)
+            } else {
+                (w0, h0)
+            };
+
+            for l in 0..g.copies_y {
+                for m in 0..g.copies_x {
+                    let mut x = g.copy_x(m) + g.col_x[k] + (g.slot_w - pw) / 2.0;
+                    let mut y = g.copy_y(l) + g.row_y[j] + (g.slot_h - ph) / 2.0;
+                    if mirror {
+                        if tumble_flag {
+                            y = g.full_h - y - ph;
+                        } else {
+                            x = g.full_w - x - pw;
+                        }
+                    }
+                    let (px, py, w, h, r) = g.place(x, y, pw, ph, mirror, tumble_flag && mirror);
+                    out.push(PlacedPage {
+                        page_number: page as u32,
+                        link_id: link,
+                        x: px,
+                        y: py,
+                        w,
+                        h,
+                        rot: (rot_extra + r) % 360,
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Everything the UI needs about one sheet.
+#[derive(Debug, Clone)]
+pub struct SheetLayout {
+    pub sheet_w: f64,
+    pub sheet_h: f64,
+    pub pages: Vec<PlacedPage>,
+}
+
+pub fn layout_sheet(page_sizes: &[(f64, f64)], s: &Settings, sheet_index: usize) -> Result<SheetLayout, ImposeError> {
+    let first = page_sizes.first().copied().unwrap_or((0.0, 0.0));
+    let g = sheet_geometry(first.0, first.1, s)?;
+    Ok(SheetLayout {
+        sheet_w: g.sheet_w,
+        sheet_h: g.sheet_h,
+        pages: place_sheet(page_sizes, s, sheet_index, &g),
+    })
+}
+
+/// How many slots a sheet has (`PerSheet`).
+pub fn per_sheet(page_sizes: &[(f64, f64)], s: &Settings) -> usize {
+    let first = page_sizes.first().copied().unwrap_or((0.0, 0.0));
+    match sheet_geometry(first.0, first.1, s) {
+        Ok(g) => g.per_sheet,
+        Err(_) => (s.rows.max(1) * s.columns.max(1)) as usize,
+    }
+}
+
+/// "Fill sheet — best fit": rows, columns and whether the pages are turned
+/// 90° for the most pieces per sheet. Uses one gap and one margin for both axes
+/// exactly like the original.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FillResult {
+    pub rows: i32,
+    pub columns: i32,
+    pub rotated: bool,
+    pub count: i32,
+}
+
+pub fn fill_sheet(src_w: f64, src_h: f64, s: &Settings) -> Option<FillResult> {
+    let (sheet_w, sheet_h) = sheet_dims_pt(s);
+    let gap = mm_to_pt(s.gap_mm);
+    let margin = mm_to_pt(s.margin_mm);
+    let (w, h) = match s.resize_mm {
+        Some((w, h)) => (mm_to_pt(w), mm_to_pt(h)),
+        None => (src_w, src_h),
+    };
+    let uw = (sheet_w - 2.0 * margin).max(0.0);
+    let uh = (sheet_h - 2.0 * margin).max(0.0);
+    let fit = |pw: f64, ph: f64| -> (i32, i32) {
+        (
+            ((uh + gap) / (ph + gap)).floor() as i32,
+            ((uw + gap) / (pw + gap)).floor() as i32,
+        )
+    };
+    let upright = fit(w, h);
+    let turned = fit(h, w);
+    let n_up = upright.0.max(0) * upright.1.max(0);
+    let n_turned = turned.0.max(0) * turned.1.max(0);
+    if n_up == 0 && n_turned == 0 {
+        return None;
+    }
+    let rotated = n_turned > n_up;
+    let (rows, columns) = if rotated { turned } else { upright };
+    Some(FillResult {
+        rows: rows.max(1),
+        columns: columns.max(1),
+        rotated,
+        count: n_up.max(n_turned),
+    })
+}
+
+/// "% of the sheet used" as shown in the status bar.
+pub fn percent_used(src_w: f64, src_h: f64, s: &Settings, per_sheet: usize) -> Option<i32> {
+    let (sheet_w, sheet_h) = sheet_dims_pt(s);
+    let (w, h) = match s.resize_mm {
+        Some((w, h)) => (mm_to_pt(w), mm_to_pt(h)),
+        None => (src_w, src_h),
+    };
+    if sheet_w <= 0.0 || sheet_h <= 0.0 || w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let pct = (100.0 * per_sheet as f64 * w * h / (sheet_w * sheet_h)).round() as i32;
+    if (1..=100).contains(&pct) { Some(pct) } else { None }
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
-    fn cards(rows: u32, columns: u32) -> NUpSettings {
-        NUpSettings {
-            sheet_width_mm: 210.0,
-            sheet_height_mm: 297.0,
-            rows,
-            columns,
-            gap_mm: 3.0,
-            row_gap_mm: 3.0,
-            margin_top_mm: 10.0,
-            margin_bottom_mm: 10.0,
-            margin_left_mm: 10.0,
-            margin_right_mm: 10.0,
-            page_width_mm: 90.0,
-            page_height_mm: 55.0,
-            ..Default::default()
+    const A4: (f64, f64) = (595.2756, 841.8898);
+
+    fn pages(n: usize) -> Vec<(f64, f64)> {
+        vec![A4; n]
+    }
+
+    fn two_up() -> Settings {
+        Settings {
+            sheet_width_mm: 330.2,
+            sheet_height_mm: 482.6,
+            landscape: true,
+            rows: 1,
+            columns: 2,
+            ..Settings::default()
         }
     }
 
-    #[test]
-    fn simple_grid_fills_available_area() {
-        let s = cards(4, 2);
-        let out = layout(&s).unwrap();
-        assert_eq!(out.placements.len(), 8);
-        // available width = 210 - 20 - 3 = 187, / 2 = 93.5
-        assert!((out.cell_width_mm - 93.5).abs() < 1e-9);
-        // available height = 297 - 20 - 3*3 = 268, / 4 = 67.0
-        assert!((out.cell_height_mm - 67.0).abs() < 1e-9);
+    fn page_numbers(l: &SheetLayout) -> Vec<u32> {
+        l.pages.iter().map(|p| p.page_number).collect()
     }
 
     #[test]
-    fn centered_grid_is_centered() {
-        let s = cards(1, 1);
-        let out = layout(&s).unwrap();
-        let p = out.placements[0];
-        // one cell fills the whole available area, so it sits exactly at the margin
-        assert!((p.x_mm - 10.0).abs() < 1e-6);
-        assert!((p.y_mm - 10.0).abs() < 1e-6);
+    fn simplex_fills_slots_in_reading_order() {
+        let s = two_up();
+        let p = pages(5);
+        assert_eq!(count_sheets(5, &s, 2), 3);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 0).unwrap()), vec![1, 2]);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 2).unwrap()), vec![5]);
     }
 
     #[test]
-    fn landscape_swaps_sheet_dimensions() {
-        let mut s = cards(1, 1);
-        s.landscape = true;
-        let out = layout(&s).unwrap();
-        assert_eq!(out.sheet_width_mm, 297.0);
-        assert_eq!(out.sheet_height_mm, 210.0);
+    fn copies_repeat_each_page_in_a_row_not_the_whole_document() {
+        let mut s = two_up();
+        s.copies = 3;
+        let p = pages(2);
+        // 2 pages x 3 copies = 6 slots -> 3 sheets: [1 1] [1 2] [2 2]
+        assert_eq!(count_sheets(2, &s, 2), 3);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 0).unwrap()), vec![1, 1]);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 1).unwrap()), vec![1, 2]);
+        assert_eq!(page_numbers(&layout_sheet(&p, &s, 2).unwrap()), vec![2, 2]);
     }
 
     #[test]
-    fn top_left_placement_ignores_centering() {
-        let mut s = cards(2, 2);
-        s.placement = Placement::TopLeft;
-        let out = layout(&s).unwrap();
-        // Row 0 is the top row: its cell sits at the top margin, not the
-        // bottom, even though PDF y grows upward from the sheet's bottom.
-        let first = out
-            .placements
-            .iter()
-            .find(|p| p.row == 0 && p.col == 0)
-            .unwrap();
-        assert!((first.x_mm - 10.0).abs() < 1e-6);
-        let expected_y = s.sheet_height_mm - s.margin_top_mm - out.cell_height_mm;
-        assert!((first.y_mm - expected_y).abs() < 1e-6);
-
-        // The bottom row (highest row index) sits just above the bottom margin.
-        let last_row = s.rows - 1;
-        let bottom = out
-            .placements
-            .iter()
-            .find(|p| p.row == last_row && p.col == 0)
-            .unwrap();
-        assert!((bottom.y_mm - s.margin_bottom_mm).abs() < 1e-6);
+    fn duplex_puts_odd_pages_on_the_front_and_even_on_the_back_mirrored() {
+        let mut s = two_up();
+        s.duplex = true;
+        let p = pages(4);
+        assert_eq!(count_sheets(4, &s, 2), 2);
+        let front = layout_sheet(&p, &s, 0).unwrap();
+        let back = layout_sheet(&p, &s, 1).unwrap();
+        assert_eq!(page_numbers(&front), vec![1, 3]);
+        assert_eq!(page_numbers(&back), vec![2, 4]);
+        // Front: page 1 left, page 3 right. Back is mirrored left-right so
+        // page 2 (behind page 1) is on the right and page 4 on the left.
+        assert!(front.pages[0].x < front.pages[1].x);
+        assert!(back.pages[0].x > back.pages[1].x);
+        assert!((front.pages[0].x + front.pages[0].w - (back.sheet_w - back.pages[0].x)).abs() < 1e-6);
     }
 
     #[test]
-    fn row_zero_is_the_top_row_not_the_bottom() {
-        // With 4 rows, row 0's cell must sit strictly above row 3's.
-        let s = cards(4, 2);
-        let out = layout(&s).unwrap();
-        let y = |r: u32| out.placements.iter().find(|p| p.row == r).unwrap().y_mm;
-        assert!(y(0) > y(1));
-        assert!(y(1) > y(2));
-        assert!(y(2) > y(3));
+    fn duplex_sheet_count_rounds_to_pairs() {
+        let mut s = two_up();
+        s.duplex = true;
+        // 3 pages -> 2 pairs -> ceil(2/2)=1 physical -> 2 sheets
+        assert_eq!(count_sheets(3, &s, 2), 2);
+        // 1 page: back sheet exists but has nothing on it
+        let p = pages(1);
+        assert_eq!(count_sheets(1, &s, 2), 2);
+        assert!(layout_sheet(&p, &s, 1).unwrap().pages.is_empty());
     }
 
     #[test]
-    fn shrink_sheet_to_fit_grows_with_content() {
-        let mut s = cards(2, 2);
-        s.placement = Placement::ShrinkSheetToFit;
-        let out = layout(&s).unwrap();
-        let expected_w = out.cell_width_mm * 2.0 + s.gap_mm + s.margin_left_mm + s.margin_right_mm;
-        assert!((out.sheet_width_mm - expected_w).abs() < 1e-6);
-    }
-
-    #[test]
-    fn native_scale_keeps_page_size() {
-        let mut s = cards(1, 1);
-        s.scale_mode = ScaleMode::Native;
-        let out = layout(&s).unwrap();
-        assert_eq!(out.cell_width_mm, 90.0);
-        assert_eq!(out.cell_height_mm, 55.0);
-    }
-
-    #[test]
-    fn too_many_cells_errors_instead_of_negative_size() {
-        let s = cards(100, 100);
-        assert!(matches!(layout(&s), Err(ImposeError::SheetTooSmall { .. })));
-    }
-
-    #[test]
-    fn zero_rows_or_columns_errors() {
-        let mut s = cards(0, 2);
-        assert_eq!(layout(&s), Err(ImposeError::EmptyGrid));
+    fn row_zero_is_the_top_row() {
+        let mut s = two_up();
+        s.landscape = false;
         s.rows = 2;
-        s.columns = 0;
-        assert_eq!(layout(&s), Err(ImposeError::EmptyGrid));
+        s.columns = 1;
+        let p = pages(2);
+        let l = layout_sheet(&p, &s, 0).unwrap();
+        assert!(l.pages[0].y < l.pages[1].y, "page 1 must be above page 2 (y grows down)");
     }
 
     #[test]
-    fn per_column_gaps_cycle() {
-        let mut s = cards(1, 3);
-        s.column_gaps_mm = vec![2.0, 5.0];
-        let out = layout(&s).unwrap();
-        let by_col = |c: u32| out.placements.iter().find(|p| p.col == c).unwrap();
-        let gap0 = by_col(1).x_mm - (by_col(0).x_mm + out.cell_width_mm);
-        let gap1 = by_col(2).x_mm - (by_col(1).x_mm + out.cell_width_mm);
-        assert!((gap0 - 2.0).abs() < 1e-6);
-        assert!((gap1 - 5.0).abs() < 1e-6);
+    fn actual_size_pages_are_centred_on_the_sheet() {
+        let s = two_up();
+        let l = layout_sheet(&pages(2), &s, 0).unwrap();
+        let left = l.pages[0].x;
+        let right = l.sheet_w - (l.pages[1].x + l.pages[1].w);
+        assert!((left - right).abs() < 1e-6);
     }
 
     #[test]
-    fn sheets_needed_simplex() {
-        assert_eq!(sheets_needed(10, 4, 1, false), 3); // ceil(10/4)
-        assert_eq!(sheets_needed(8, 4, 1, false), 2);
-        assert_eq!(sheets_needed(0, 4, 1, false), 1);
+    fn top_left_and_trim_placements() {
+        let mut s = two_up();
+        s.margin_mm = 5.0;
+        s.placement = Placement::TopLeft;
+        let l = layout_sheet(&pages(2), &s, 0).unwrap();
+        assert!((l.pages[0].x - mm_to_pt(5.0)).abs() < 1e-6);
+        assert!((l.pages[0].y - mm_to_pt(5.0)).abs() < 1e-6);
+
+        s.placement = Placement::TrimToPages;
+        let l = layout_sheet(&pages(2), &s, 0).unwrap();
+        assert!((l.sheet_w - (2.0 * A4.0 + 2.0 * mm_to_pt(5.0))).abs() < 1e-6);
     }
 
     #[test]
-    fn sheets_needed_with_copies() {
-        assert_eq!(sheets_needed(1, 4, 24, false), 6); // 24 copies of 1 page, 4-up
+    fn gap_down_follows_gap_across_until_set() {
+        let mut s = two_up();
+        s.landscape = false;
+        s.rows = 2;
+        s.columns = 1;
+        s.gap_mm = 10.0;
+        let l = layout_sheet(&pages(2), &s, 0).unwrap();
+        let gap = l.pages[1].y - (l.pages[0].y + l.pages[0].h);
+        assert!((gap - mm_to_pt(10.0)).abs() < 1e-6);
+        s.gap_y_mm = Some(2.0);
+        let l = layout_sheet(&pages(2), &s, 0).unwrap();
+        let gap = l.pages[1].y - (l.pages[0].y + l.pages[0].h);
+        assert!((gap - mm_to_pt(2.0)).abs() < 1e-6);
     }
 
     #[test]
-    fn sheets_needed_duplex_rounds_to_even() {
-        // 3 pages duplex -> 2 sides (page1+2, page3+blank), 1-up -> 2 sheet-sides -> stays 2
-        assert_eq!(sheets_needed(3, 1, 1, true), 2);
+    fn gap_list_cycles_across_columns() {
+        let mut s = two_up();
+        s.landscape = true;
+        s.columns = 3;
+        s.gap_list = "4 8".to_string();
+        s.sheet_width_mm = 900.0;
+        let l = layout_sheet(&pages(3), &s, 0).unwrap();
+        let g1 = l.pages[1].x - (l.pages[0].x + l.pages[0].w);
+        let g2 = l.pages[2].x - (l.pages[1].x + l.pages[1].w);
+        assert!((g1 - mm_to_pt(4.0)).abs() < 1e-6);
+        assert!((g2 - mm_to_pt(8.0)).abs() < 1e-6);
     }
 
     #[test]
-    fn best_fit_packs_more_than_a_guessed_grid() {
-        // A4 (210x297mm), 10mm margins, 3mm gap, 90x55mm card.
-        let s = cards(1, 1);
-        let (rows, cols, rotated) = best_fit(&s, false).unwrap();
-        // available 190x277mm; cols = floor((190+3)/(90+3)) = 2, rows = floor((277+3)/(55+3)) = 4
-        assert_eq!((rows, cols), (4, 2));
-        assert!(!rotated);
+    fn shuffle_rule_orders_pages_and_turns_and_blanks() {
+        let mut s = two_up();
+        s.shuffle_rule = "2* X".to_string();
+        let l = layout_sheet(&pages(2), &s, 0).unwrap();
+        assert_eq!(page_numbers(&l), vec![2]);
+        assert_eq!(l.pages[0].rot, 180);
     }
 
     #[test]
-    fn best_fit_tries_rotation_when_allowed() {
-        let mut s = cards(1, 1);
-        // Too wide to fit upright (avail width is 190mm), but fits turned.
-        s.page_width_mm = 200.0;
-        s.page_height_mm = 50.0;
-        assert_eq!(best_fit(&s, false), None);
-        let (rows, cols, rotated) = best_fit(&s, true).unwrap();
-        assert!(rotated);
-        assert_eq!((rows, cols), (1, 3));
+    fn flip_rule_turns_every_second_piece() {
+        let mut s = two_up();
+        s.flip_rule = "0 1".to_string();
+        let l = layout_sheet(&pages(2), &s, 0).unwrap();
+        assert_eq!(l.pages[0].rot, 0);
+        assert_eq!(l.pages[1].rot, 180);
     }
 
     #[test]
-    fn plan_sheets_sequential_wraps_to_new_sheets() {
-        let plan = plan_sheets(6, 4, ContentMode::Sequential, 1);
-        assert_eq!(plan.len(), 2);
-        assert_eq!(plan[0], vec![Some(1), Some(2), Some(3), Some(4)]);
-        assert_eq!(plan[1], vec![Some(5), Some(6), None, None]);
+    fn rotate_pages_swaps_the_box_and_adds_90_front_270_back() {
+        let mut s = two_up();
+        s.rotate_pages = true;
+        s.duplex = true;
+        let p = pages(2);
+        let front = layout_sheet(&p, &s, 0).unwrap();
+        assert_eq!(front.pages[0].rot, 90);
+        assert!((front.pages[0].w - A4.1).abs() < 1e-6);
+        assert!((front.pages[0].h - A4.0).abs() < 1e-6);
+        let back = layout_sheet(&p, &s, 1).unwrap();
+        assert_eq!(back.pages[0].rot, 270);
     }
 
     #[test]
-    fn plan_sheets_sequential_repeats_for_copies() {
-        let plan = plan_sheets(2, 4, ContentMode::Sequential, 3);
-        // 2 pages x 3 copies = 6 "slots" -> ceil(6/4) = 2 sheets
-        assert_eq!(plan.len(), 2);
-        assert_eq!(plan[0], vec![Some(1), Some(2), Some(1), Some(2)]);
-        assert_eq!(plan[1], vec![Some(1), Some(2), None, None]);
+    fn layout_copies_repeat_the_block_across_and_down() {
+        let mut s = two_up();
+        s.landscape = false;
+        s.columns = 1;
+        s.rows = 1;
+        s.layout_copies_x = 2;
+        s.layout_copies_y = 1;
+        s.sheet_width_mm = 500.0;
+        let l = layout_sheet(&pages(1), &s, 0).unwrap();
+        assert_eq!(l.pages.len(), 2);
+        assert_eq!(page_numbers(&l), vec![1, 1]);
     }
 
     #[test]
-    fn plan_sheets_repeat_each_page_gives_each_page_its_own_sheet() {
-        let plan = plan_sheets(3, 4, ContentMode::RepeatEachPage, 1);
-        assert_eq!(plan.len(), 3);
-        assert_eq!(plan[0], vec![Some(1); 4]);
-        assert_eq!(plan[2], vec![Some(3); 4]);
+    fn sheet_too_small_is_an_error() {
+        let mut s = two_up();
+        s.scale_mode = ScaleMode::FitToCell;
+        s.margin_mm = 400.0;
+        assert_eq!(layout_sheet(&pages(1), &s, 0).unwrap_err(), ImposeError::SheetTooSmall);
     }
 
     #[test]
-    fn best_fit_none_when_page_too_big() {
-        let mut s = cards(1, 1);
-        s.page_width_mm = 1000.0;
-        assert_eq!(best_fit(&s, false), None);
+    fn sheet_order_variants() {
+        let mut s = two_up();
+        s.duplex = true;
+        assert_eq!(sheet_order(&s, 4), vec![0, 1, 2, 3]);
+        s.sheet_order = 1;
+        assert_eq!(sheet_order(&s, 4), vec![3, 2, 1, 0]);
+        s.sheet_order = 2;
+        assert_eq!(sheet_order(&s, 4), vec![0, 2, 1, 3]);
+        s.sheet_order = 3;
+        assert_eq!(sheet_order(&s, 4), vec![0, 2, 3, 1]);
+    }
+
+    #[test]
+    fn fill_sheet_tries_both_orientations_and_picks_more() {
+        // 330.2 x 482.6 mm sheet, 90 x 55 mm card.
+        let s = Settings::default();
+        let card = (mm_to_pt(90.0), mm_to_pt(55.0));
+        let r = fill_sheet(card.0, card.1, &s).unwrap();
+        // upright: 3 cols x 8 rows = 24; turned: 6 cols x 5 rows = 30
+        assert!(r.rotated);
+        assert_eq!((r.rows, r.columns, r.count), (5, 6, 30));
+    }
+
+    #[test]
+    fn fill_sheet_none_when_page_is_bigger_than_sheet() {
+        let s = Settings::default();
+        assert_eq!(fill_sheet(mm_to_pt(2000.0), mm_to_pt(2000.0), &s), None);
+    }
+
+    #[test]
+    fn percent_used_matches_the_status_bar_formula() {
+        let mut s = two_up();
+        s.sheet_width_mm = 330.2;
+        s.sheet_height_mm = 482.6;
+        let pct = percent_used(A4.0, A4.1, &s, 2).unwrap();
+        // 2 x A4 on 13x19 landscape
+        assert_eq!(pct, 78);
+    }
+
+    #[test]
+    fn cut_stack_plain_flow_stacks_pages_in_piles() {
+        let mut s = two_up();
+        s.layout_mode = LayoutMode::CutStack;
+        let p = pages(4);
+        // 2 slots, 4 pages -> 2 sheets; slot0 holds pages 1,2 (pile), slot1 holds 3,4
+        let a = layout_sheet(&p, &s, 0).unwrap();
+        let b = layout_sheet(&p, &s, 1).unwrap();
+        assert_eq!(page_numbers(&a), vec![1, 3]);
+        assert_eq!(page_numbers(&b), vec![2, 4]);
     }
 }

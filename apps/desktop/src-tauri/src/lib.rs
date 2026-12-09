@@ -1,10 +1,9 @@
 use serde::{Deserialize, Serialize};
 use unikit_core::{Category, Registry};
-use unikit_pdf::impose::render::{
-    ImposeSummary, RenderError, SourceInfo, impose_file, inspect_file,
-};
+use unikit_pdf::impose::render::{Source, impose_to_file};
 use unikit_pdf::impose::{
-    ContentMode, NUpSettings, Placement, ScaleMode, best_fit, layout, plan_sheets,
+    LayoutMode, Placement, ScaleMode, Settings, count_sheets, fill_sheet, layout_sheet,
+    percent_used, sheet_geometry,
 };
 
 /// Build the registry of every category and tool known to the app.
@@ -20,191 +19,247 @@ fn list_categories() -> Vec<Category> {
     build_registry().categories().to_vec()
 }
 
-/// What the N-up form in the UI sends. Deliberately separate from
-/// [`NUpSettings`]: this is the UI's contract, kept small and renameable
-/// without touching the engine's own types.
+/// The settings the UI sends (all lengths in mm; the UI converts from the
+/// unit the user picked, like the original's `Units.ToMm`).
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 struct NUpArgs {
+    cut_stack: bool,
     sheet_width_mm: f64,
     sheet_height_mm: f64,
     landscape: bool,
-    rows: u32,
-    columns: u32,
-    space_across_mm: f64,
-    space_down_mm: f64,
-    edge_margin_mm: f64,
-    #[serde(default)]
-    scale_to_fit: bool,
-    #[serde(default = "default_copies")]
-    copies: u32,
-    /// "sequential" (default, standard N-up) or "repeatEachPage" (business
-    /// cards / labels: one design repeated to fill every cell).
-    #[serde(default)]
-    content_mode: String,
+    rows: i32,
+    columns: i32,
+    gap_mm: f64,
+    gap_y_mm: Option<f64>,
+    margin_mm: f64,
+    side_margins: bool,
+    margin_top_mm: f64,
+    margin_bottom_mm: f64,
+    margin_left_mm: f64,
+    margin_right_mm: f64,
+    rotate_pages: bool,
+    copies: i32,
+    duplex: bool,
+    tumble_back: bool,
+    sheet_order: u8,
+    /// 0 centred, 1 top left, 2 trim to pages
+    placement: u8,
+    block_turn: i32,
+    gap_list: String,
+    flip_rule: String,
+    shuffle_rule: String,
+    layout_copies_x: i32,
+    layout_copies_y: i32,
 }
 
-fn default_copies() -> u32 {
-    1
+impl Default for NUpArgs {
+    fn default() -> Self {
+        let d = Settings::default();
+        NUpArgs {
+            cut_stack: false,
+            sheet_width_mm: d.sheet_width_mm,
+            sheet_height_mm: d.sheet_height_mm,
+            landscape: false,
+            rows: 1,
+            columns: 1,
+            gap_mm: 0.0,
+            gap_y_mm: None,
+            margin_mm: 0.0,
+            side_margins: false,
+            margin_top_mm: 0.0,
+            margin_bottom_mm: 0.0,
+            margin_left_mm: 0.0,
+            margin_right_mm: 0.0,
+            rotate_pages: false,
+            copies: 1,
+            duplex: false,
+            tumble_back: false,
+            sheet_order: 0,
+            placement: 0,
+            block_turn: 0,
+            gap_list: String::new(),
+            flip_rule: String::new(),
+            shuffle_rule: String::new(),
+            layout_copies_x: 1,
+            layout_copies_y: 1,
+        }
+    }
 }
 
-impl From<NUpArgs> for NUpSettings {
+impl From<NUpArgs> for Settings {
     fn from(a: NUpArgs) -> Self {
-        NUpSettings {
+        Settings {
+            layout_mode: if a.cut_stack { LayoutMode::CutStack } else { LayoutMode::NUp },
             sheet_width_mm: a.sheet_width_mm,
             sheet_height_mm: a.sheet_height_mm,
             landscape: a.landscape,
             rows: a.rows,
             columns: a.columns,
-            gap_mm: a.space_across_mm,
-            row_gap_mm: a.space_down_mm,
-            margin_top_mm: a.edge_margin_mm,
-            margin_bottom_mm: a.edge_margin_mm,
-            margin_left_mm: a.edge_margin_mm,
-            margin_right_mm: a.edge_margin_mm,
-            scale_mode: if a.scale_to_fit {
-                ScaleMode::FitToCell
-            } else {
-                ScaleMode::Native
+            gap_mm: a.gap_mm,
+            gap_y_mm: a.gap_y_mm,
+            margin_mm: a.margin_mm,
+            side_margins: a.side_margins,
+            margin_top_mm: a.margin_top_mm,
+            margin_bottom_mm: a.margin_bottom_mm,
+            margin_left_mm: a.margin_left_mm,
+            margin_right_mm: a.margin_right_mm,
+            scale_mode: ScaleMode::ActualSize,
+            rotate_pages: a.rotate_pages,
+            copies: a.copies,
+            duplex: a.duplex,
+            tumble_back: a.tumble_back,
+            sheet_order: a.sheet_order,
+            placement: match a.placement {
+                1 => Placement::TopLeft,
+                2 => Placement::TrimToPages,
+                _ => Placement::Centred,
             },
-            placement: Placement::Center,
-            content_mode: if a.content_mode == "repeatEachPage" {
-                ContentMode::RepeatEachPage
-            } else {
-                ContentMode::Sequential
-            },
-            copies: a.copies.max(1),
-            ..Default::default()
+            block_turn: a.block_turn,
+            gap_list: a.gap_list,
+            flip_rule: a.flip_rule,
+            shuffle_rule: a.shuffle_rule,
+            layout_copies_x: a.layout_copies_x,
+            layout_copies_y: a.layout_copies_y,
+            ..Settings::default()
         }
     }
-}
-
-/// What the UI gets back: either the run's summary, or a message to show
-/// the user. Kept as a plain `Result<_, String>` so Tauri's JS side gets a
-/// rejected promise with readable text, not an opaque error object.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct NUpResult {
-    source_pages: u32,
-    sheets_written: u32,
-    cell_width_mm: f64,
-    cell_height_mm: f64,
-}
-
-impl From<ImposeSummary> for NUpResult {
-    fn from(s: ImposeSummary) -> Self {
-        NUpResult {
-            source_pages: s.source_pages,
-            sheets_written: s.sheets_written,
-            cell_width_mm: s.cell_width_mm,
-            cell_height_mm: s.cell_height_mm,
-        }
-    }
-}
-
-#[tauri::command]
-fn impose_nup(input_path: String, output_path: String, args: NUpArgs) -> Result<NUpResult, String> {
-    let settings: NUpSettings = args.into();
-    impose_file(
-        std::path::Path::new(&input_path),
-        std::path::Path::new(&output_path),
-        settings,
-    )
-    .map(NUpResult::from)
-    .map_err(|e: RenderError| e.to_string())
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SourceInfoDto {
-    page_count: u32,
-    page_width_mm: f64,
-    page_height_mm: f64,
+    page_count: usize,
+    /// Each page's (width, height) in points, /Rotate applied.
+    sizes_pt: Vec<(f64, f64)>,
 }
 
-impl From<SourceInfo> for SourceInfoDto {
-    fn from(i: SourceInfo) -> Self {
-        SourceInfoDto {
-            page_count: i.page_count,
-            page_width_mm: i.page_width_mm,
-            page_height_mm: i.page_height_mm,
-        }
+/// Called the moment a source PDF is chosen.
+#[tauri::command]
+fn inspect_pdf(path: String) -> Result<SourceInfoDto, String> {
+    let src = Source::load(std::path::Path::new(&path)).map_err(|e| e.to_string())?;
+    Ok(SourceInfoDto { page_count: src.page_count(), sizes_pt: src.sizes })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SummaryDto {
+    sheet_count: usize,
+    per_sheet: usize,
+    percent_used: Option<i32>,
+    sheet_width_pt: f64,
+    sheet_height_pt: f64,
+    error: Option<String>,
+}
+
+/// Everything the status bar and sheet navigator need; never fails (an
+/// impossible layout is reported in `error`).
+#[tauri::command]
+fn nup_summary(sizes_pt: Vec<(f64, f64)>, args: NUpArgs) -> SummaryDto {
+    let s: Settings = args.into();
+    let first = sizes_pt.first().copied().unwrap_or((0.0, 0.0));
+    match sheet_geometry(first.0, first.1, &s) {
+        Ok(g) => SummaryDto {
+            sheet_count: count_sheets(sizes_pt.len(), &s, g.per_sheet),
+            per_sheet: g.per_sheet,
+            percent_used: percent_used(first.0, first.1, &s, g.per_sheet),
+            sheet_width_pt: g.sheet_w,
+            sheet_height_pt: g.sheet_h,
+            error: None,
+        },
+        Err(e) => SummaryDto {
+            sheet_count: 0,
+            per_sheet: 0,
+            percent_used: None,
+            sheet_width_pt: 0.0,
+            sheet_height_pt: 0.0,
+            error: Some(e.to_string()),
+        },
     }
 }
 
-/// Called the moment a source PDF is chosen, so the UI can fill in its page
-/// size and know how many pages it has before anything is imposed.
-#[tauri::command]
-fn inspect_pdf(path: String) -> Result<SourceInfoDto, String> {
-    inspect_file(std::path::Path::new(&path))
-        .map(SourceInfoDto::from)
-        .map_err(|e: RenderError| e.to_string())
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlacedDto {
+    page: u32,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    rot: i32,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct BestFitDto {
-    rows: u32,
-    columns: u32,
+struct SheetDto {
+    sheet_width_pt: f64,
+    sheet_height_pt: f64,
+    pages: Vec<PlacedDto>,
+}
+
+/// One sheet's placed pages, for the live preview.
+#[tauri::command]
+fn nup_sheet(sizes_pt: Vec<(f64, f64)>, args: NUpArgs, sheet_index: usize) -> Result<SheetDto, String> {
+    let s: Settings = args.into();
+    let l = layout_sheet(&sizes_pt, &s, sheet_index).map_err(|e| e.to_string())?;
+    Ok(SheetDto {
+        sheet_width_pt: l.sheet_w,
+        sheet_height_pt: l.sheet_h,
+        pages: l
+            .pages
+            .iter()
+            .map(|p| PlacedDto { page: p.page_number, x: p.x, y: p.y, w: p.w, h: p.h, rot: p.rot })
+            .collect(),
+    })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FillDto {
+    rows: i32,
+    columns: i32,
     rotated: bool,
+    count: i32,
 }
 
-/// "Fill sheet — best fit": works out rows x columns for the given page
-/// size without touching a PDF.
+/// "Fill sheet — best fit".
 #[tauri::command]
-fn nup_best_fit(
-    args: NUpArgs,
-    allow_rotate: bool,
-    page_width_mm: f64,
-    page_height_mm: f64,
-) -> Option<BestFitDto> {
-    let mut settings: NUpSettings = args.into();
-    settings.page_width_mm = page_width_mm;
-    settings.page_height_mm = page_height_mm;
-    best_fit(&settings, allow_rotate).map(|(rows, columns, rotated)| BestFitDto {
-        rows,
-        columns,
-        rotated,
+fn nup_fill(sizes_pt: Vec<(f64, f64)>, args: NUpArgs) -> Option<FillDto> {
+    let s: Settings = args.into();
+    let first = sizes_pt.first().copied()?;
+    fill_sheet(first.0, first.1, &s).map(|r| FillDto {
+        rows: r.rows,
+        columns: r.columns,
+        rotated: r.rotated,
+        count: r.count,
     })
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct NUpPreview {
-    sheet_width_mm: f64,
-    sheet_height_mm: f64,
-    cell_width_mm: f64,
-    cell_height_mm: f64,
-    /// One entry per sheet; each is one page number (1-based) per cell, in
-    /// the grid's reading order, or `null` for an empty cell.
-    sheets: Vec<Vec<Option<u32>>>,
+struct NUpResult {
+    source_pages: usize,
+    sheets_written: usize,
+    per_sheet: usize,
 }
 
-/// Lays out the sheets without writing any PDF — what the UI's live
-/// preview panel calls on every settings change.
 #[tauri::command]
-fn nup_preview(input_path: String, args: NUpArgs) -> Result<NUpPreview, String> {
-    let info = inspect_file(std::path::Path::new(&input_path)).map_err(|e| e.to_string())?;
-    let mut settings: NUpSettings = args.into();
-    settings.page_width_mm = info.page_width_mm;
-    settings.page_height_mm = info.page_height_mm;
+fn impose_nup(input_path: String, output_path: String, args: NUpArgs) -> Result<NUpResult, String> {
+    let src = Source::load(std::path::Path::new(&input_path)).map_err(|e| e.to_string())?;
+    let s: Settings = args.into();
+    impose_to_file(&src, &s, std::path::Path::new(&output_path))
+        .map(|r| NUpResult {
+            source_pages: r.source_pages,
+            sheets_written: r.sheets_written,
+            per_sheet: r.per_sheet,
+        })
+        .map_err(|e| e.to_string())
+}
 
-    let sheet_layout = layout(&settings).map_err(|e| e.to_string())?;
-    let cells_per_sheet = sheet_layout.placements.len() as u32;
-    let sheets = plan_sheets(
-        info.page_count,
-        cells_per_sheet,
-        settings.content_mode,
-        settings.copies,
-    );
-
-    Ok(NUpPreview {
-        sheet_width_mm: sheet_layout.sheet_width_mm,
-        sheet_height_mm: sheet_layout.sheet_height_mm,
-        cell_width_mm: sheet_layout.cell_width_mm,
-        cell_height_mm: sheet_layout.cell_height_mm,
-        sheets,
-    })
+/// Raw bytes of a PDF, for the in-app page thumbnails (pdf.js).
+#[tauri::command]
+fn read_pdf_bytes(path: String) -> Result<tauri::ipc::Response, String> {
+    std::fs::read(&path).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -215,8 +270,10 @@ pub fn run() {
             list_categories,
             impose_nup,
             inspect_pdf,
-            nup_best_fit,
-            nup_preview
+            nup_summary,
+            nup_sheet,
+            nup_fill,
+            read_pdf_bytes
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

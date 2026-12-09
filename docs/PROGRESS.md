@@ -35,6 +35,66 @@ binary/source for reference (`docs/recovered-printji/`).
 
 Legend: ⬜ not started · 🟡 in progress · ✅ done (Rust, tested, wired to UI)
 
+## How Printji's N-up actually works (read from decompiled `ImpositionEngine.cs` / `MainWindow.xaml`)
+
+Source of truth: `docs/recovered-printji/decompiled-csharp/SunderImpose/`
+(`ImpositionEngine.cs` `SheetGeometry` / `ForEachSlot` / `CountSheetsCore`,
+`MainWindow.xaml` ~L250-560, `MainWindow.xaml.cs` `FillSheet`, `Recompute`,
+`BuildSettings`). N-up, Cut&Stack, Booklet, Dutch cut share ONE left panel;
+mode only shows/hides fields.
+
+- **Page → slot assignment (simplex)**: slot ordinal `n = sheet*perSheet + k`
+  in reading order; skip if `n >= pages*copies`; page = `n / copies + 1`.
+  So **Copies repeats each page `copies` times in a row** (1,1,1,2,2,2…),
+  it does NOT repeat the whole document.
+- **Duplex**: physical sheet = `sheetIndex/2`. Front sheet (even index) holds
+  odd pages `2u+1`, back sheet (odd index) holds even pages `2u+2`, where
+  `u = n / copies`. Back side is **mirrored left-right** (`x = FullW - x - w`)
+  so it lines up behind the front; with "Flip back side 180° (manual duplex)"
+  it is mirrored top-bottom + turned 180° instead. Sheet count =
+  `ceil(ceil(pages/2)*copies/perSheet)*2`. "Sheet order in the PDF": front/back
+  interleaved, reversed, all fronts then backs, etc.
+- **No "repeat one page" mode exists.** A 1-2 page design is handled by
+  `Recompute`: when pages ≤ 2 (N-up/Cut&Stack) **Copies is auto-set to
+  rows×cols** every recompute, so page 1 fills sheet 1, page 2 fills the back.
+- **Scaling**: the N-up tab always builds `ScaleMode.ActualSize` — pages go in
+  at their real size (or the "resize source" size), **centred in the slot**;
+  no "scale to fill cell" checkbox exists. (FitToCell exists in the engine but
+  scales uniformly + centres; it isn't what N-up uses.)
+- **Fill sheet — best fit**: `cols = floor((usableW+gap)/(w+gap))`,
+  `rows = floor((usableH+gap)/(h+gap))`, tried for the page upright and turned
+  90°; takes the larger count, **ticks "Turn pieces 90°" itself**, sets
+  Rows/Columns, and (pages ≤ 2) Copies. Uses one `gap` and one `margin` for
+  both axes. Status bar says "Fill sheet: R × C = N-up".
+- **Turn pieces 90°**: swaps the page's w/h before fitting and adds rotation
+  `+90` (front) / `+270` (back) per placement.
+- **Gap**: "Space down" defaults to "Space across" until edited
+  (`GapYOf`). Per-column gap list ("4 4 8 4 4", cycles) lives in More layout.
+- **Placement** (Where the pages sit): Centred (default) / Top left / Trim to
+  pages (sheet shrinks to the block + margins). Plus "A different margin on
+  each side", "Turn the whole block 0/90/180°", "Write a trim box".
+- **More layout** (collapsed): gap list, per-slot 180° flip rule ("0 1"
+  repeats along row), page-order shuffle rule ("4* 3* 1 2": `*` turns, `X`
+  blank), copies of the whole layout across × down (`LayoutCopiesX/Y`).
+- **Coordinates**: PdfSharp is y-down, so row 0 is naturally the top.
+  Ours is y-up — keep the row-0-is-top fix.
+- **Other cards on the same panel**: Page steps before imposing (pipeline run
+  on a copy), Marks, Press alignment, unit toggle mm/cm/inch/pt, Global
+  settings.
+
+### Where our N-up still differs (as of this note)
+1. `plan_sheets` repeats the whole sequence for copies; Printji repeats each
+   page `copies` times. WRONG.
+2. We invented a "Next page / Repeat one page" toggle and a "Scale each page"
+   checkbox; Printji has neither. Replace with: auto-copies when pages ≤ 2,
+   ActualSize centred in slot.
+3. No duplex pairing yet ("Printing sides" is a dead toggle): need front/back
+   sheets, mirrored back, sheet counts, sheet order.
+4. Best-fit should also set Copies (≤2 pages) and tick Turn 90° when rotated.
+5. Turn 90° (and back-side 270°) not implemented.
+6. Missing: More layout, Where the pages sit (we hard-code Centre), per-side
+   margins, unit toggle, page steps, marks.
+
 ## Infrastructure
 
 | Item | Status |
