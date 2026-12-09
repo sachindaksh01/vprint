@@ -10,6 +10,7 @@ rust-version.workspace = true
 [dependencies]
 unikit-core = { path = "../unikit-core" }
 thiserror.workspace = true
+lopdf = "0.42.0"
 
 [lints]
 workspace = true

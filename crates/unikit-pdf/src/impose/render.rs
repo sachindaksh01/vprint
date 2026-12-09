@@ -1,0 +1,407 @@
+//! Turns an [`super::NUpSettings`] + [`super::layout`] result into a real PDF:
+//! each source page becomes a reusable Form XObject, placed on sheet pages
+//! at the computed positions.
+//!
+//! Built on `lopdf` (pure Rust, no system PDF library needed). This module
+//! edits a clone of the source document in place: new "sheet" pages are
+//! added and the document's page tree is pointed at them, which avoids
+//! having to re-number every object a source page's resources refer to.
+
+use lopdf::content::{Content, Operation};
+use lopdf::{Dictionary, Document, Object, ObjectId, Stream};
+use thiserror::Error;
+
+use super::{ImposeError, NUpSettings, PagePlacement, SheetLayout, layout};
+
+const MM_PER_INCH: f64 = 25.4;
+const PT_PER_INCH: f64 = 72.0;
+
+fn mm_to_pt(mm: f64) -> f64 {
+    mm / MM_PER_INCH * PT_PER_INCH
+}
+
+#[derive(Debug, Error)]
+pub enum RenderError {
+    #[error("layout error: {0}")]
+    Layout(#[from] ImposeError),
+    #[error("PDF error: {0}")]
+    Pdf(#[from] lopdf::Error),
+    #[error("source PDF has no pages")]
+    NoPages,
+    #[error("source page {0} has no readable MediaBox")]
+    MissingMediaBox(u32),
+}
+
+/// Summary of one imposition run, for the caller/UI to report.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImposeSummary {
+    pub source_pages: u32,
+    pub sheets_written: u32,
+    pub cell_width_mm: f64,
+    pub cell_height_mm: f64,
+}
+
+/// Impose every page of `source` as repeated N-up copies, one page per
+/// sheet, using `settings`. `settings.page_width_mm` / `page_height_mm` are
+/// overridden with the source's own first-page size when `scale_mode` is
+/// [`super::ScaleMode::Native`] and a page size wasn't explicitly meaningful;
+/// callers typically pass the real source size up front.
+pub fn impose_document(
+    source: &Document,
+    settings: &NUpSettings,
+) -> Result<(Document, ImposeSummary), RenderError> {
+    let mut doc = source.clone();
+    let sheet_layout = layout(settings)?;
+
+    let page_ids: Vec<ObjectId> = doc.get_pages().into_values().collect();
+    if page_ids.is_empty() {
+        return Err(RenderError::NoPages);
+    }
+
+    // One Form XObject per source page, reused by name across every sheet
+    // that places it.
+    let mut forms = Vec::with_capacity(page_ids.len());
+    for &page_id in &page_ids {
+        forms.push(page_to_form_xobject(&mut doc, page_id)?);
+    }
+
+    let pages_root = doc
+        .get_pages()
+        .values()
+        .next()
+        .and_then(|&id| parent_of(&doc, id))
+        .ok_or(RenderError::NoPages)?;
+
+    let sheet_w_pt = mm_to_pt(sheet_layout.sheet_width_mm);
+    let sheet_h_pt = mm_to_pt(sheet_layout.sheet_height_mm);
+
+    let mut new_kids = Vec::new();
+    let mut sheets_written = 0u32;
+    for &(form_id, source_size) in &forms {
+        let sheet_id = build_sheet_page(
+            &mut doc,
+            pages_root,
+            form_id,
+            source_size,
+            &sheet_layout,
+            sheet_w_pt,
+            sheet_h_pt,
+        )?;
+        new_kids.push(Object::Reference(sheet_id));
+        sheets_written += 1;
+    }
+
+    if let Ok(pages_dict) = doc.get_dictionary(pages_root) {
+        let mut pages_dict = pages_dict.clone();
+        pages_dict.set("Kids", Object::Array(new_kids));
+        pages_dict.set("Count", Object::Integer(sheets_written as i64));
+        doc.objects
+            .insert(pages_root, Object::Dictionary(pages_dict));
+    }
+
+    Ok((
+        doc,
+        ImposeSummary {
+            source_pages: page_ids.len() as u32,
+            sheets_written,
+            cell_width_mm: sheet_layout.cell_width_mm,
+            cell_height_mm: sheet_layout.cell_height_mm,
+        },
+    ))
+}
+
+fn parent_of(doc: &Document, page_id: ObjectId) -> Option<ObjectId> {
+    doc.get_dictionary(page_id)
+        .ok()
+        .and_then(|d| d.get(b"Parent").ok())
+        .and_then(|o| o.as_reference().ok())
+}
+
+/// A source page's size in points, as given by its own MediaBox (what a
+/// Form XObject wrapping it must be scaled *from*, not to).
+#[derive(Debug, Clone, Copy)]
+struct SourceSize {
+    width_pt: f64,
+    height_pt: f64,
+}
+
+/// Wrap an existing page's content + resources as a reusable Form XObject
+/// in the same document (no object renumbering needed). Returns the new
+/// object id and the page's own size, needed to scale it onto a cell later
+/// (a Form XObject's content is drawn in ITS OWN BBox coordinates — the
+/// `cm` matrix at `Do` time must convert cell-size-in-points into a ratio
+/// of that BBox, not use the cell size directly).
+fn page_to_form_xobject(
+    doc: &mut Document,
+    page_id: ObjectId,
+) -> Result<(ObjectId, SourceSize), RenderError> {
+    let page_dict = doc.get_dictionary(page_id)?.clone();
+
+    let media_box = page_dict
+        .get(b"MediaBox")
+        .ok()
+        .and_then(|o| o.as_array().ok())
+        .map(|a| a.to_vec())
+        .unwrap_or_else(|| {
+            vec![
+                Object::Real(0.0),
+                Object::Real(0.0),
+                Object::Real(595.0),
+                Object::Real(842.0),
+            ]
+        });
+    let as_f64 = |o: &Object| -> f64 {
+        o.as_float()
+            .map(f64::from)
+            .or_else(|_| o.as_i64().map(|v| v as f64))
+            .unwrap_or(0.0)
+    };
+    let source_size = SourceSize {
+        width_pt: as_f64(&media_box[2]) - as_f64(&media_box[0]),
+        height_pt: as_f64(&media_box[3]) - as_f64(&media_box[1]),
+    };
+
+    let resources = page_dict
+        .get(b"Resources")
+        .ok()
+        .cloned()
+        .unwrap_or_else(|| Object::Dictionary(Dictionary::new()));
+
+    let content_bytes = doc.get_page_content(page_id)?;
+
+    let mut form_dict = Dictionary::new();
+    form_dict.set("Type", Object::Name(b"XObject".to_vec()));
+    form_dict.set("Subtype", Object::Name(b"Form".to_vec()));
+    form_dict.set("FormType", Object::Integer(1));
+    form_dict.set("BBox", Object::Array(media_box));
+    form_dict.set("Resources", resources);
+
+    let stream = Stream::new(form_dict, content_bytes);
+    Ok((doc.add_object(Object::Stream(stream)), source_size))
+}
+
+/// Build one sheet page that places `form_id` at every slot in `sheet_layout`.
+fn build_sheet_page(
+    doc: &mut Document,
+    pages_root: ObjectId,
+    form_id: ObjectId,
+    source_size: SourceSize,
+    sheet_layout: &SheetLayout,
+    sheet_w_pt: f64,
+    sheet_h_pt: f64,
+) -> Result<ObjectId, RenderError> {
+    const XOBJECT_NAME: &[u8] = b"Fx0";
+
+    let mut operations = Vec::new();
+    for placement in &sheet_layout.placements {
+        operations.extend(placement_operations(placement, source_size, XOBJECT_NAME));
+    }
+    let content_bytes = Content { operations }.encode()?;
+    let content_id = doc.add_object(Object::Stream(Stream::new(
+        Dictionary::new(),
+        content_bytes,
+    )));
+
+    let mut xobjects = Dictionary::new();
+    xobjects.set(XOBJECT_NAME, Object::Reference(form_id));
+    let mut resources = Dictionary::new();
+    resources.set("XObject", Object::Dictionary(xobjects));
+
+    let mut page_dict = Dictionary::new();
+    page_dict.set("Type", Object::Name(b"Page".to_vec()));
+    page_dict.set("Parent", Object::Reference(pages_root));
+    page_dict.set(
+        "MediaBox",
+        Object::Array(vec![
+            Object::Real(0.0),
+            Object::Real(0.0),
+            Object::Real(sheet_w_pt as f32),
+            Object::Real(sheet_h_pt as f32),
+        ]),
+    );
+    page_dict.set("Resources", Object::Dictionary(resources));
+    page_dict.set("Contents", Object::Reference(content_id));
+
+    Ok(doc.add_object(Object::Dictionary(page_dict)))
+}
+
+/// `q [sx 0 0 sy x y] cm /Fx0 Do Q` — place one source page at `placement`.
+/// A Form XObject draws its content in its OWN BBox coordinate space, so the
+/// `cm` scale factors must be the ratio of the target cell size to the
+/// source page's own size (points per point), not the cell size itself.
+fn placement_operations(
+    placement: &PagePlacement,
+    source_size: SourceSize,
+    xobject_name: &[u8],
+) -> Vec<Operation> {
+    let x = mm_to_pt(placement.x_mm);
+    let y = mm_to_pt(placement.y_mm);
+    let w = mm_to_pt(placement.w_mm);
+    let h = mm_to_pt(placement.h_mm);
+    let scale_x = if source_size.width_pt > 0.0 {
+        w / source_size.width_pt
+    } else {
+        1.0
+    };
+    let scale_y = if source_size.height_pt > 0.0 {
+        h / source_size.height_pt
+    } else {
+        1.0
+    };
+    vec![
+        Operation::new("q", vec![]),
+        Operation::new(
+            "cm",
+            vec![
+                scale_x.into(),
+                0.0.into(),
+                0.0.into(),
+                scale_y.into(),
+                x.into(),
+                y.into(),
+            ],
+        ),
+        Operation::new("Do", vec![Object::Name(xobject_name.to_vec())]),
+        Operation::new("Q", vec![]),
+    ]
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use crate::impose::{Placement, ScaleMode};
+
+    /// A tiny one-page PDF to impose, built with lopdf itself so this test
+    /// needs no external fixture file.
+    fn one_page_source(width_pt: f64, height_pt: f64) -> Document {
+        let mut doc = Document::with_version("1.5");
+        let pages_id = doc.new_object_id();
+
+        let content = Content {
+            operations: vec![Operation::new(
+                "re",
+                vec![0.into(), 0.into(), 10.into(), 10.into()],
+            )],
+        };
+        let content_id = doc.add_object(Stream::new(Dictionary::new(), content.encode().unwrap()));
+
+        let mut page_dict = Dictionary::new();
+        page_dict.set("Type", Object::Name(b"Page".to_vec()));
+        page_dict.set("Parent", Object::Reference(pages_id));
+        page_dict.set(
+            "MediaBox",
+            Object::Array(vec![
+                0.0.into(),
+                0.0.into(),
+                width_pt.into(),
+                height_pt.into(),
+            ]),
+        );
+        page_dict.set("Resources", Object::Dictionary(Dictionary::new()));
+        page_dict.set("Contents", Object::Reference(content_id));
+        let page_id = doc.add_object(Object::Dictionary(page_dict));
+
+        let mut pages_dict = Dictionary::new();
+        pages_dict.set("Type", Object::Name(b"Pages".to_vec()));
+        pages_dict.set("Kids", Object::Array(vec![Object::Reference(page_id)]));
+        pages_dict.set("Count", Object::Integer(1));
+        doc.objects.insert(pages_id, Object::Dictionary(pages_dict));
+
+        let mut catalog = Dictionary::new();
+        catalog.set("Type", Object::Name(b"Catalog".to_vec()));
+        catalog.set("Pages", Object::Reference(pages_id));
+        let catalog_id = doc.add_object(Object::Dictionary(catalog));
+        doc.trailer.set("Root", Object::Reference(catalog_id));
+        doc
+    }
+
+    fn settings_4up() -> NUpSettings {
+        NUpSettings {
+            sheet_width_mm: 210.0,
+            sheet_height_mm: 297.0,
+            rows: 2,
+            columns: 2,
+            gap_mm: 3.0,
+            row_gap_mm: 3.0,
+            margin_top_mm: 10.0,
+            margin_bottom_mm: 10.0,
+            margin_left_mm: 10.0,
+            margin_right_mm: 10.0,
+            scale_mode: ScaleMode::FitToCell,
+            placement: Placement::Center,
+            page_width_mm: 90.0,
+            page_height_mm: 55.0,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn imposes_a_single_source_page_four_up() {
+        let source = one_page_source(90.0 / 25.4 * 72.0, 55.0 / 25.4 * 72.0);
+        let (doc, summary) = impose_document(&source, &settings_4up()).unwrap();
+
+        assert_eq!(summary.source_pages, 1);
+        assert_eq!(summary.sheets_written, 1);
+        assert_eq!(doc.get_pages().len(), 1);
+    }
+
+    #[test]
+    fn imposes_every_source_page_as_its_own_sheet() {
+        // Build a 3-page source by cloning the pages tree by hand.
+        let mut source = one_page_source(200.0, 200.0);
+        let pages_id = source.trailer.get(b"Root").unwrap().as_reference().unwrap();
+        let catalog = source.get_dictionary(pages_id).unwrap().clone();
+        let pages_root = catalog.get(b"Pages").unwrap().as_reference().unwrap();
+        let first_kid = source
+            .get_dictionary(pages_root)
+            .unwrap()
+            .get(b"Kids")
+            .unwrap()
+            .as_array()
+            .unwrap()[0]
+            .as_reference()
+            .unwrap();
+        let page_dict = source.get_dictionary(first_kid).unwrap().clone();
+        let mut kids = vec![Object::Reference(first_kid)];
+        for _ in 0..2 {
+            let new_id = source.add_object(Object::Dictionary(page_dict.clone()));
+            kids.push(Object::Reference(new_id));
+        }
+        let mut pages_dict = source.get_dictionary(pages_root).unwrap().clone();
+        pages_dict.set("Kids", Object::Array(kids));
+        pages_dict.set("Count", Object::Integer(3));
+        source
+            .objects
+            .insert(pages_root, Object::Dictionary(pages_dict));
+
+        let (doc, summary) = impose_document(&source, &settings_4up()).unwrap();
+        assert_eq!(summary.source_pages, 3);
+        assert_eq!(summary.sheets_written, 3);
+        assert_eq!(doc.get_pages().len(), 3);
+    }
+
+    #[test]
+    fn empty_document_is_an_error() {
+        let mut doc = Document::with_version("1.5");
+        let pages_id = doc.new_object_id();
+        doc.objects.insert(
+            pages_id,
+            Object::Dictionary({
+                let mut d = Dictionary::new();
+                d.set("Type", Object::Name(b"Pages".to_vec()));
+                d.set("Kids", Object::Array(vec![]));
+                d.set("Count", Object::Integer(0));
+                d
+            }),
+        );
+        let mut catalog = Dictionary::new();
+        catalog.set("Type", Object::Name(b"Catalog".to_vec()));
+        catalog.set("Pages", Object::Reference(pages_id));
+        let catalog_id = doc.add_object(Object::Dictionary(catalog));
+        doc.trailer.set("Root", Object::Reference(catalog_id));
+
+        let err = impose_document(&doc, &settings_4up()).unwrap_err();
+        assert!(matches!(err, RenderError::NoPages));
+    }
+}

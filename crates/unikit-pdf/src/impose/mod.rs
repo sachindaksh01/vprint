@@ -10,6 +10,8 @@
 
 use thiserror::Error;
 
+pub mod render;
+
 /// How a source page is sized onto its grid cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ScaleMode {
