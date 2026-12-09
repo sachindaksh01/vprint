@@ -13,6 +13,7 @@
 use thiserror::Error;
 
 pub mod booklet;
+pub mod dutch;
 pub mod gang;
 pub mod sidebind;
 pub mod marks;
@@ -42,6 +43,7 @@ pub enum LayoutMode {
     CutStack,
     SaddleStitch,
     GangUp,
+    Dutch,
 }
 
 /// `ScaleMode.ActualSize` is what the N-up tab always uses: pages go in at
@@ -121,6 +123,8 @@ pub struct Settings {
     /// Gang up: how many of each design (one design per source page).
     pub gang_qty: Vec<i32>,
     pub gang_auto: bool,
+    /// Dutch cut: turn the back side 180°.
+    pub gang_back_rotate: bool,
     /// Booklet: pages up on one side (2, 4, 8, 16 or 32).
     pub booklet_up: i32,
     pub perfect_bound: bool,
@@ -182,6 +186,7 @@ impl Default for Settings {
             die_marks: false,
             gang_qty: Vec::new(),
             gang_auto: false,
+            gang_back_rotate: false,
             booklet_up: 2,
             perfect_bound: false,
             sheets_per_signature: 1,
@@ -363,6 +368,34 @@ fn sheet_dims_pt(s: &Settings) -> (f64, f64) {
 /// first page's size in points.
 pub fn sheet_geometry(src_w: f64, src_h: f64, s: &Settings) -> Result<Geometry, ImposeError> {
     let (mut sheet_w, mut sheet_h) = sheet_dims_pt(s);
+    if s.layout_mode == LayoutMode::Dutch {
+        let (slots, sw, sh) = dutch::arrange(src_w, src_h, s);
+        if sw <= 0.0 || sh <= 0.0 {
+            return Err(ImposeError::SheetTooSmall);
+        }
+        return Ok(Geometry {
+            sheet_w: sw,
+            sheet_h: sh,
+            slot_w: src_w,
+            slot_h: src_h,
+            gap_x: mm_to_pt(s.gap_mm),
+            gap_y: mm_to_pt(s.gap_mm),
+            block_w: sw,
+            block_h: sh,
+            full_w: sw,
+            full_h: sh,
+            origin_x: 0.0,
+            origin_y: 0.0,
+            rows: 1,
+            cols: 1,
+            copies_x: 1,
+            copies_y: 1,
+            turn: 0,
+            per_sheet: dutch::placed_count(slots.len(), s),
+            col_x: vec![0.0],
+            row_y: vec![0.0],
+        });
+    }
     if s.layout_mode == LayoutMode::GangUp {
         if sheet_w <= 0.0 || sheet_h <= 0.0 {
             return Err(ImposeError::SheetTooSmall);
@@ -495,6 +528,9 @@ pub fn count_sheets(page_count: usize, s: &Settings, per_sheet: usize) -> usize 
     if s.layout_mode == LayoutMode::GangUp {
         return 1;
     }
+    if s.layout_mode == LayoutMode::Dutch {
+        return if s.duplex { 2 } else { 1 };
+    }
     if s.layout_mode == LayoutMode::SaddleStitch {
         return booklet::Plan::for_pages(page_count, s).physical() * if s.booklet_print_as != 0 { 1 } else { 2 };
     }
@@ -584,6 +620,9 @@ pub fn place_sheet(
 ) -> Vec<PlacedPage> {
     if s.layout_mode == LayoutMode::SaddleStitch {
         return booklet_slots(page_sizes, s, sheet_index, g);
+    }
+    if s.layout_mode == LayoutMode::Dutch {
+        return dutch::place(page_sizes, s, sheet_index);
     }
     let mut out = Vec::new();
     let page_count = page_sizes.len();

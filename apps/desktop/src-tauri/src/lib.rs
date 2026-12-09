@@ -26,6 +26,8 @@ fn list_categories() -> Vec<Category> {
 #[serde(rename_all = "camelCase", default)]
 struct NUpArgs {
     cut_stack: bool,
+    dutch: bool,
+    gang_back_rotate: bool,
     gang: bool,
     gang_qty: Vec<i32>,
     gang_auto: bool,
@@ -87,6 +89,8 @@ impl Default for NUpArgs {
         let d = Settings::default();
         NUpArgs {
             cut_stack: false,
+            dutch: false,
+            gang_back_rotate: false,
             gang: false,
             gang_qty: Vec::new(),
             gang_auto: false,
@@ -149,7 +153,10 @@ impl From<NUpArgs> for Settings {
         Settings {
             gang_qty: a.gang_qty,
             gang_auto: a.gang_auto,
-            layout_mode: if a.gang {
+            gang_back_rotate: a.gang_back_rotate,
+            layout_mode: if a.dutch {
+                LayoutMode::Dutch
+            } else if a.gang {
                 LayoutMode::GangUp
             } else if a.booklet {
                 LayoutMode::SaddleStitch
@@ -280,6 +287,7 @@ struct SummaryDto {
     booklet: Option<unikit_pdf::impose::booklet::Summary>,
     booklet_warning: Option<String>,
     gang: Option<unikit_pdf::impose::gang::Summary>,
+    dutch_capacity: Option<usize>,
 }
 
 /// Everything the status bar and sheet navigator need; never fails (an
@@ -298,6 +306,7 @@ fn nup_summary(sizes_pt: Vec<(f64, f64)>, args: NUpArgs) -> SummaryDto {
             error: None,
             booklet: (s.layout_mode == LayoutMode::SaddleStitch).then(|| unikit_pdf::impose::booklet::summary(sizes_pt.len(), &s)),
             booklet_warning: unikit_pdf::impose::booklet_fit_warning(first.0, first.1, &s),
+            dutch_capacity: (s.layout_mode == LayoutMode::Dutch).then(|| unikit_pdf::impose::dutch::arrange(first.0, first.1, &s).0.len()),
             gang: (s.layout_mode == LayoutMode::GangUp).then(|| unikit_pdf::impose::gang::summary(&sizes_pt, &s)),
         },
         Err(e) => SummaryDto {
@@ -310,6 +319,7 @@ fn nup_summary(sizes_pt: Vec<(f64, f64)>, args: NUpArgs) -> SummaryDto {
             booklet: None,
             booklet_warning: None,
             gang: None,
+            dutch_capacity: None,
         },
     }
 }

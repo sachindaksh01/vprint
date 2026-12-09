@@ -216,3 +216,4 @@ select.combo { color-scheme: light; }
 .gsize { font-size: 11px; color: #8a8a8a; }
 .gqty { display: flex; gap: 6px; align-items: center; grid-row: span 2; grid-column: 2; }
 .gqty .num, .gqty input { width: 84px; }
+.frame.cut { border: 1px dashed #00868b; }
