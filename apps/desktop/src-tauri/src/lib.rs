@@ -1,5 +1,3 @@
-mod editor;
-
 use serde::{Deserialize, Serialize};
 use unikit_core::{Category, Registry};
 use unikit_pdf::impose::render::{Source, impose_to_file};
@@ -392,19 +390,6 @@ async fn vdp_check(job: unikit_pdf::impose::vdp::Job) -> Result<VdpOut, String> 
     .map_err(|e| e.to_string())?
 }
 
-/// Is the PDF engine of the Editor installed?
-#[tauri::command]
-fn editor_status() -> serde_json::Value {
-    let p = editor::find_exe();
-    serde_json::json!({ "available": p.is_some(), "path": p.map(|p| p.to_string_lossy().into_owned()) })
-}
-
-/// Runs one PdfCraft tool (see `pdfcraft-cli tools`). Off the UI thread: some take a while.
-#[tauri::command]
-async fn editor_call(tool: String, args: serde_json::Value) -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(move || editor::call(&tool, args)).await.map_err(|e| e.to_string())?
-}
-
 /// Page count of a PDF (PDF Tools file list).
 #[tauri::command]
 fn pdftools_count(path: String) -> Result<usize, String> {
@@ -662,8 +647,6 @@ pub fn run() {
             vdp_open_job,
             vdp_export,
             vdp_check,
-            editor_status,
-            editor_call,
             pdftools_count,
             pdftools_plan,
             pdftools_run,

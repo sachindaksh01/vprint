@@ -7,7 +7,6 @@ import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Ma
 import { PresetsDialog } from '../presets'
 import { VdpPanel, VDP_DEFAULT, vdpFindings, type VdpJob, type VdpReport } from '../VdpPanel'
 import { PdfToolsView } from '../PdfToolsView'
-import { EditorView } from '../EditorView'
 import { PlatePanel, PLATE_DEFAULT, newPlateDesign, plateJob, type PlateCatalog, type PlateDesign, type PlateState } from '../PlatePanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
 import * as pdfjs from 'pdfjs-dist'
@@ -37,7 +36,6 @@ interface Args {
   cutStack: boolean
   vdp: boolean
   pdf: boolean
-  editor: boolean
   plate: boolean
   dutch: boolean
   gangBackRotate: boolean
@@ -113,7 +111,6 @@ const DEFAULTS: Args = {
   cutStack: false,
   vdp: false,
   pdf: false,
-  editor: false,
   plate: false,
   dutch: false,
   gangBackRotate: false,
@@ -1188,7 +1185,7 @@ export default function NUpTool() {
 
       <div className="dock">
         {DOCK.map(([label, k, tip]) => {
-          const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor' }
+          const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf' }
           const MODES = Object.values(FLAG)
           const on = k === 'nup' ? !MODES.some((m) => a[m]) : !!FLAG[k] && !!a[FLAG[k]]
           return (
@@ -1209,8 +1206,7 @@ export default function NUpTool() {
       </div>
 
       {a.pdf && <PdfToolsView flash={flash} />}
-      {a.editor && <EditorView flash={flash} />}
-      <div className="main" style={a.pdf || a.editor ? { display: 'none' } : undefined}>
+      <div className="main" style={a.pdf ? { display: 'none' } : undefined}>
         <div className="left">
           {!own && <Card title="Sheet" help="The paper the pages are printed on.">
             <select
