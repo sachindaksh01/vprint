@@ -73,6 +73,10 @@ export function EditorView(props: { flash: (t: string) => void }) {
   const [gen, setGen] = useState(0)
   const [editing, setEditing] = useState<{ key: string; value: string; orig: string; para: number } | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [imgPage, setImgPage] = useState(0)
+  const [cache, setCache] = useState<Record<string, { url: string }>>({})
+  const [vis, setVis] = useState<number[]>([])
+  const progScroll = useRef(false)
   const [pivot, setPivot] = useState<Pt | null>(null)
   const [handleMode, setHandleMode] = useState<'size' | 'rotate'>('size')
   const [freeMode, setFreeMode] = useState<'rotate' | 'reflect' | 'scale' | 'skew'>('rotate')
@@ -162,6 +166,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
     } catch { /* fine */ }
     objsRef.current = list
     setImg({ url, w: probe.naturalWidth, h: probe.naturalHeight })
+    setImgPage(p)
     setObjs(list)
     setObjGen(generation)
     // a selection that no longer exists goes away
@@ -807,6 +812,63 @@ export function EditorView(props: { flash: (t: string) => void }) {
     return () => window.removeEventListener('keydown', k)
   }) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- continuous scrolling through the pages
+  const calcVis = () => {
+    const s = scroller.current
+    if (!s || !live.current.ds) return null
+    const box = s.getBoundingClientRect()
+    const mid = box.top + s.clientHeight / 2
+    let best = live.current.page
+    let bd = 1e9
+    const seen: number[] = []
+    s.querySelectorAll<HTMLElement>('[data-pg]').forEach((el) => {
+      const r = el.getBoundingClientRect()
+      const n = Number(el.dataset.pg)
+      const d = r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid))
+      if (d < bd) { bd = d; best = n }
+      if (r.bottom > box.top - s.clientHeight && r.top < box.bottom + s.clientHeight) seen.push(n)
+    })
+    return { best, seen }
+  }
+  const onScrollPages = () => {
+    if (organize) return
+    const v = calcVis()
+    if (!v) return
+    if (!progScroll.current && v.best !== live.current.page && !editing && !drag) { setPage(v.best); setSel([]) }
+    setVis((o) => (o.join() === v.seen.join() ? o : v.seen))
+  }
+  useEffect(() => { const t = window.setTimeout(() => { const v = calcVis(); if (v) setVis((o) => (o.join() === v.seen.join() ? o : v.seen)) }, 80); return () => window.clearTimeout(t) }, [ds?.pages, gen, zoom, imgPage, organize]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const s = scroller.current
+    if (!s || organize) return
+    const el = s.querySelector<HTMLElement>(`[data-pg="${page}"]`)
+    if (!el) return
+    const box = s.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    const mid = box.top + s.clientHeight / 2
+    if (r.top <= mid && r.bottom >= mid) return
+    progScroll.current = true
+    s.scrollTo({ top: s.scrollTop + (r.top - box.top) - 20 })
+    window.setTimeout(() => { progScroll.current = false }, 450)
+  }, [page]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!ds || organize) return
+    let dead = false
+    ;(async () => {
+      for (const p of vis) {
+        if (dead) return
+        if (p === page && imgPage === page) continue
+        const k = `${gen}|${zoom}|${p}`
+        if (cache[k]) continue
+        try {
+          const r = await call('page_render', { doc: ds.doc, page: p, dpi: Math.round(72 * zoom) })
+          if (r.image && !dead) setCache((c) => ({ ...Object.fromEntries(Object.entries(c).filter(([kk]) => kk.startsWith(`${gen}|${zoom}|`))), [k]: { url: `data:image/png;base64,${r.image}` } }))
+        } catch { /* skip */ }
+      }
+    })()
+    return () => { dead = true }
+  }, [vis.join(), gen, zoom, page, imgPage, organize, ds?.doc]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---- thumbnails for Organize pages
   useEffect(() => {
     if (!organize || !ds) return
@@ -1103,7 +1165,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
                   </div>
                 )}
                 </div>
-                <div className="pc-scroll" ref={scroller}>
+                <div className="pc-scroll" ref={scroller} onScroll={onScrollPages}>
                   {!ds ? (
                     <div className="pc-welcome">
                       <h1>Edit a PDF</h1>
@@ -1113,7 +1175,11 @@ export function EditorView(props: { flash: (t: string) => void }) {
                       </div>
                     </div>
                   ) : (
-                    <div className="pc-page-wrap">
+                    <div className="pc-page-wrap" style={{ flexDirection: 'column', alignItems: 'center', gap: 18 }}>
+                      {Array.from({ length: ds.pages }, (_, i) => i + 1).map((pn) => (
+                        <div key={pn} data-pg={pn} style={{ position: 'relative', flex: 'none' }}>
+                          {pn === page && imgPage === page ? (
+                        <>
                       {img && (
                         <div
                           ref={stage}
@@ -1223,6 +1289,15 @@ export function EditorView(props: { flash: (t: string) => void }) {
                           )}
                         </div>
                       )}
+                        </>
+                          ) : (
+                            <div style={{ position: 'relative', width: img?.w ?? 500, height: img?.h ?? 700, background: '#fff', boxShadow: '0 2px 12px rgba(0,0,0,.25)', display: 'grid', placeItems: 'center', color: '#aaa', fontSize: 12 }}>
+                              {cache[`${gen}|${zoom}|${pn}`] ? <img src={cache[`${gen}|${zoom}|${pn}`].url} width={img?.w} height={img?.h} alt="" draggable={false} style={{ display: 'block' }} /> : <span>Page {pn}</span>}
+                              {pn !== page && <div onMouseDown={() => { if (!drag) { setPage(pn); setSel([]) } }} style={{ position: 'absolute', inset: 0, cursor: 'pointer' }} />}
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
