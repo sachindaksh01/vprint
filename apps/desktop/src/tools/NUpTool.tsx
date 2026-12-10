@@ -6,6 +6,7 @@ import { Card, Check, Expander, Num, Seg, Switch, clamp, fmt } from '../ui'
 import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Mark } from '../marks'
 import { PresetsDialog } from '../presets'
 import { CustomizeDialog, keyLabel, useCommands, useKeyVersion } from '../keys'
+import { AboutDialog, HelpDialog, LicenseDialog, UpdateDialog, autoCheckOn, checkForUpdate, markChecked, openReport } from '../about'
 import { VdpPanel, VDP_DEFAULT, vdpFindings, type VdpJob, type VdpReport } from '../VdpPanel'
 import { PdfToolsView } from '../PdfToolsView'
 import { EditorView } from '../EditorView'
@@ -274,7 +275,7 @@ const MENUS: Record<string, [string, string, string][]> = {
   About: [['About Vprint', 'about', ''], ['Check for Updates', 'upd', ''], ['License Information', 'lic', '']],
   Help: [['How to use Vprint', 'how', 'F1'], ['Step-by-step guides', 'guides', ''], ['Report a problem…', 'report', '']],
 }
-const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets', 'customize'])
+const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets', 'customize', 'about', 'upd', 'lic', 'how', 'guides', 'report'])
 const CMD_OF: Record<string, string> = { open: 'file.open', close: 'file.close', export: 'file.export', presets: 'file.presets', customize: 'file.customize', exit: 'file.exit', how: 'help.how' }
 const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor' }
 const MODES = Object.values(FLAG)
@@ -462,7 +463,7 @@ export default function NUpTool() {
   const [stepMenu, setStepMenu] = useState(false)
   const [thumbs, setThumbs] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
-  const [dialog, setDialog] = useState<null | 'presets' | 'global' | 'customize' | { marks: number; add?: boolean }>(null)
+  const [dialog, setDialog] = useState<null | 'presets' | 'global' | 'customize' | 'about' | 'updates' | 'license' | 'help' | { marks: number; add?: boolean }>(null)
   const [g, setG] = useState<GlobalCfg>(loadGlobal())
   const [findings, setFindings] = useState<string[] | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -1080,6 +1081,13 @@ export default function NUpTool() {
   })()
   const step = unit === 'mm' ? 1 : 0.1
   useKeyVersion()
+  useEffect(() => {
+    if (!autoCheckOn()) return
+    void checkForUpdate().then((u) => {
+      if (u.state !== 'error') markChecked()
+      if (u.state === 'new') flash(`Vprint ${u.latest} is available — Help › About › Check for Updates.`)
+    })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const goModule = (k: string, label: string) => {
     if (k === 'nup' || FLAG[k]) setA((p) => ({ ...p, ...Object.fromEntries(MODES.map((m) => [m, k !== 'nup' && m === FLAG[k]])) }))
     else flash(`${label} isn't built in Vprint yet.`)
@@ -1098,6 +1106,7 @@ export default function NUpTool() {
     'file.export': () => { if (doc) void exportPdf() },
     'file.presets': () => setDialog('presets'),
     'file.customize': () => setDialog('customize'),
+    'help.how': () => setDialog('help'),
     'file.exit': () => { void getCurrentWindow().close() },
     'view.zoomIn': () => stepZoom(1.25),
     'view.zoomOut': () => stepZoom(1 / 1.25),
@@ -1130,6 +1139,11 @@ export default function NUpTool() {
                       else if (key === 'close') { setSrc(null); setDoc(null); setSummary(null) }
                       else if (key === 'presets') setDialog('presets')
                       else if (key === 'customize') setDialog('customize')
+                      else if (key === 'about') setDialog('about')
+                      else if (key === 'upd') setDialog('updates')
+                      else if (key === 'lic') setDialog('license')
+                      else if (key === 'how' || key === 'guides') setDialog('help')
+                      else if (key === 'report') openReport(flash)
                       else if (key === 'exit') getCurrentWindow().close()
                     }}
                   >
@@ -1141,7 +1155,7 @@ export default function NUpTool() {
           </div>
         ))}
         <div className="spacer" data-tauri-drag-region />
-        <button className="help" title="How to use Vprint" style={{ width: 22, height: 22 }}>?</button>
+        <button className="help" title="How to use Vprint" style={{ width: 22, height: 22 }} onClick={() => setDialog('help')}>?</button>
         <button className="menu" style={{ marginLeft: 10 }} onClick={() => setDialog({ marks: 0 })}>{a.marks.filter((m) => m.on).length > 0 ? `Marks · ${a.marks.filter((m) => m.on).length} on` : 'Marks'} ▾</button>
         <button className="menu" title="Rules for every module — resize pages, page numbers, export names, die-cutter marks" onClick={() => setDialog('global')}>Global settings ▾</button>
         <div className="navyseg" title="Units">
@@ -1171,6 +1185,10 @@ export default function NUpTool() {
         />
       )}
       {dialog === 'customize' && <CustomizeDialog onClose={() => setDialog(null)} />}
+      {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} onUpdates={() => setDialog('updates')} onLicense={() => setDialog('license')} tell={flash} />}
+      {dialog === 'updates' && <UpdateDialog onClose={() => setDialog(null)} tell={flash} />}
+      {dialog === 'license' && <LicenseDialog onClose={() => setDialog(null)} tell={flash} />}
+      {dialog === 'help' && <HelpDialog onClose={() => setDialog(null)} onKeys={() => setDialog('customize')} />}
       {findings && (
         <>
           <div className="scrim" onClick={() => setFindings(null)} />

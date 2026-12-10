@@ -59,3 +59,27 @@
 /* dark theme: the whole window is inverted, pictures are turned back so artwork keeps its colours */
 html.vp-dark { filter: invert(.9) hue-rotate(180deg); background: #111; }
 html.vp-dark img, html.vp-dark canvas, html.vp-dark video, html.vp-dark input[type=color] { filter: invert(1) hue-rotate(180deg); }
+
+/* About / Updates / License / Help */
+.ab-dlg .kz-end { gap: 8px; align-items: center; }
+.ab-body { padding: 0 22px 8px; overflow: auto; line-height: 1.5; }
+.ab-hero { display: flex; gap: 16px; align-items: center; padding: 6px 0 14px; }
+.ab-name { font-size: 24px; font-weight: 700; color: #1b2a4a; }
+.ab-ver { color: #5e5e64; }
+.ab-tag { color: #86868c; margin-top: 2px; }
+.ab-dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 4px 0 10px; }
+.ab-dl dt { color: #86868c; }
+.ab-dl dd { margin: 0; }
+.ab-small { color: #86868c; font-size: 11.5px; }
+.ab-link { border: 0; background: none; color: #c2410c; text-decoration: underline; padding: 0; cursor: pointer; font: inherit; }
+.ab-status { font-size: 15px; font-weight: 600; margin: 4px 0 8px; }
+.ab-status.good { color: #1a7f4b; }
+.ab-status.bad { color: #b42318; }
+.ab-notes { max-height: 150px; overflow: auto; background: #fafafb; border: 1px solid #e0e0e5; border-radius: 8px; padding: 10px; white-space: pre-wrap; font: 11.5px/1.45 ui-monospace, Consolas, monospace; }
+.ab-notes.tall { max-height: 330px; }
+.ab-hr { border: 0; border-top: 1px solid #e0e0e5; margin: 14px 0; }
+.ab-tbl { width: 100%; border-collapse: collapse; }
+.ab-tbl td { padding: 7px 6px; border-bottom: 1px solid #eee; }
+.ab-tbl td:nth-child(2) { color: #5e5e64; white-space: nowrap; }
+.ab-help h5 { margin: 12px 0 4px; }
+.ab-help ul { margin: 0; padding-left: 18px; }

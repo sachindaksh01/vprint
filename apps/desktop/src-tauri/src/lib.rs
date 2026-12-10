@@ -17,6 +17,21 @@ fn build_registry() -> Registry {
 }
 
 /// Called by the UI to build its category list.
+/// Opens a GitHub page in the user's browser (used by About › Check for Updates and Help › Report a problem).
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://github.com/") {
+        return Err("Only GitHub links can be opened from here.".into());
+    }
+    #[cfg(windows)]
+    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
+    #[cfg(target_os = "macos")]
+    let r = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let r = std::process::Command::new("xdg-open").arg(&url).spawn();
+    r.map(|_| ()).map_err(|e| format!("Could not open the browser: {e}"))
+}
+
 #[tauri::command]
 fn list_categories() -> Vec<Category> {
     build_registry().categories().to_vec()
@@ -650,6 +665,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             list_categories,
+            open_url,
             impose_nup,
             inspect_pdf,
             gang_merge,
