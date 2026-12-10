@@ -17,5 +17,3 @@ Thumbs.db
 .env
 .env.*
 
-# PdfCraft engine binary (built by scripts/build-pdfcraft.ps1, ~70 MB)
-apps/desktop/src-tauri/binaries/
