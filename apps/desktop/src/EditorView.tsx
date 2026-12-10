@@ -9,7 +9,7 @@ import './editor/editor.css'
  *  (MIT OR Apache-2.0, github.com/storytold/pdfcraft). */
 
 type Rect = [number, number, number, number]
-type Tool = 'edit' | 'hand' | 'text' | 'image' | 'link'
+type Tool = 'pick' | 'edit' | 'hand' | 'text' | 'image' | 'link'
 type Dlg = 'hf' | 'wm' | 'bg' | 'rotate' | 'insert' | 'delete' | 'extract' | 'link' | null
 interface Obj { key: string; kind: 'added' | 'image' | 'text'; index: number; rect: Rect; text: string | null; type: string; size?: number }
 interface DocState { doc: number; name: string; pages: number; dirty: boolean; undo: string | null; redo: string | null; path: string }
@@ -57,8 +57,8 @@ export function EditorView(props: { flash: (t: string) => void }) {
   const [zoom, setZoom] = useState(1.25)
   const [img, setImg] = useState<{ url: string; w: number; h: number } | null>(null)
   const [objs, setObjs] = useState<Obj[]>([])
-  const [sel, setSel] = useState<string | null>(null)
-  const [tool, setTool] = useState<Tool>('edit')
+  const [sel, setSel] = useState<string[]>([])
+  const [tool, setTool] = useState<Tool>('pick')
   const [busy, setBusy] = useState(false)
   const [more, setMore] = useState(false)
   const [menu, setMenu] = useState<string | null>(null)
@@ -67,8 +67,8 @@ export function EditorView(props: { flash: (t: string) => void }) {
   const [orgSel, setOrgSel] = useState<number[]>([])
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const [gen, setGen] = useState(0)
-  const [editing, setEditing] = useState<{ key: string; value: string } | null>(null)
-  const [drag, setDrag] = useState<{ mode: 'draw' | 'move' | 'size' | 'pan'; x0: number; y0: number; x1: number; y1: number; key?: string; sl?: number; st?: number } | null>(null)
+  const [editing, setEditing] = useState<{ key: string; value: string; orig: string; para: number } | null>(null)
+  const [drag, setDrag] = useState<{ mode: 'draw' | 'move' | 'size' | 'pan' | 'marquee'; x0: number; y0: number; x1: number; y1: number; h?: string; add?: string[]; sl?: number; st?: number } | null>(null)
   const [linkRect, setLinkRect] = useState<Rect | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -95,16 +95,27 @@ export function EditorView(props: { flash: (t: string) => void }) {
     return { doc: m.doc as number, name: String(m.name ?? ''), pages: Number(m.pages ?? 1), dirty: !!m.dirty, undo: (m.undo as string) ?? null, redo: (m.redo as string) ?? null, path: String(m.path ?? '') }
   }
 
+  const live = useRef({ ds, page, zoom })
+  live.current = { ds, page, zoom }
+  const seq = useRef(0)
+  const chain = useRef<Promise<unknown>>(Promise.resolve())
+  const [objGen, setObjGen] = useState(0)
+
+  /** Draws the page and lists what is on it. Only the newest call may touch the screen, so a slow
+   *  older picture can never put old text back. */
   const draw = useCallback(async (d: DocState, p: number, z: number) => {
+    const my = ++seq.current
     const r = await call('page_render', { doc: d.doc, page: p, dpi: Math.round(72 * z) })
-    if (!r.image) return
+    if (!r.image || my !== seq.current) return
     const url = `data:image/png;base64,${r.image}`
     const probe = new Image()
-    await new Promise<void>((ok) => { probe.onload = () => ok(); probe.src = url })
-    setImg({ url, w: probe.naturalWidth, h: probe.naturalHeight })
+    await new Promise<void>((ok) => { probe.onload = () => ok(); probe.onerror = () => ok(); probe.src = url })
+    if (my !== seq.current) return
     const list: Obj[] = []
+    let generation = 0
     try {
       const o = await call('object_list', { doc: d.doc, page: p })
+      generation = Number(o.data.generation ?? 0)
       for (const x of (o.data.objects as Rec[]) ?? []) {
         const rc = rectOf(x.rect)
         if (rc) list.push({ key: `${x.kind}:${x.index}`, kind: x.kind as Obj['kind'], index: Number(x.index), rect: rc, text: (x.text as string) ?? null, type: String(x.type) })
@@ -124,41 +135,50 @@ export function EditorView(props: { flash: (t: string) => void }) {
         if (o && typeof x.size === 'number') o.size = x.size
       }
     } catch { /* fine */ }
+    if (my !== seq.current) return
+    setImg({ url, w: probe.naturalWidth, h: probe.naturalHeight })
     setObjs(list)
+    setObjGen(generation)
+    // a selection that no longer exists goes away
+    setSel((s) => s.filter((k) => list.some((o) => o.key === k)))
   }, [])
 
-  const refresh = useCallback(async (d: DocState | null = ds, p = page, z = zoom) => {
+  /** Reads the document state again and redraws. */
+  const refresh = useCallback(async (d0?: DocState | null, p0?: number, z0?: number) => {
+    const d = d0 ?? live.current.ds
     if (!d) return
-    setBusy(true)
-    try {
-      const l = await call('doc_list')
-      const cur = ((l.data.documents as Rec[]) ?? []).find((x) => x.doc === d.doc)
-      const nd = cur ? readState(cur, d) : d
-      if (nd) setDs(nd)
-      const pg = Math.min(Math.max(1, p), nd?.pages ?? 1)
-      if (pg !== page) setPage(pg)
-      setGen((g) => g + 1)
-      await draw(nd ?? d, pg, z)
-    } catch (e) {
-      flash(String(e))
-    } finally {
-      setBusy(false)
-    }
-  }, [ds, page, zoom, draw, flash])
+    const l = await call('doc_list')
+    const cur = ((l.data.documents as Rec[]) ?? []).find((x) => x.doc === d.doc)
+    const nd = (cur ? readState(cur, d) : d) ?? d
+    setDs(nd)
+    const want = p0 ?? live.current.page
+    const pg = Math.min(Math.max(1, want), nd.pages)
+    if (pg !== live.current.page) setPage(pg)
+    setGen((g) => g + 1)
+    await draw(nd, pg, z0 ?? live.current.zoom)
+  }, [draw])
 
-  const run = async (tool: string, args: Rec, ok?: string): Promise<Reply | null> => {
-    if (!ds) return null
-    setBusy(true)
-    try {
-      const r = await call(tool, { doc: ds.doc, ...args })
-      if (ok) flash(ok)
-      await refresh()
-      return r
-    } catch (e) {
-      flash(String(e))
-      setBusy(false)
-      return null
-    }
+  /** One edit at a time, in the order they were asked for. */
+  const run = (tool: string, args: Rec, ok?: string): Promise<Reply | null> => {
+    const job = chain.current.then(async () => {
+      const d = live.current.ds
+      if (!d) return null
+      setBusy(true)
+      try {
+        const r = await call(tool, { doc: d.doc, ...args })
+        if (ok) flash(ok)
+        await refresh()
+        return r
+      } catch (e) {
+        flash(String(e))
+        try { await refresh() } catch { /* ignore */ }
+        return null
+      } finally {
+        setBusy(false)
+      }
+    })
+    chain.current = job.catch(() => null)
+    return job
   }
 
   const openPath = async (p: string) => {
@@ -168,7 +188,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
       const r = await call('doc_open', { path: p })
       const d = readState(r.data)
       if (!d) throw new Error('The engine did not open the file.')
-      setDs(d); setPage(1); setSel(null); setOrganize(false); setEditing(null)
+      setDs(d); setPage(1); setSel([]); setOrganize(false); setEditing(null)
       await refresh(d, 1, zoom)
     } catch (e) {
       flash(String(e))
@@ -189,12 +209,36 @@ export function EditorView(props: { flash: (t: string) => void }) {
 
   useEffect(() => { if (ds && !organize) void draw(ds, page, zoom) }, [page, zoom, organize]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const selObj = objs.find((o) => o.key === sel) ?? null
+  const selObjs = objs.filter((o) => sel.includes(o.key))
+  const selObj = selObjs.length === 1 ? selObjs[0] : null
   const isText = !!selObj && (selObj.kind === 'text' || (selObj.kind === 'added' && selObj.type === 'text'))
   const formatting = isText || tool === 'text'
+  const bbox: Rect | null = selObjs.length
+    ? [Math.min(...selObjs.map((o) => o.rect[0])), Math.min(...selObjs.map((o) => o.rect[1])), Math.max(...selObjs.map((o) => o.rect[2])), Math.max(...selObjs.map((o) => o.rect[3]))]
+    : null
+  const picking = tool === 'pick' || tool === 'edit'
 
   // keep the Format-text panel in step with the selected text
   useEffect(() => { if (selObj?.size) setFmt((f) => ({ ...f, size: Math.round(selObj.size!) })) }, [sel]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** The paragraph number the engine knows right now for the text at `rect` (numbers go stale after edits). */
+  const freshPara = async (rect: Rect): Promise<{ n: number; text: string; size?: number } | null> => {
+    const d = live.current.ds
+    if (!d) return null
+    const t = await call('text_paragraphs', { doc: d.doc, page: live.current.page })
+    let best: { n: number; text: string; size?: number } | null = null
+    let score = 0
+    for (const x of (t.data.paragraphs as Rec[]) ?? []) {
+      const r = rectOf(x.rect)
+      if (!r) continue
+      const w = Math.min(r[2], rect[2]) - Math.max(r[0], rect[0])
+      const h = Math.min(r[3], rect[3]) - Math.max(r[1], rect[1])
+      if (w <= 0 || h <= 0) continue
+      const s = (w * h) / ((r[2] - r[0]) * (r[3] - r[1]) + (rect[2] - rect[0]) * (rect[3] - rect[1]) - w * h)
+      if (s > score) { score = s; best = { n: Number(x.paragraph), text: String(x.editor_text ?? x.text ?? ''), size: Number(x.size ?? 0) || undefined } }
+    }
+    return best
+  }
 
   const applyFmt = async (patch: Partial<typeof fmt>) => {
     const f = { ...fmt, ...patch }
@@ -202,26 +246,85 @@ export function EditorView(props: { flash: (t: string) => void }) {
     if (!selObj) return
     const style = { font: f.font, size: f.size, bold: f.bold, italic: f.italic, color: f.color, align: f.align }
     if (selObj.kind === 'added') await run('content_update', { page, index: selObj.index, ...style })
-    else if (selObj.kind === 'text') await run('text_edit', { page, paragraph: selObj.index, ...style })
+    else if (selObj.kind === 'text') {
+      const p = await freshPara(selObj.rect)
+      if (p) await run('text_edit', { page, paragraph: p.n, ...style })
+    }
   }
 
   const pt = (e: { clientX: number; clientY: number }): [number, number] => {
     const r = stage.current!.getBoundingClientRect()
     return [(e.clientX - r.left) / zoom, (e.clientY - r.top) / zoom]
   }
+
+  const noOpen = useRef(0)
+  const editRef = useRef(editing)
+  editRef.current = editing
+  const startEdit = async (o: Obj) => {
+    const d = live.current.ds
+    if (!d || busy) return
+    if (o.kind === 'text') {
+      const f = await freshPara(o.rect)
+      if (!f) return flash('That text cannot be edited.')
+      setSel([o.key])
+      setEditing({ key: o.key, value: f.text, orig: f.text, para: f.n })
+    } else if (o.kind === 'added' && o.type === 'text') {
+      setSel([o.key])
+      setEditing({ key: o.key, value: o.text ?? '', orig: o.text ?? '', para: o.index })
+    }
+  }
+
+  const commitEdit = async () => {
+    const e = editRef.current
+    if (!e) return
+    editRef.current = null
+    setEditing(null)
+    noOpen.current = Date.now()
+    const o = objs.find((x) => x.key === e.key)
+    if (!o || e.value === e.orig) {
+      await refresh()
+      return
+    }
+    if (o.kind === 'added') await run('content_update', { page, index: o.index, text: e.value })
+    else await run('text_edit', { page, paragraph: e.para, text: e.value })
+    setSel([])
+  }
+  const cancelEdit = async () => {
+    editRef.current = null
+    setEditing(null)
+    noOpen.current = Date.now()
+    await refresh()
+  }
+
+  // ---- Pick tool: click, shift-click, marquee, move, resize, nudge, delete (as in CorelDRAW)
   const onDown = (e: React.MouseEvent) => {
     if (!ds || e.button !== 0) return
     if (tool === 'hand') { const s = scroller.current!; setDrag({ mode: 'pan', x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, sl: s.scrollLeft, st: s.scrollTop }); return }
     const [x, y] = pt(e)
-    if (tool === 'edit') { setSel(null); setEditing(null); return }
+    if (picking) {
+      if (editing) return
+      if (!e.shiftKey) setSel([])
+      setDrag({ mode: 'marquee', x0: x, y0: y, x1: x, y1: y, add: e.shiftKey ? sel : [] })
+      return
+    }
     setDrag({ mode: 'draw', x0: x, y0: y, x1: x, y1: y })
   }
-  const startObj = (e: React.MouseEvent, o: Obj, mode: 'move' | 'size') => {
+  const onObjDown = (e: React.MouseEvent, o: Obj) => {
+    if (!picking || e.button !== 0 || editing) return
     e.stopPropagation()
-    setSel(o.key)
-    if (o.kind === 'text') return
+    if (tool === 'edit' && (o.kind === 'text' || (o.kind === 'added' && o.type === 'text'))) { void startEdit(o); return }
+    let next = sel
+    if (e.shiftKey) next = sel.includes(o.key) ? sel.filter((k) => k !== o.key) : [...sel, o.key]
+    else if (!sel.includes(o.key)) next = [o.key]
+    setSel(next)
+    if (!next.includes(o.key)) return
     const [x, y] = pt(e)
-    setDrag({ mode, x0: x, y0: y, x1: x, y1: y, key: o.key })
+    setDrag({ mode: 'move', x0: x, y0: y, x1: x, y1: y })
+  }
+  const onHandleDown = (e: React.MouseEvent, h: string) => {
+    e.stopPropagation()
+    const [x, y] = pt(e)
+    setDrag({ mode: 'size', x0: x, y0: y, x1: x, y1: y, h })
   }
   const onMove = (e: React.MouseEvent) => {
     if (!drag) return
@@ -229,51 +332,106 @@ export function EditorView(props: { flash: (t: string) => void }) {
     const [x, y] = pt(e)
     setDrag({ ...drag, x1: x, y1: y })
   }
-  const onUp = async () => {
+
+  const moveBy = async (items: Obj[], dx: number, dy: number) => {
+    if (!items.length || (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01)) return
+    await run('object_move', { page, objects: items.map((o) => ({ kind: o.kind, index: o.index })), offset: [dx, dy], generation: objGen })
+  }
+
+  const resizeSel = async (o: Obj, h: string, dx: number, dy: number) => {
+    const [a, b, c, f] = o.rect
+    let nr: Rect = [a, b, c, f]
+    if (h.includes('w')) nr[0] = Math.min(a + dx, c - 8)
+    if (h.includes('e')) nr[2] = Math.max(c + dx, a + 8)
+    if (h.includes('n')) nr[1] = Math.min(b + dy, f - 8)
+    if (h.includes('s')) nr[3] = Math.max(f + dy, b + 8)
+    if (o.kind === 'text') {
+      const p = await freshPara(o.rect)
+      if (!p) return
+      await run('text_edit', { page, paragraph: p.n, width: nr[2] - nr[0], ...(nr[0] !== a ? { dx: nr[0] - a } : {}) })
+    } else if (o.kind === 'added') await run('content_update', { page, index: o.index, rect: nr })
+    else await run('image_edit', { page, image: o.index, action: 'move', rect: nr })
+    nr = [0, 0, 0, 0]
+  }
+
+  const onUp = async (e: React.MouseEvent) => {
     const d = drag
     setDrag(null)
     if (!d || !ds || d.mode === 'pan') return
     const dx = d.x1 - d.x0
     const dy = d.y1 - d.y0
-    if (d.mode === 'draw') {
+    if (d.mode === 'marquee') {
       const r: Rect = [Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.max(d.x0, d.x1), Math.max(d.y0, d.y1)]
-      const tiny = r[2] - r[0] < 6 && r[3] - r[1] < 6
-      if (tool === 'text') {
-        const res = await run('page_add_text', { page, text: 'Type here', size: fmt.size, font: fmt.font, bold: fmt.bold, italic: fmt.italic, color: fmt.color, align: fmt.align, ...(tiny ? { at: [d.x0, d.y0] } : { rect: r }) })
-        const idx = Number(res?.data.index)
-        if (idx) { setTool('edit'); setSel(`added:${idx}`); setEditing({ key: `added:${idx}`, value: 'Type here' }) }
-      } else if (tool === 'image') {
-        if (!imgPath) { flash('Choose a picture first.'); return }
-        const res = await run('page_add_image', { page, path: imgPath, ...(tiny ? {} : { rect: r }) })
-        const idx = Number(res?.data.index)
-        setTool('edit')
-        if (idx) setSel(`added:${idx}`)
-      } else if (tool === 'link' && !tiny) {
-        setLinkRect(r); setUrl('https://'); setDlg('link')
-      }
+      if (r[2] - r[0] < 3 && r[3] - r[1] < 3) return
+      const hit = objs.filter((o) => o.rect[0] < r[2] && o.rect[2] > r[0] && o.rect[1] < r[3] && o.rect[3] > r[1]).map((o) => o.key)
+      setSel([...new Set([...(d.add ?? []), ...hit])])
       return
     }
-    const o = objs.find((x) => x.key === d.key)
-    if (!o || (Math.abs(dx) < 1 && Math.abs(dy) < 1)) return
-    const [a, b, c, f] = o.rect
-    const nr: Rect = d.mode === 'move' ? [a + dx, b + dy, c + dx, f + dy] : [a, b, Math.max(a + 8, c + dx), Math.max(b + 8, f + dy)]
-    if (o.kind === 'added') await run('content_update', { page, index: o.index, rect: nr })
-    else await run('image_edit', { page, image: o.index, action: 'move', rect: nr })
+    if (d.mode === 'move') {
+      if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) return
+      await moveBy(selObjs, dx, dy)
+      return
+    }
+    if (d.mode === 'size') {
+      if (selObj && d.h && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)) await resizeSel(selObj, d.h, dx, dy)
+      return
+    }
+    // draw
+    void e
+    const r: Rect = [Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.max(d.x0, d.x1), Math.max(d.y0, d.y1)]
+    const tiny = r[2] - r[0] < 6 && r[3] - r[1] < 6
+    if (tool === 'text') {
+      const res = await run('page_add_text', { page, text: 'Type here', size: fmt.size, font: fmt.font, bold: fmt.bold, italic: fmt.italic, color: fmt.color, align: fmt.align, ...(tiny ? { at: [d.x0, d.y0] } : { rect: r }) })
+      const idx = Number(res?.data.index)
+      if (idx) { setTool('pick'); setSel([`added:${idx}`]) }
+    } else if (tool === 'image') {
+      if (!imgPath) { flash('Choose a picture first.'); return }
+      const res = await run('page_add_image', { page, path: imgPath, ...(tiny ? {} : { rect: r }) })
+      const idx = Number(res?.data.index)
+      setTool('pick')
+      if (idx) setSel([`added:${idx}`])
+    } else if (tool === 'link' && !tiny) {
+      setLinkRect(r); setUrl('https://'); setDlg('link')
+    }
   }
 
+  /** Delete / Backspace: added items, pictures and the page's own text (an emptied paragraph is removed). */
   const del = useCallback(async () => {
-    if (!selObj) return
-    if (selObj.kind === 'added') await run('content_delete', { page, index: selObj.index })
-    else if (selObj.kind === 'image') await run('image_edit', { page, image: selObj.index, action: 'delete' })
-    setSel(null)
-  }, [selObj, page]) // eslint-disable-line react-hooks/exhaustive-deps
+    const items = [...selObjs].sort((a, b) => b.index - a.index)
+    if (!items.length) return
+    setSel([])
+    for (const o of items) {
+      if (o.kind === 'added') await run('content_delete', { page, index: o.index })
+      else if (o.kind === 'image') await run('image_edit', { page, image: o.index, action: 'delete' })
+      else {
+        const p = await freshPara(o.rect)
+        if (p) await run('text_edit', { page, paragraph: p.n, text: '' })
+      }
+    }
+  }, [selObjs, page]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // arrow keys nudge (1 pt, Shift 10 pt, Ctrl 0.25 pt); a burst of presses is one move
+  const nudge = useRef<{ dx: number; dy: number; t: number | null }>({ dx: 0, dy: 0, t: null })
+  const nudgeSel = (dx: number, dy: number) => {
+    const n = nudge.current
+    n.dx += dx; n.dy += dy
+    if (n.t) window.clearTimeout(n.t)
+    n.t = window.setTimeout(() => { const { dx: x, dy: y } = n; n.dx = 0; n.dy = 0; n.t = null; void moveBy(selObjs, x, y) }, 350)
+  }
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || dlg) return
-      if (e.key === 'Delete') void del()
-      else if (e.key === 'Escape') { setSel(null); setTool('edit'); setMenu(null) }
+      if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || dlg || editing) return
+      const step = e.shiftKey ? 10 : e.ctrlKey ? 0.25 : 1
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); void del() }
+      else if (e.key === 'Escape') { setSel([]); setTool('pick'); setMenu(null) }
+      else if (e.key === 'Enter' || e.key === 'F2') { if (selObj) { e.preventDefault(); void startEdit(selObj) } }
+      else if (e.key === 'ArrowLeft' && selObjs.length) { e.preventDefault(); nudgeSel(-step, 0) }
+      else if (e.key === 'ArrowRight' && selObjs.length) { e.preventDefault(); nudgeSel(step, 0) }
+      else if (e.key === 'ArrowUp' && selObjs.length) { e.preventDefault(); nudgeSel(0, -step) }
+      else if (e.key === 'ArrowDown' && selObjs.length) { e.preventDefault(); nudgeSel(0, step) }
+      else if (e.ctrlKey && e.key.toLowerCase() === 'a') { e.preventDefault(); setSel(objs.map((o) => o.key)) }
       else if (e.ctrlKey && e.key.toLowerCase() === 'z' && ds?.undo) { e.preventDefault(); void run('edit_undo', {}) }
       else if (e.ctrlKey && e.key.toLowerCase() === 'y' && ds?.redo) { e.preventDefault(); void run('edit_redo', {}) }
     }
@@ -281,14 +439,18 @@ export function EditorView(props: { flash: (t: string) => void }) {
     return () => window.removeEventListener('keydown', k)
   }) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const commitEdit = async () => {
-    const e = editing
-    setEditing(null)
-    if (!e) return
-    const o = objs.find((x) => x.key === e.key)
-    if (!o || e.value === (o.text ?? '')) return
-    if (o.kind === 'added') await run('content_update', { page, index: o.index, text: e.value })
-    else await run('text_edit', { page, paragraph: o.index, text: e.value })
+  const MM = 25.4 / 72
+  const setBox = async (which: 'x' | 'y' | 'w' | 'h', mmVal: number) => {
+    if (!bbox || !Number.isFinite(mmVal)) return
+    const v = mmVal / MM
+    if (which === 'x') await moveBy(selObjs, v - bbox[0], 0)
+    else if (which === 'y') await moveBy(selObjs, 0, v - bbox[1])
+    else if (selObj) {
+      const nr: Rect = [bbox[0], bbox[1], which === 'w' ? bbox[0] + Math.max(4, v) : bbox[2], which === 'h' ? bbox[1] + Math.max(4, v) : bbox[3]]
+      if (selObj.kind === 'text') { if (which === 'w') await resizeSel(selObj, 'e', nr[2] - bbox[2], 0) }
+      else if (selObj.kind === 'added') await run('content_update', { page, index: selObj.index, rect: nr })
+      else await run('image_edit', { page, image: selObj.index, action: 'move', rect: nr })
+    }
   }
 
   // ---- thumbnails for Organize pages
@@ -375,7 +537,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
     setDlg(null)
     const n = parseInt(url, 10)
     await run('link_add', { page, rect: linkRect, ...(/^\d+$/.test(url.trim()) && n > 0 ? { to_page: n } : { url: url.trim() }) }, 'Link added.')
-    setTool('edit')
+    setTool('pick')
   }
   const openHf = async (update: boolean) => {
     if (update && ds) {
@@ -426,7 +588,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
     )
   }
 
-  const cursor = tool === 'hand' ? 'grab' : tool === 'edit' ? 'default' : 'crosshair'
+  const cursor = tool === 'hand' ? 'grab' : picking ? 'default' : 'crosshair'
   const fontPx = (o: Obj) => Math.max(8, (o.size ?? fmt.size) * zoom)
 
   return (
@@ -466,11 +628,23 @@ export function EditorView(props: { flash: (t: string) => void }) {
                 {(['left', 'center', 'right'] as const).map((a) => <button key={a} className={`pc-iconbtn${fmt.align === a ? ' on' : ''}`} title={`Align ${a}`} onClick={() => applyFmt({ align: a })}><Icon name={`align-${a}`} size={16} /></button>)}
               </div>
               {tool === 'text' && !selObj && <div className="pc-hint">Click the page where the text starts, or drag a box for it.</div>}
-              {selObj && <div className="pc-hint">Click the text on the page to type.</div>}
+              {selObj && <div className="pc-hint">Double-click the text on the page to type.</div>}
             </div>
           )}
 
-          <div className={`pc-sec${formatting ? '' : ' first'}`}>
+          {bbox && (
+            <div className={`pc-sec${formatting ? '' : ' first'}`}>
+              <h4>Position & size (mm)</h4>
+              <div className="pc-grid2">
+                {([['x', bbox[0]], ['y', bbox[1]], ['w', bbox[2] - bbox[0]], ['h', bbox[3] - bbox[1]]] as const).map(([k, v]) => (
+                  <Field key={k + gen} label={k.toUpperCase()}><input className="pc-in" type="number" step="0.1" defaultValue={+(v * MM).toFixed(1)} onBlur={(e) => { if (+e.target.value !== +(v * MM).toFixed(1)) void setBox(k, +e.target.value) }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></Field>
+                ))}
+              </div>
+              <div className="pc-hint">{selObjs.length} selected · arrows nudge · Delete removes</div>
+            </div>
+          )}
+
+          <div className={`pc-sec${formatting || bbox ? '' : ' first'}`}>
             <h4>Modify page</h4>
             <div className="pc-icons">
               <button className="pc-iconbtn" title="Rotate pages" onClick={() => needDoc() && setDlg('rotate')}><Icon name="rotate-cw" size={19} /></button>
@@ -483,7 +657,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
 
           <div className="pc-sec">
             <h4>Add content</h4>
-            <Row icon="type" label="Text" on={tool === 'text'} onClick={() => { if (needDoc()) { setOrganize(false); setTool(tool === 'text' ? 'edit' : 'text'); setSel(null) } }} />
+            <Row icon="type" label="Text" on={tool === 'text'} onClick={() => { if (needDoc()) { setOrganize(false); setTool(tool === 'text' ? 'pick' : 'text'); setSel([]) } }} />
             <Row icon="image-plus" label="Image" on={tool === 'image'} onClick={async () => {
               if (!needDoc()) return
               const p = await open({ multiple: false, filters: [{ name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'tif', 'tiff', 'gif', 'bmp'] }] })
@@ -491,7 +665,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
             }} />
             <MenuRow id="hf" icon="heading" label="Header and footer" add={() => openHf(false)} update={() => openHf(true)} remove={() => run('doc_remove_marks', { kind: 'header_footer' }, 'Header and footer removed.')} />
             <MenuRow id="wm" icon="stamp" label="Watermark" add={() => setDlg('wm')} remove={() => run('doc_remove_marks', { kind: 'watermark' }, 'Watermark removed.')} />
-            <Row icon="link" label="Link" on={tool === 'link'} onClick={() => { if (needDoc()) { setOrganize(false); setTool(tool === 'link' ? 'edit' : 'link'); if (tool !== 'link') flash('Drag a rectangle on the page for the link.') } }} />
+            <Row icon="link" label="Link" on={tool === 'link'} onClick={() => { if (needDoc()) { setOrganize(false); setTool(tool === 'link' ? 'pick' : 'link'); if (tool !== 'link') flash('Drag a rectangle on the page for the link.') } }} />
             {more && (
               <>
                 <Row icon="hash" label="Bates numbering" dim arrow />
@@ -540,7 +714,8 @@ export function EditorView(props: { flash: (t: string) => void }) {
               <div style={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
                 {ds && (
                   <div className="pc-floattools">
-                    <button className={`pc-iconbtn${tool === 'edit' || tool === 'text' || tool === 'image' || tool === 'link' ? ' on' : ''}`} title="Edit text & images" onClick={() => { setTool('edit') }}><Icon name="text-cursor-input" size={19} /></button>
+                    <button className={`pc-iconbtn${tool === 'pick' ? ' on' : ''}`} title="Pick tool — select, move, resize (double-click text to edit)" onClick={() => setTool('pick')}><Icon name="pointer" size={19} /></button>
+                    <button className={`pc-iconbtn${tool === 'edit' ? ' on' : ''}`} title="Edit text — click any text and type" onClick={() => setTool('edit')}><Icon name="text-cursor-input" size={19} /></button>
                     <button className={`pc-iconbtn${tool === 'hand' ? ' on' : ''}`} title="Hand tool" onClick={() => setTool('hand')}><Icon name="hand" size={19} /></button>
                   </div>
                 )}
@@ -565,28 +740,45 @@ export function EditorView(props: { flash: (t: string) => void }) {
                           style={{ position: 'relative', width: img.w, height: img.h, boxShadow: '0 2px 12px rgba(0,0,0,.25)', background: '#fff', cursor: drag?.mode === 'pan' ? 'grabbing' : cursor, userSelect: 'none', opacity: busy ? 0.8 : 1 }}
                         >
                           <img src={img.url} width={img.w} height={img.h} alt="" draggable={false} style={{ display: 'block' }} />
-                          {tool === 'edit' && objs.map((o) => {
-                            const on = sel === o.key
-                            const g = drag && drag.key === o.key ? drag : null
-                            const mx = g && g.mode === 'move' ? g.x1 - g.x0 : 0
-                            const my = g && g.mode === 'move' ? g.y1 - g.y0 : 0
-                            const sw = g && g.mode === 'size' ? g.x1 - g.x0 : 0
-                            const sh = g && g.mode === 'size' ? g.y1 - g.y0 : 0
+                          {picking && objs.map((o) => {
+                            const on = sel.includes(o.key)
+                            const isTxt = o.kind === 'text' || (o.kind === 'added' && o.type === 'text')
+                            const mv = drag && drag.mode === 'move' && on ? drag : null
+                            const mx = mv ? mv.x1 - mv.x0 : 0
+                            const my = mv ? mv.y1 - mv.y0 : 0
+                            if (editing?.key === o.key) return null
                             return (
                               <div
                                 key={o.key}
-                                title={o.kind === 'image' ? 'Picture' : undefined}
-                                onMouseDown={(e) => startObj(e, o, 'move')}
-                                onDoubleClick={() => { if (o.kind === 'text' || (o.kind === 'added' && o.type === 'text')) setEditing({ key: o.key, value: o.text ?? '' }) }}
-                                onClick={() => { if (o.kind === 'text') setEditing({ key: o.key, value: o.text ?? '' }) }}
-                                onMouseEnter={(e) => { if (!on) e.currentTarget.style.outline = '1px solid #2f6fe4' }}
+                                onMouseDown={(e) => onObjDown(e, o)}
+                                onDoubleClick={(e) => { e.stopPropagation(); if (isTxt) void startEdit(o) }}
+                                onMouseEnter={(e) => { if (!on && !drag) e.currentTarget.style.outline = '1px solid #2f6fe4' }}
                                 onMouseLeave={(e) => { if (!on) e.currentTarget.style.outline = 'none' }}
-                                style={{ position: 'absolute', left: (o.rect[0] + mx) * zoom, top: (o.rect[1] + my) * zoom, width: (o.rect[2] - o.rect[0] + sw) * zoom, height: (o.rect[3] - o.rect[1] + sh) * zoom, outline: on ? '2px solid #2f6fe4' : 'none', background: on ? 'rgba(47,111,228,.07)' : 'transparent', cursor: o.kind === 'text' ? 'text' : 'move' }}
-                              >
-                                {on && o.kind !== 'text' && <div onMouseDown={(e) => startObj(e, o, 'size')} style={{ position: 'absolute', right: -5, bottom: -5, width: 10, height: 10, background: '#2f6fe4', border: '1px solid #fff', cursor: 'nwse-resize' }} />}
-                              </div>
+                                style={{ position: 'absolute', left: (o.rect[0] + mx) * zoom, top: (o.rect[1] + my) * zoom, width: (o.rect[2] - o.rect[0]) * zoom, height: (o.rect[3] - o.rect[1]) * zoom, outline: on ? '1px solid #2f6fe4' : 'none', background: on ? 'rgba(47,111,228,.06)' : 'transparent', cursor: tool === 'edit' && isTxt ? 'text' : 'move' }}
+                              />
                             )
                           })}
+                          {picking && bbox && !editing && (() => {
+                            const sz = drag && drag.mode === 'size' && selObj && drag.h ? drag : null
+                            let [a, b, c, f] = bbox
+                            const mx = drag && drag.mode === 'move' ? drag.x1 - drag.x0 : 0
+                            const my = drag && drag.mode === 'move' ? drag.y1 - drag.y0 : 0
+                            a += mx; c += mx; b += my; f += my
+                            if (sz && drag!.h) { const h = drag!.h; const dx = drag!.x1 - drag!.x0; const dy = drag!.y1 - drag!.y0; if (h.includes('w')) a = Math.min(a + dx, c - 8); if (h.includes('e')) c = Math.max(c + dx, a + 8); if (h.includes('n')) b = Math.min(b + dy, f - 8); if (h.includes('s')) f = Math.max(f + dy, b + 8) }
+                            const hs: [string, number, number, string][] = [['nw', a, b, 'nwse-resize'], ['n', (a + c) / 2, b, 'ns-resize'], ['ne', c, b, 'nesw-resize'], ['e', c, (b + f) / 2, 'ew-resize'], ['se', c, f, 'nwse-resize'], ['s', (a + c) / 2, f, 'ns-resize'], ['sw', a, f, 'nesw-resize'], ['w', a, (b + f) / 2, 'ew-resize']]
+                            const textOnly = selObjs.every((o) => o.kind === 'text')
+                            return (
+                              <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+                                <div style={{ position: 'absolute', left: a * zoom, top: b * zoom, width: (c - a) * zoom, height: (f - b) * zoom, border: '1.5px solid #2f6fe4' }} />
+                                {selObjs.length === 1 && hs.filter(([k]) => !textOnly || k === 'e' || k === 'w').map(([k, x, y, cur]) => (
+                                  <div key={k} onMouseDown={(e) => onHandleDown(e, k)} style={{ position: 'absolute', left: x * zoom - 5, top: y * zoom - 5, width: 10, height: 10, background: '#fff', border: '1.5px solid #2f6fe4', cursor: cur, pointerEvents: 'auto' }} />
+                                ))}
+                              </div>
+                            )
+                          })()}
+                          {drag && drag.mode === 'marquee' && (
+                            <div style={{ position: 'absolute', left: Math.min(drag.x0, drag.x1) * zoom, top: Math.min(drag.y0, drag.y1) * zoom, width: Math.abs(drag.x1 - drag.x0) * zoom, height: Math.abs(drag.y1 - drag.y0) * zoom, border: '1px dashed #2f6fe4', background: 'rgba(47,111,228,.08)', pointerEvents: 'none' }} />
+                          )}
                           {editing && (() => {
                             const o = objs.find((x) => x.key === editing.key)
                             if (!o) return null
@@ -596,7 +788,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
                                 value={editing.value}
                                 onChange={(e) => setEditing({ ...editing, value: e.target.value })}
                                 onBlur={commitEdit}
-                                onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); else if (e.key === 'Enter' && e.ctrlKey) void commitEdit() }}
+                                onKeyDown={(e) => { if (e.key === 'Escape') void cancelEdit(); else if (e.key === 'Enter' && (e.ctrlKey || !e.shiftKey)) { e.preventDefault(); void commitEdit() } }}
                                 onMouseDown={(e) => e.stopPropagation()}
                                 style={{ position: 'absolute', left: o.rect[0] * zoom - 2, top: o.rect[1] * zoom - 2, width: Math.max(80, (o.rect[2] - o.rect[0]) * zoom + 12), minHeight: (o.rect[3] - o.rect[1]) * zoom + 4, font: `${fontPx(o)}px/1.2 ${fmt.font === 'times' ? 'Times New Roman, serif' : fmt.font === 'courier' ? 'Courier New, monospace' : 'Arial, sans-serif'}`, color: '#111', background: 'rgba(255,255,255,.96)', border: '2px solid #2f6fe4', borderRadius: 2, padding: 0, resize: 'none', outline: 'none', overflow: 'hidden', zIndex: 4 }}
                               />
@@ -613,10 +805,10 @@ export function EditorView(props: { flash: (t: string) => void }) {
               </div>
               {ds && (
                 <div className="pc-rail">
-                  <input className="pc-pageno" value={page} onChange={(e) => { const v = parseInt(e.target.value, 10); if (v >= 1 && v <= ds.pages) { setPage(v); setSel(null) } }} />
+                  <input className="pc-pageno" value={page} onChange={(e) => { const v = parseInt(e.target.value, 10); if (v >= 1 && v <= ds.pages) { setPage(v); setSel([]) } }} />
                   <span>{ds.pages}</span>
-                  <button className="pc-iconbtn" title="Previous page" disabled={page < 2} onClick={() => { setPage(page - 1); setSel(null) }}><Icon name="chevron-up" size={18} /></button>
-                  <button className="pc-iconbtn" title="Next page" disabled={page >= ds.pages} onClick={() => { setPage(page + 1); setSel(null) }}><Icon name="chevron-down" size={18} /></button>
+                  <button className="pc-iconbtn" title="Previous page" disabled={page < 2} onClick={() => { setPage(page - 1); setSel([]) }}><Icon name="chevron-up" size={18} /></button>
+                  <button className="pc-iconbtn" title="Next page" disabled={page >= ds.pages} onClick={() => { setPage(page + 1); setSel([]) }}><Icon name="chevron-down" size={18} /></button>
                   <span style={{ marginTop: 8 }}>{Math.round(zoom * 100)}%</span>
                   <button className="pc-iconbtn" title="Fit to width" onClick={fit}><Icon name="scan" size={18} /></button>
                   <button className="pc-iconbtn" title="Zoom in" onClick={() => setZoom(Math.min(4, +(zoom + 0.25).toFixed(2)))}><Icon name="zoom-in" size={18} /></button>
