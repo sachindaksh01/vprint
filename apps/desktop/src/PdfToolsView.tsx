@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { Num, Seg } from './ui'
+import { Card, Num, Seg } from './ui'
 
 interface PFile {
   path: string
@@ -109,19 +109,29 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
     }
   }
 
-  return (
-    <div className="main pdftools" style={{ overflow: 'auto', padding: 24, display: 'block' }}>
-      <div style={{ maxWidth: 760, margin: '0 auto' }}>
-        <div className="note">
-          <b>PDF Tools</b>
-          <div>Merge, common backs, repeats, odd/even passes, custom order, rotate, split — the daily PDF surgery, press style. Pages are copied as they are: nothing is re-drawn.</div>
+  const fileList = (
+    <div style={{ width: 'min(720px, 92%)', margin: 'auto' }}>
+      {files.length === 0 ? (
+        <div className="welcome">
+          <div className="whead">
+            <div className="wtile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" strokeWidth="1.7"><path d="M6 3h8l5 5v13H6z" /><path d="M14 3v5h5" /></svg></div>
+            <div>
+              <div className="wt1">PDF Tools — the daily PDF surgery</div>
+              <div className="wt2">Merge, common backs, repeats, odd/even passes, custom order, rotate, split.</div>
+            </div>
+          </div>
+          <div className="wdrop" onClick={add}>
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#c2410c" strokeWidth="1.5" strokeLinejoin="round"><path d="M6 3h8l5 5v13H6z" /><path d="M14 3v5h5" /></svg>
+            <div className="dt">Add the PDFs for this job</div>
+            <div className="row" style={{ gap: 10, justifyContent: 'center' }}><button className="wopen" onClick={(e) => { e.stopPropagation(); add() }}>+ Add PDF files</button></div>
+          </div>
+          <div className="wsteps">
+            {['Add the PDFs — in job order', 'Pick the operation and its options', 'Save — the result is a new PDF; the originals never change'].map((t, i) => <div key={t} className="wstep"><span>{i + 1}</span>{t}</div>)}
+          </div>
         </div>
-
-        <div className="lbl">Files — in job order</div>
-        <button className="btn tall" style={{ margin: '6px 0' }} onClick={add}>+ Add PDF files</button>
-        {files.length === 0 && <div className="hint">No files yet — add the PDFs this job needs.</div>}
-        {files.map((f, i) => (
-          <div key={f.path + i} className="vdpfield" style={{ padding: '6px 8px', display: 'flex', alignItems: 'center', gap: 8 }}>
+      ) : (
+        files.map((f, i) => (
+          <div key={f.path + i} className="vdpfield" style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 8, background: '#fff' }}>
             <b style={{ width: 20, color: '#23617E' }}>{i + 1}</b>
             <span className="vt" style={{ flex: 1 }} title={f.path}>{f.name} <span className="hint">· {f.pageCount} page(s){op === 'commonBack' && i === files.length - 1 && files.length > 1 ? ' · BACK' : ''}</span></span>
             <input className="field" style={{ width: 120 }} placeholder="pages: 1-end" value={f.range} title="Pages to take, e.g. 5,1-3,9-end or 10-1 (backwards)" onChange={(e) => setFiles((l) => l.map((x, k) => (k === i ? { ...x, range: e.target.value } : x)))} />
@@ -129,40 +139,53 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
             <button className="btn" title="Move down" onClick={() => move(i, 1)}>▼</button>
             <button className="btn" title="Remove" onClick={() => setFiles((l) => l.filter((_, k) => k !== i))}>✕</button>
           </div>
-        ))}
+        ))
+      )}
+    </div>
+  )
 
-        <div className="lbl" style={{ marginTop: 12 }}>Operation</div>
-        <select className="combo" value={op} onChange={(e) => setOp(e.target.value as Op)}>
-          {OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <div className="hint">{HINT[op]}</div>
-
-        {op === 'commonBack' && (
-          <Seg value={backFirst ? 'b' : 'a'} options={[['a', 'Back AFTER each front (F, B, F, B…)'], ['b', 'Back BEFORE each front (B, F, B, F…)']]} onChange={(v) => setBackFirst(v === 'b')} />
-        )}
-        {(op === 'repeatEach' || op === 'repeatFile' || op === 'split') && (
-          <div style={{ maxWidth: 160 }}>
-            <div className="lbl">N =</div>
-            <Num int value={n} min={1} max={10000} onChange={setN} />
-          </div>
-        )}
-        {op === 'order' && (
-          <>
-            <div className="lbl">Page order</div>
-            <input className="field" value={order} onChange={(e) => setOrder(e.target.value)} />
-          </>
-        )}
-        {op === 'rotate' && (
-          <>
-            <div className="lbl">Which pages</div>
-            <Seg value={which} options={[['all', 'All'], ['odd', 'Odd'], ['even', 'Even']]} onChange={setWhich} />
-            <div className="lbl">Turn by</div>
-            <Seg value={rotate} options={[[90, '90°'], [180, '180°'], [270, '270°']]} onChange={setRotate} />
-          </>
-        )}
-
-        <div className="note" style={{ marginTop: 12, color: bad ? '#b42318' : undefined }}>{readout}</div>
-        <button className="btn primary tall wide" style={{ marginTop: 8 }} disabled={busy || files.length === 0 || bad} onClick={run}>{busy ? 'Working…' : 'Save PDF…'}</button>
+  return (
+    <div className="main pdftools">
+      <div className="left">
+        <Card title="PDF Tools" help="Merge, backs, repeats, splits.">
+          <button className="btn tall wide" onClick={add}>+ Add PDF files — in job order</button>
+          <div className="lbl">Operation</div>
+          <select className="combo" value={op} onChange={(e) => setOp(e.target.value as Op)}>
+            {OPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <div className="hint">{HINT[op]}</div>
+          {op === 'commonBack' && (
+            <Seg value={backFirst ? 'b' : 'a'} options={[['a', 'Back AFTER each front'], ['b', 'Back BEFORE each front']]} onChange={(v) => setBackFirst(v === 'b')} />
+          )}
+          {(op === 'repeatEach' || op === 'repeatFile' || op === 'split') && (
+            <>
+              <div className="lbl">N =</div>
+              <Num int value={n} min={1} max={10000} onChange={setN} />
+            </>
+          )}
+          {op === 'order' && (
+            <>
+              <div className="lbl">Page order</div>
+              <input className="field" value={order} onChange={(e) => setOrder(e.target.value)} />
+            </>
+          )}
+          {op === 'rotate' && (
+            <>
+              <div className="lbl">Which pages</div>
+              <Seg value={which} options={[['all', 'All'], ['odd', 'Odd'], ['even', 'Even']]} onChange={setWhich} />
+              <div className="lbl">Turn by</div>
+              <Seg value={rotate} options={[[90, '90°'], [180, '180°'], [270, '270°']]} onChange={setRotate} />
+            </>
+          )}
+          <div className="note" style={{ marginTop: 10, color: bad ? '#b42318' : undefined }}>{readout}</div>
+          <button className="btn primary tall wide" style={{ marginTop: 8 }} disabled={busy || files.length === 0 || bad} onClick={run}>{busy ? 'Working…' : 'Save PDF…'}</button>
+        </Card>
+      </div>
+      <div className="right">
+        <div className="canvas empty-bg">
+          <div className="stage">{fileList}</div>
+        </div>
+        <div className="status"><div className="txt">{files.length} file(s)  ·  {readout}</div></div>
       </div>
     </div>
   )
