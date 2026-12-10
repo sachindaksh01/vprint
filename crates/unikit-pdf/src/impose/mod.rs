@@ -16,6 +16,7 @@ pub mod booklet;
 pub mod dutch;
 pub mod gang;
 pub mod sidebind;
+pub mod vdp;
 pub mod marks;
 pub mod render;
 pub mod steps;

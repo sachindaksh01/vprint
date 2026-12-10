@@ -12,6 +12,9 @@ unikit-core = { path = "../unikit-core" }
 thiserror.workspace = true
 lopdf = "0.42.0"
 serde.workspace = true
+qrcode = { version = "0.15.0", default-features = false }
+barcoders = { version = "2.0.0", default-features = false }
+csv = "1.4.0"
 
 [lints]
 workspace = true

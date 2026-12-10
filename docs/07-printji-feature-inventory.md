@@ -12,7 +12,7 @@ Dock tiles / modules in `MainWindow.xaml`, with the source files that implement 
 | Gang up (different designs, quantities) | GangDesign, GangInput, GangPlacement, GangRender, GangRun | **done** (manual + auto quantities, rotate, margin/gap; no pictures, no die corners) |
 | Plate (offset/CTP) | PlateDesign, PlateLayout, PlateMarks, PlatePiece, PlatePress, PlateRender, PlateScheme, PlateTurn, PlateInk | – |
 | Press Check (preflight) | PressCheck, PressEngine, Preflight, MarkReport | – |
-| VDP (variable data) | VdpEngine, VdpData, VdpField, VdpJob, VdpDupes | – |
+| VDP (variable data) | VdpEngine, VdpData, VdpField, VdpJob, VdpDupes | **done (native Rust)**: numbering / CSV, text, QR, Code 128, template PDF, front+back, reprint range, check report. Not yet: images, Excel, drag-on-canvas, save/open job, Hindi fonts |
 | Dieline Studio | DielineEngine, DielineBox, DieMarks, Box3DScene/Window | die dots only |
 | AI Design Fix | AiFixEngine, AiFixPaletteEntry | – |
 | Border Fit | BorderFit, BorderFitSettings, BorderFillSettings | – (presets kept) |

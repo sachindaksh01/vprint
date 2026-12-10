@@ -5,6 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Card, Check, Expander, Num, Seg, Switch, clamp, fmt } from '../ui'
 import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Mark } from '../marks'
 import { PresetsDialog } from '../presets'
+import { VdpPanel, VDP_DEFAULT, type VdpJob } from '../VdpPanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -31,6 +32,7 @@ const SHEETS: [string, number, number][] = [
 
 interface Args {
   cutStack: boolean
+  vdp: boolean
   dutch: boolean
   gangBackRotate: boolean
   sidebind: boolean
@@ -99,6 +101,7 @@ interface Args {
 
 const DEFAULTS: Args = {
   cutStack: false,
+  vdp: false,
   dutch: false,
   gangBackRotate: false,
   sidebind: false,
@@ -465,7 +468,7 @@ export default function NUpTool() {
   }, [pageCount, a.rows, a.columns, a.dutch])
 
   // Side Bind turns the pages into a bound book first, then shows it 1-up
-  const ea: Args = a.sidebind
+  const ea: Args = a.sidebind || a.vdp
     ? { ...a, rows: 1, columns: 1, placement: 2, marginMm: 0, gapMm: 0, gapYMm: 0, marks: [], duplex: false, cutStack: false, booklet: false, gang: false, rotatePages: false, copies: 1, layoutCopiesX: 1, layoutCopiesY: 1, shuffleRule: '', gapList: '', flipRule: '', dieMarks: false, pressXMm: 0, pressYMm: 0, pressRotDeg: 0, resizeMm: null }
     : a
   const argsKey = JSON.stringify(ea)
@@ -545,6 +548,68 @@ export default function NUpTool() {
   const removeDesign = async (i: number) => {
     setA((p) => ({ ...p, gangQty: p.gangQty.filter((_, k) => k !== i) }))
     await mergeDesigns(designs.filter((_, k) => k !== i))
+  }
+
+  const [vdpJob, setVdpJob] = useState<VdpJob>(VDP_DEFAULT)
+  const [vdpRec, setVdpRec] = useState(1)
+  const [vdpTotal, setVdpTotal] = useState(0)
+  const [vdpCols, setVdpCols] = useState<string[]>([])
+  const [vdpRows, setVdpRows] = useState(0)
+  const vdpKey = JSON.stringify(vdpJob)
+  useEffect(() => {
+    if (!a.vdp) { if (src?.name === 'VDP') setSrc(null); return }
+    let dead = false
+    const t = setTimeout(async () => {
+      try {
+        const total = await invoke<number>('vdp_count', { job: vdpJob })
+        if (dead) return
+        setVdpTotal(total)
+        const r = await invoke<{ path: string; pageCount: number; sizesPt: [number, number][] }>('vdp_preview', { job: vdpJob, index: Math.min(Math.max(1, vdpRec), Math.max(1, total)) - 1 })
+        if (dead) return
+        setSrc({ path: r.path, name: 'VDP', sizesPt: r.sizesPt })
+      } catch (e) {
+        if (!dead) flash(String(e))
+      }
+    }, 250)
+    return () => { dead = true; clearTimeout(t) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a.vdp, vdpKey, vdpRec])
+  const vdpPickCsv = async () => {
+    const p = await open({ multiple: false, filters: [{ name: 'CSV', extensions: ['csv', 'txt'] }] })
+    if (typeof p !== 'string') return
+    try {
+      const r = await invoke<{ columns: string[]; rows: number }>('vdp_columns', { path: p })
+      setVdpCols(r.columns)
+      setVdpRows(r.rows)
+      setVdpJob((j) => ({ ...j, data: { ...j.data, kind: 'csv', path: p } }))
+    } catch (e) {
+      flash(String(e))
+    }
+  }
+  const vdpPickTemplate = async () => {
+    const p = await open({ multiple: false, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    if (typeof p !== 'string') return
+    try {
+      const info = await invoke<{ pageCount: number; sizesPt: [number, number][] }>('inspect_pdf', { path: p })
+      setVdpJob((j) => ({ ...j, template: p, pageWMm: info.sizesPt[0][0] / PT_PER_MM, pageHMm: info.sizesPt[0][1] / PT_PER_MM }))
+    } catch (e) {
+      flash(String(e))
+    }
+  }
+  const vdpCheck = async () => {
+    try {
+      const r = await invoke<{ records: number; pages: number; report: { shrunk: number; overflow: number; badCodes: number; empty: Record<string, number>; samples: string[] } }>('vdp_export', { job: vdpJob, outputPath: '' })
+      const rp = r.report
+      const found: string[] = []
+      if (rp.shrunk) found.push(`${rp.shrunk} text(s) were shrunk to fit their box.`)
+      if (rp.overflow) found.push(`${rp.overflow} text(s) don't fit even at the smallest size.`)
+      if (rp.badCodes) found.push(`${rp.badCodes} QR / barcode(s) could not be made.`)
+      for (const [k, v] of Object.entries(rp.empty)) found.push(`“${k}” is empty in ${v} record(s).`)
+      if (found.length === 0) flash(`All ${r.records} record(s) are fine — ${r.pages} page(s).`)
+      else setFindings([...found, ...rp.samples])
+    } catch (e) {
+      flash(String(e))
+    }
   }
 
   const flash = (text: string) => {
@@ -639,6 +704,11 @@ export default function NUpTool() {
     if (!out) return
     setBusy(true)
     try {
+      if (a.vdp) {
+        const r = await invoke<{ records: number; pages: number }>('vdp_export', { job: vdpJob, outputPath: out })
+        flash(`Saved ${r.records} record(s) · ${r.pages} page(s) → ${out}`)
+        return
+      }
       if (a.sidebind) {
         await invoke('save_copy', { from: doc.path, to: out })
         flash(`Saved ${doc.sizesPt.length} bound page(s) → ${out}`)
@@ -651,10 +721,11 @@ export default function NUpTool() {
     } finally {
       setBusy(false)
     }
-  }, [doc, a, ea, g])
+  }, [doc, a, ea, g, vdpJob])
 
   const exportPdf = useCallback(async () => {
     if (!doc) return
+    if (a.vdp) return doExport()
     const found: string[] = []
     const c = g.checks
     if (c.sizes) {
@@ -689,7 +760,8 @@ export default function NUpTool() {
     flash(`Fill sheet: ${r.rows} × ${r.columns} = ${r.count}-up${r.rotated ? ' (pages turned 90°)' : ''}`)
   }, [doc, a])
 
-  const nupish = !a.booklet && !a.gang && !a.dutch
+  const own = a.sidebind || a.vdp
+  const nupish = !a.booklet && !a.gang && !a.dutch && !a.vdp
   const twoSided = a.gang ? false : a.booklet ? a.bookletPrintAs === 0 : a.duplex
   const statusText = (() => {
     if (note && Date.now() - note.at < 8000) return note.text
@@ -697,6 +769,7 @@ export default function NUpTool() {
     if (!summary) return ''
     if (summary.error) return summary.error
     const pct = summary.percentUsed != null ? `  ·  ${summary.percentUsed}% of the sheet used` : ''
+    if (a.vdp) return `${vdpTotal} record(s)  ·  ${vdpJob.duplex ? 'front + back' : 'one side'}  ·  preview: record ${Math.min(vdpRec, Math.max(1, vdpTotal))}`
     if (a.sidebind) return `${doc.sizesPt.length} bound page(s)  ·  strip ${fmt(a.sbStripMm)} mm  ·  ${a.sbFill === 'match' ? 'edge colours' : a.sbFill}`
     if (a.gang && summary.gang) {
       const g = summary.gang
@@ -884,19 +957,20 @@ export default function NUpTool() {
 
       <div className="dock">
         {DOCK.map(([label, k, tip]) => {
-          const on = (k === 'nup' && !a.cutStack && !a.booklet && !a.gang && !a.sidebind && !a.dutch) || (k === 'cut' && a.cutStack) || (k === 'book' && a.booklet) || (k === 'gang' && a.gang) || (k === 'side' && a.sidebind) || (k === 'dutch' && a.dutch)
+          const on = (k === 'nup' && !a.cutStack && !a.booklet && !a.gang && !a.sidebind && !a.dutch && !a.vdp) || (k === 'cut' && a.cutStack) || (k === 'book' && a.booklet) || (k === 'gang' && a.gang) || (k === 'side' && a.sidebind) || (k === 'dutch' && a.dutch) || (k === 'vdp' && a.vdp)
           return (
             <button
               key={k}
               className={`tile${on ? ' on' : ''}`}
               title={tip}
               onClick={() => {
-                if (k === 'nup') setA((p) => ({ ...p, cutStack: false, booklet: false, gang: false, sidebind: false, dutch: false }))
-                else if (k === 'cut') setA((p) => ({ ...p, cutStack: true, booklet: false, gang: false, sidebind: false, dutch: false }))
-                else if (k === 'book') setA((p) => ({ ...p, booklet: true, cutStack: false, gang: false, sidebind: false, dutch: false }))
-                else if (k === 'gang') setA((p) => ({ ...p, gang: true, booklet: false, cutStack: false, sidebind: false, dutch: false }))
-                else if (k === 'side') setA((p) => ({ ...p, sidebind: true, gang: false, booklet: false, cutStack: false, dutch: false }))
-                else if (k === 'dutch') setA((p) => ({ ...p, dutch: true, sidebind: false, gang: false, booklet: false, cutStack: false }))
+                if (k === 'nup') setA((p) => ({ ...p, cutStack: false, booklet: false, gang: false, sidebind: false, dutch: false, vdp: false }))
+                else if (k === 'cut') setA((p) => ({ ...p, cutStack: true, booklet: false, gang: false, sidebind: false, dutch: false, vdp: false }))
+                else if (k === 'book') setA((p) => ({ ...p, booklet: true, cutStack: false, gang: false, sidebind: false, dutch: false, vdp: false }))
+                else if (k === 'gang') setA((p) => ({ ...p, gang: true, booklet: false, cutStack: false, sidebind: false, dutch: false, vdp: false }))
+                else if (k === 'side') setA((p) => ({ ...p, sidebind: true, gang: false, booklet: false, cutStack: false, dutch: false, vdp: false }))
+                else if (k === 'dutch') setA((p) => ({ ...p, dutch: true, sidebind: false, gang: false, booklet: false, cutStack: false, vdp: false }))
+                else if (k === 'vdp') setA((p) => ({ ...p, vdp: true, dutch: false, sidebind: false, gang: false, booklet: false, cutStack: false }))
                 else flash(`${label} isn't built in Vprint yet.`)
               }}
             >
@@ -909,7 +983,7 @@ export default function NUpTool() {
 
       <div className="main">
         <div className="left">
-          {!a.sidebind && <Card title="Sheet" help="The paper the pages are printed on.">
+          {!own && <Card title="Sheet" help="The paper the pages are printed on.">
             <select
               className="combo"
               value={presetIdx}
@@ -949,7 +1023,7 @@ export default function NUpTool() {
             </Expander>
           </Card>}
 
-          <Card title="Page steps before imposing" help="Steps run top to bottom on a copy of the file.">
+          {!a.vdp && <Card title="Page steps before imposing" help="Steps run top to bottom on a copy of the file.">
             <div className="hint" style={{ marginTop: 0 }}>Run top to bottom on a copy of the file. Your PDF is never changed.</div>
             {steps.length === 0 ? (
               <div className="hint">No steps: the file goes to the layout as it is.</div>
@@ -982,8 +1056,14 @@ export default function NUpTool() {
                 </>
               )}
             </div>
-          </Card>
+          </Card>}
 
+          {a.vdp && (
+            <Card title="VDP — Variable Data Printing" help="One record per page. Numbering or a data file, with live QR, barcode and text.">
+              <VdpPanel job={vdpJob} setJob={(f) => setVdpJob(f)} rec={vdpRec} setRec={setVdpRec} total={vdpTotal} cols={vdpCols} csvRows={vdpRows}
+                onCsv={vdpPickCsv} onTemplate={vdpPickTemplate} onCheck={vdpCheck} unit={unit} U={U} M={M} step={step} />
+            </Card>
+          )}
           {a.sidebind && (
             <Card title="Side Binding" help="A book of single leaves, pinned through the side.">
               <div className="note">
@@ -1030,7 +1110,7 @@ export default function NUpTool() {
               </div>
             </Card>
           )}
-          {!a.sidebind && <Card title="Layout" help="N-up: repeat the pages in a grid of rows × columns on each sheet.">
+          {!own && <Card title="Layout" help="N-up: repeat the pages in a grid of rows × columns on each sheet.">
             {a.gang && (
               <>
                 <div className="note">
@@ -1190,7 +1270,7 @@ export default function NUpTool() {
             )}
           </Card>}
 
-          {!a.sidebind && <Card title="Marks" help="Printer's marks drawn around the pages. The same list is used by every sheet module.">
+          {!own && <Card title="Marks" help="Printer's marks drawn around the pages. The same list is used by every sheet module.">
             {a.marks.length === 0 && <div className="hint">No marks on this job.</div>}
             {a.marks.slice(0, 5).map((m, i) => (
               <div key={i} className="mrow" style={{ cursor: 'pointer' }} onClick={() => setDialog({ marks: i })}>
@@ -1209,7 +1289,7 @@ export default function NUpTool() {
             </div>
           </Card>}
 
-          {!a.sidebind && <Card title="Press alignment" help="Nudge the whole sheet like a plate shift.">
+          {!own && <Card title="Press alignment" help="Nudge the whole sheet like a plate shift.">
             <Expander title="Nudge the whole sheet (plate shift)" defaultOpen>
               <div className="grid2">
                 <div><div className="lbl">Left / right ({unit})</div><Num value={U(a.pressXMm)} min={-U(100)} max={U(100)} step={step} onChange={(v) => set('pressXMm', M(v))} /></div>

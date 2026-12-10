@@ -239,6 +239,54 @@ fn inspect_pdf(path: String) -> Result<SourceInfoDto, String> {
     Ok(SourceInfoDto { page_count: src.page_count(), sizes_pt: src.sizes })
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VdpCols {
+    columns: Vec<String>,
+    rows: usize,
+}
+
+#[tauri::command]
+fn vdp_columns(path: String) -> Result<VdpCols, String> {
+    let (columns, rows) = unikit_pdf::impose::vdp::csv_columns(&path).map_err(|e| e.to_string())?;
+    Ok(VdpCols { columns, rows })
+}
+
+#[tauri::command]
+fn vdp_count(job: unikit_pdf::impose::vdp::Job) -> Result<usize, String> {
+    unikit_pdf::impose::vdp::record_count(&job).map_err(|e| e.to_string())
+}
+
+/// One record (front, and back if duplex) as a working PDF for the live preview.
+#[tauri::command]
+fn vdp_preview(job: unikit_pdf::impose::vdp::Job, index: usize) -> Result<GangDoc, String> {
+    let (mut doc, _, _) = unikit_pdf::impose::vdp::build(&job, Some(index)).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let out = std::env::temp_dir().join(format!("vprint_vdp_{stamp}.pdf"));
+    doc.save(&out).map_err(|e| e.to_string())?;
+    let src = Source::load(&out).map_err(|e| e.to_string())?;
+    Ok(GangDoc { path: out.to_string_lossy().into_owned(), page_count: src.page_count(), sizes_pt: src.sizes })
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VdpOut {
+    records: usize,
+    pages: usize,
+    report: unikit_pdf::impose::vdp::Report,
+}
+
+/// `output_path` empty = only check (no file written).
+#[tauri::command]
+fn vdp_export(job: unikit_pdf::impose::vdp::Job, output_path: String) -> Result<VdpOut, String> {
+    let (mut doc, records, report) = unikit_pdf::impose::vdp::build(&job, None).map_err(|e| e.to_string())?;
+    let pages = doc.get_pages().len();
+    if !output_path.is_empty() {
+        doc.save(&output_path).map_err(|e| e.to_string())?;
+    }
+    Ok(VdpOut { records, pages, report })
+}
+
 /// Side Binding: bind every page of `path` (strip on the binding side) into a working file.
 #[tauri::command]
 fn sidebind_make(path: String, settings: unikit_pdf::impose::sidebind::SideBindSettings) -> Result<GangDoc, String> {
@@ -450,6 +498,10 @@ pub fn run() {
             impose_nup,
             inspect_pdf,
             gang_merge,
+            vdp_columns,
+            vdp_count,
+            vdp_preview,
+            vdp_export,
             sidebind_make,
             save_copy,
             nup_summary,
