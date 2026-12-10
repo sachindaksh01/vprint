@@ -3,15 +3,19 @@ import type { ReactNode } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { Icon } from './editor/icons'
+import { apply, area, center, corners, deg, gridTargets, hits, inPoly, reflectAbout, resizeBox, rotAbout, scaleAbout, skewAbout, snap1, union } from './editor/geom'
+import type { Mat, Pt } from './editor/geom'
 import './editor/editor.css'
 
 /** "Edit a PDF" — laid out as PdfCraft's Edit workspace; the PDF work is done by the PdfCraft engine
  *  (MIT OR Apache-2.0, github.com/storytold/pdfcraft). */
 
 type Rect = [number, number, number, number]
-type Tool = 'pick' | 'edit' | 'hand' | 'text' | 'image' | 'link'
+type SnapLine = { a: 'x' | 'y'; p: number }
+type Drag = { mode: 'draw' | 'move' | 'size' | 'pan' | 'marquee' | 'lasso' | 'rotate' | 'skew' | 'free' | 'pivot' | 'guide'; x0: number; y0: number; x1: number; y1: number; h?: string; add?: string[]; sl?: number; st?: number; pts?: Pt[]; alt?: boolean; ctrl?: boolean; shift?: boolean; copy?: boolean; tg?: boolean; ga?: 'x' | 'y'; gi?: number }
+type Tool = 'pick' | 'edit' | 'lasso' | 'free' | 'hand' | 'text' | 'image' | 'link'
 type Dlg = 'hf' | 'wm' | 'bg' | 'rotate' | 'insert' | 'delete' | 'extract' | 'link' | null
-interface Obj { key: string; kind: 'added' | 'image' | 'text'; index: number; rect: Rect; text: string | null; type: string; size?: number }
+interface Obj { key: string; kind: 'added' | 'image' | 'text'; index: number; rect: Rect; text: string | null; type: string; size?: number; form?: boolean }
 interface DocState { doc: number; name: string; pages: number; dirty: boolean; undo: string | null; redo: string | null; path: string }
 interface Reply { data: Record<string, unknown>; image: string | null }
 type Rec = Record<string, unknown>
@@ -68,7 +72,18 @@ export function EditorView(props: { flash: (t: string) => void }) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const [gen, setGen] = useState(0)
   const [editing, setEditing] = useState<{ key: string; value: string; orig: string; para: number } | null>(null)
-  const [drag, setDrag] = useState<{ mode: 'draw' | 'move' | 'size' | 'pan' | 'marquee'; x0: number; y0: number; x1: number; y1: number; h?: string; add?: string[]; sl?: number; st?: number } | null>(null)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const [pivot, setPivot] = useState<Pt | null>(null)
+  const [handleMode, setHandleMode] = useState<'size' | 'rotate'>('size')
+  const [freeMode, setFreeMode] = useState<'rotate' | 'reflect' | 'scale' | 'skew'>('rotate')
+  const [lock, setLock] = useState(true)
+  const [snapOn, setSnapOn] = useState(true)
+  const [gridOn, setGridOn] = useState(false)
+  const [gridMm, setGridMm] = useState(10)
+  const [guides, setGuides] = useState<{ a: 'x' | 'y'; p: number }[]>([])
+  const [snapLines, setSnapLines] = useState<SnapLine[]>([])
+  const [rotIn, setRotIn] = useState(90)
+  const objsRef = useRef<Obj[]>([])
   const [linkRect, setLinkRect] = useState<Rect | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -136,6 +151,16 @@ export function EditorView(props: { flash: (t: string) => void }) {
       }
     } catch { /* fine */ }
     if (my !== seq.current) return
+    try {
+      const pi = await call('page_images', { doc: d.doc, page: p })
+      for (const x of (pi.data.images as Rec[]) ?? []) {
+        if (x.kind !== 'form') continue
+        const rc = rectOf(x.rect)
+        const o = rc && list.find((y) => y.kind === 'image' && rc.every((v, i) => Math.abs(v - y.rect[i]) < 1))
+        if (o) o.form = true
+      }
+    } catch { /* fine */ }
+    objsRef.current = list
     setImg({ url, w: probe.naturalWidth, h: probe.naturalHeight })
     setObjs(list)
     setObjGen(generation)
@@ -192,6 +217,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
       await refresh(d, 1, zoom)
     } catch (e) {
       flash(String(e))
+    } finally {
       setBusy(false)
     }
   }
@@ -211,15 +237,21 @@ export function EditorView(props: { flash: (t: string) => void }) {
 
   const selObjs = objs.filter((o) => sel.includes(o.key))
   const selObj = selObjs.length === 1 ? selObjs[0] : null
-  const isText = !!selObj && (selObj.kind === 'text' || (selObj.kind === 'added' && selObj.type === 'text'))
+  const isTxtObj = (o: Obj) => o.kind === 'text' || (o.kind === 'added' && o.type === 'text')
+  const isText = !!selObj && isTxtObj(selObj)
   const formatting = isText || tool === 'text'
-  const bbox: Rect | null = selObjs.length
-    ? [Math.min(...selObjs.map((o) => o.rect[0])), Math.min(...selObjs.map((o) => o.rect[1])), Math.max(...selObjs.map((o) => o.rect[2])), Math.max(...selObjs.map((o) => o.rect[3]))]
-    : null
+  const bbox: Rect | null = selObjs.length ? union(selObjs.map((o) => o.rect)) : null
   const picking = tool === 'pick' || tool === 'edit'
+  const selectable = picking || tool === 'lasso' || tool === 'free'
+  const pageW = img ? img.w / zoom : 0
+  const pageH = img ? img.h / zoom : 0
+  const pivotPt: Pt | null = bbox ? (pivot ?? center(bbox)) : null
+  const allText = selObjs.length > 0 && selObjs.every(isTxtObj)
+  const MM = 25.4 / 72
 
   // keep the Format-text panel in step with the selected text
   useEffect(() => { if (selObj?.size) setFmt((f) => ({ ...f, size: Math.round(selObj.size!) })) }, [sel]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setPivot(null); setHandleMode('size') }, [sel.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** The paragraph number the engine knows right now for the text at `rect` (numbers go stale after edits). */
   const freshPara = async (rect: Rect): Promise<{ n: number; text: string; size?: number } | null> => {
@@ -252,7 +284,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
     }
   }
 
-  const pt = (e: { clientX: number; clientY: number }): [number, number] => {
+  const pt = (e: { clientX: number; clientY: number }): Pt => {
     const r = stage.current!.getBoundingClientRect()
     return [(e.clientX - r.left) / zoom, (e.clientY - r.top) / zoom]
   }
@@ -296,51 +328,146 @@ export function EditorView(props: { flash: (t: string) => void }) {
     await refresh()
   }
 
-  // ---- Pick tool: click, shift-click, marquee, move, resize, nudge, delete (as in CorelDRAW)
-  const onDown = (e: React.MouseEvent) => {
-    if (!ds || e.button !== 0) return
-    if (tool === 'hand') { const s = scroller.current!; setDrag({ mode: 'pan', x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, sl: s.scrollLeft, st: s.scrollTop }); return }
-    const [x, y] = pt(e)
-    if (picking) {
-      if (editing) return
-      if (!e.shiftKey) setSel([])
-      setDrag({ mode: 'marquee', x0: x, y0: y, x1: x, y1: y, add: e.shiftKey ? sel : [] })
-      return
+  // ---------- running several engine calls as one queued job
+  type C = (t: string, a?: Rec) => Promise<Reply>
+  const job = (fn: (c: C) => Promise<void>, ok?: string): Promise<boolean> => {
+    const j = chain.current.then(async () => {
+      const d = live.current.ds
+      if (!d) return false
+      setBusy(true)
+      try {
+        await fn((t, a = {}) => call(t, { doc: d.doc, ...a }))
+        if (ok) flash(ok)
+        await refresh()
+        return true
+      } catch (e) {
+        flash(String(e))
+        try { await refresh() } catch { /* ignore */ }
+        return false
+      } finally {
+        setBusy(false)
+      }
+    })
+    chain.current = j.catch(() => false)
+    return j
+  }
+
+  /** After an edit the engine renumbers objects: select the ones now sitting where `cs` says they should be. */
+  const reselect = (cs: Pt[]): Obj[] => {
+    const used = new Set<string>()
+    const found: Obj[] = []
+    for (const c of cs) {
+      let best: Obj | null = null
+      let bd = 1e9
+      for (const o of objsRef.current) {
+        if (used.has(o.key)) continue
+        const oc = center(o.rect)
+        const d = Math.hypot(oc[0] - c[0], oc[1] - c[1])
+        if (d < bd) { bd = d; best = o }
+      }
+      if (best && bd < 60) { used.add(best.key); found.push(best) }
     }
-    setDrag({ mode: 'draw', x0: x, y0: y, x1: x, y1: y })
+    setSel(found.map((o) => o.key))
+    return found
   }
-  const onObjDown = (e: React.MouseEvent, o: Obj) => {
-    if (!picking || e.button !== 0 || editing) return
-    e.stopPropagation()
-    if (tool === 'edit' && (o.kind === 'text' || (o.kind === 'added' && o.type === 'text'))) { void startEdit(o); return }
-    let next = sel
-    if (e.shiftKey) next = sel.includes(o.key) ? sel.filter((k) => k !== o.key) : [...sel, o.key]
-    else if (!sel.includes(o.key)) next = [o.key]
-    setSel(next)
-    if (!next.includes(o.key)) return
-    const [x, y] = pt(e)
-    setDrag({ mode: 'move', x0: x, y0: y, x1: x, y1: y })
-  }
-  const onHandleDown = (e: React.MouseEvent, h: string) => {
-    e.stopPropagation()
-    const [x, y] = pt(e)
-    setDrag({ mode: 'size', x0: x, y0: y, x1: x, y1: y, h })
-  }
-  const onMove = (e: React.MouseEvent) => {
-    if (!drag) return
-    if (drag.mode === 'pan') { const s = scroller.current!; s.scrollLeft = (drag.sl ?? 0) - (e.clientX - drag.x0); s.scrollTop = (drag.st ?? 0) - (e.clientY - drag.y0); return }
-    const [x, y] = pt(e)
-    setDrag({ ...drag, x1: x, y1: y })
+
+  const closest = (list: Rec[], o: Obj, pick?: (x: Rec) => boolean): Rec | null => {
+    let hit: Rec | null = null
+    let bd = 1e9
+    for (const x of list) {
+      if (pick && !pick(x)) continue
+      const r = rectOf(x.rect)
+      if (!r) continue
+      const d = Math.abs(r[0] - o.rect[0]) + Math.abs(r[1] - o.rect[1]) + Math.abs(r[2] - o.rect[2]) + Math.abs(r[3] - o.rect[3])
+      if (d < bd) { bd = d; hit = x }
+    }
+    return bd <= 6 ? hit : null
   }
 
   const moveBy = async (items: Obj[], dx: number, dy: number) => {
     if (!items.length || (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01)) return
-    await run('object_move', { page, objects: items.map((o) => ({ kind: o.kind, index: o.index })), offset: [dx, dy], generation: objGen })
+    const cs = items.map((o) => { const c = center(o.rect); return [c[0] + dx, c[1] + dy] as Pt })
+    const ok = await job(async (c) => { await c('object_move', { page, objects: items.map((o) => ({ kind: o.kind, index: o.index })), offset: [dx, dy], generation: objGen }) })
+    if (ok) reselect(cs)
+  }
+
+  /** One transformation for everything selected: pictures take the matrix, text follows it (text itself stays upright). */
+  const applyMatrix = async (m: Mat, ok?: string, items: Obj[] = selObjs) => {
+    if (!items.length) return
+    const cs = items.map((o) => { const c = center(o.rect); return apply(m, c[0], c[1]) })
+    const done = await job(async (c) => {
+      for (const o of items) {
+        if (!isTxtObj(o)) {
+          const pi = await c('page_images', { page })
+          const hit = closest((pi.data.images as Rec[]) ?? [], o)
+          if (!hit) throw new Error('Could not find that picture on the page.')
+          await c('image_edit', { page, image: Number(hit.image), action: 'transform', matrix: m })
+        } else {
+          const [cx, cy] = center(o.rect)
+          const [nx, ny] = apply(m, cx, cy)
+          if (Math.abs(nx - cx) < 0.01 && Math.abs(ny - cy) < 0.01) continue
+          const ol = await c('object_list', { page })
+          const hit = closest((ol.data.objects as Rec[]) ?? [], o, (x) => x.kind === o.kind && (o.kind !== 'added' || x.type === o.type))
+          if (!hit) throw new Error('Could not find that text on the page.')
+          await c('object_move', { page, objects: [{ kind: hit.kind, index: hit.index }], offset: [nx - cx, ny - cy] })
+        }
+      }
+    }, ok)
+    if (done) reselect(cs)
+  }
+
+  const needPictures = (what: string) => {
+    if (allText) { flash(`${what}: text in a PDF stays upright — it works on pictures and artwork.`); return false }
+    return true
+  }
+  const rotateBy = (degrees: number) => { if (pivotPt && needPictures('Rotate') && degrees) void applyMatrix(rotAbout(degrees, pivotPt[0], pivotPt[1])) }
+  const skewBy = (h: number, v: number) => { if (pivotPt && needPictures('Skew') && (h || v)) void applyMatrix(skewAbout(h, v, pivotPt[0], pivotPt[1])) }
+  const flip = (axis: 'h' | 'v', items: Obj[] = selObjs) => {
+    if (!items.length) return
+    const bb = union(items.map((o) => o.rect))
+    const [cx, cy] = items === selObjs && pivotPt ? pivotPt : center(bb)
+    void applyMatrix(axis === 'h' ? reflectAbout(90, cx, cy) : reflectAbout(0, cx, cy), axis === 'h' ? 'Flipped left–right.' : 'Flipped top–bottom.', items)
+  }
+  const scalePct = (px: number, py: number) => {
+    if (!bbox) return
+    const sx = Math.max(0.02, px / 100)
+    const sy = Math.max(0.02, (lock ? px : py) / 100)
+    const [cx, cy] = center(bbox)
+    void applyMatrix(scaleAbout(sx, sy, cx, cy))
+  }
+
+  /** Copy + paste (the engine puts the copy 18 pt down-right), then optionally shift the copy by `offset`. */
+  const duplicate = async (offset: Pt = [0, 0]): Promise<Obj[]> => {
+    const items = [...selObjs]
+    if (!items.length) return []
+    const want = items.map((o) => [o.rect[0] + 18, o.rect[1] + 18, o.rect[2] + 18, o.rect[3] + 18] as Rect)
+    const cs = items.map((o) => { const c = center(o.rect); return [c[0] + 18 + offset[0], c[1] + 18 + offset[1]] as Pt })
+    const ok = await job(async (c) => {
+      await c('object_copy', { page, objects: items.map((o) => ({ kind: o.kind, index: o.index })) })
+      await c('object_paste', { page })
+      if (Math.abs(offset[0]) > 0.01 || Math.abs(offset[1]) > 0.01) {
+        const ol = await c('object_list', { page })
+        const refs: Rec[] = []
+        for (const w of want) {
+          const hit = ((ol.data.objects as Rec[]) ?? []).find((x) => { const r = rectOf(x.rect); return !!r && r.every((v, i) => Math.abs(v - w[i]) < 1.5) })
+          if (hit) refs.push({ kind: hit.kind, index: hit.index })
+        }
+        if (refs.length) await c('object_move', { page, objects: refs, offset })
+      }
+    }, 'Duplicated.')
+    return ok ? reselect(cs) : []
+  }
+  const mirrorCopy = async (axis: 'h' | 'v') => {
+    if (!bbox || !needPictures('Mirror')) return
+    const bb = bbox
+    const copies = await duplicate([-18, -18])
+    if (!copies.length) return
+    void applyMatrix(axis === 'h' ? reflectAbout(90, bb[2], bb[1]) : reflectAbout(0, bb[0], bb[3]), 'Mirrored copy added.', copies)
   }
 
   const resizeSel = async (o: Obj, h: string, dx: number, dy: number) => {
     const [a, b, c, f] = o.rect
-    let nr: Rect = [a, b, c, f]
+    const nr: Rect = [a, b, c, f]
     if (h.includes('w')) nr[0] = Math.min(a + dx, c - 8)
     if (h.includes('e')) nr[2] = Math.max(c + dx, a + 8)
     if (h.includes('n')) nr[1] = Math.min(b + dy, f - 8)
@@ -350,34 +477,248 @@ export function EditorView(props: { flash: (t: string) => void }) {
       if (!p) return
       await run('text_edit', { page, paragraph: p.n, width: nr[2] - nr[0], ...(nr[0] !== a ? { dx: nr[0] - a } : {}) })
     } else if (o.kind === 'added') await run('content_update', { page, index: o.index, rect: nr })
-    else await run('image_edit', { page, image: o.index, action: 'move', rect: nr })
-    nr = [0, 0, 0, 0]
   }
 
-  const onUp = async (e: React.MouseEvent) => {
+  const setBox = async (which: 'x' | 'y' | 'w' | 'h', mmVal: number) => {
+    if (!bbox || !Number.isFinite(mmVal)) return
+    const v = mmVal / MM
+    if (which === 'x') return moveBy(selObjs, v - bbox[0], 0)
+    if (which === 'y') return moveBy(selObjs, 0, v - bbox[1])
+    const bw = Math.max(1e-6, bbox[2] - bbox[0])
+    const bh = Math.max(1e-6, bbox[3] - bbox[1])
+    if (selObj && isTxtObj(selObj)) {
+      if (which === 'w') await resizeSel(selObj, 'e', Math.max(4, v) - bw, 0)
+      return
+    }
+    const s = Math.max(0.02, which === 'w' ? v / bw : v / bh)
+    void applyMatrix(scaleAbout(which === 'w' || lock ? s : 1, which === 'h' || lock ? s : 1, bbox[0], bbox[1]))
+  }
+
+  // ---------- snapping
+  const snapAxis = (vals: number[], axis: 'x' | 'y', skip: string[]): { d: number; at: number } | null => {
+    if (!snapOn && !gridOn) return null
+    const th = 7 / zoom
+    const ts: number[] = []
+    if (snapOn) {
+      const L = axis === 'x' ? pageW : pageH
+      ts.push(0, L / 2, L)
+      for (const g of guides) if (g.a === axis) ts.push(g.p)
+      for (const o of objs) {
+        if (skip.includes(o.key)) continue
+        const i = axis === 'x' ? 0 : 1
+        ts.push(o.rect[i], (o.rect[i] + o.rect[i + 2]) / 2, o.rect[i + 2])
+      }
+    }
+    if (gridOn) ts.push(...gridTargets(vals, gridMm / MM, th))
+    return snap1(vals, ts, th)
+  }
+
+  // ---------- the matrix a drag stands for (used for the live preview and for the final edit)
+  const dragMat = (d: Drag): Mat | null => {
+    if (!bbox || !pivotPt) return null
+    const [bw, bh] = [bbox[2] - bbox[0], bbox[3] - bbox[1]]
+    const [cx, cy] = center(bbox)
+    const dx = d.x1 - d.x0
+    const dy = d.y1 - d.y0
+    if (d.mode === 'size' && d.h) {
+      const r = resizeBox(bbox, d.h, dx, dy, lock, !!d.shift)
+      return scaleAbout(r.sx, r.sy, r.ax, r.ay)
+    }
+    if (d.mode === 'rotate') {
+      let g = deg(Math.atan2(d.y1 - pivotPt[1], d.x1 - pivotPt[0]) - Math.atan2(d.y0 - pivotPt[1], d.x0 - pivotPt[0]))
+      if (d.ctrl) g = Math.round(g / 15) * 15
+      return rotAbout(g, pivotPt[0], pivotPt[1])
+    }
+    if (d.mode === 'skew' && d.h) {
+      if (d.h === 'n' || d.h === 's') {
+        const hy = d.h === 'n' ? bbox[1] : bbox[3]
+        const dist = Math.abs(hy - pivotPt[1]) < 5 ? (d.h === 'n' ? -5 : 5) : hy - pivotPt[1]
+        return skewAbout(deg(Math.atan(dx / dist)), 0, pivotPt[0], pivotPt[1])
+      }
+      const hx = d.h === 'w' ? bbox[0] : bbox[2]
+      const dist = Math.abs(hx - pivotPt[0]) < 5 ? (d.h === 'w' ? -5 : 5) : hx - pivotPt[0]
+      return skewAbout(0, deg(Math.atan(dy / dist)), pivotPt[0], pivotPt[1])
+    }
+    if (d.mode === 'free') {
+      if (freeMode === 'rotate') {
+        let g = deg(Math.atan2(dy, dx))
+        if (d.ctrl) g = Math.round(g / 15) * 15
+        return rotAbout(g, d.x0, d.y0)
+      }
+      if (freeMode === 'reflect') {
+        let g = deg(Math.atan2(dy, dx))
+        if (d.ctrl) g = Math.round(g / 15) * 15
+        return reflectAbout(g, d.x0, d.y0)
+      }
+      if (freeMode === 'scale') {
+        let sx = Math.max(0.05, 1 + dx / Math.max(10, bw / 2))
+        let sy = Math.max(0.05, 1 + dy / Math.max(10, bh / 2))
+        if (d.ctrl) { sx = sy = (sx + sy) / 2 }
+        return scaleAbout(sx, sy, cx, cy)
+      }
+      let h = deg(Math.atan(dx / Math.max(10, bh)))
+      let v = deg(Math.atan(dy / Math.max(10, bw)))
+      if (d.ctrl) { if (Math.abs(dx) > Math.abs(dy)) v = 0; else h = 0 }
+      return skewAbout(h, v, cx, cy)
+    }
+    return null
+  }
+
+  // ---------- Pick tool mouse handling
+  const objsAt = (x: number, y: number) => objs.filter((o) => hits(o.rect, x, y)).sort((a, b) => area(a.rect) - area(b.rect))
+
+  const onDown = (e: React.MouseEvent) => {
+    if (!ds || e.button !== 0) return
+    if (tool === 'hand') { const s = scroller.current!; setDrag({ mode: 'pan', x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, sl: s.scrollLeft, st: s.scrollTop }); return }
+    const [x, y] = pt(e)
+    if (editing) return
+    if (tool === 'lasso') { setDrag({ mode: 'lasso', x0: x, y0: y, x1: x, y1: y, pts: [[x, y]], add: e.shiftKey ? sel : [] }); return }
+    if (tool === 'free' && bbox) { setDrag({ mode: 'free', x0: x, y0: y, x1: x, y1: y }); return }
+    if (picking || tool === 'free') {
+      if (!e.shiftKey) setSel([])
+      setDrag({ mode: 'marquee', x0: x, y0: y, x1: x, y1: y, add: e.shiftKey ? sel : [], alt: e.altKey })
+      return
+    }
+    setDrag({ mode: 'draw', x0: x, y0: y, x1: x, y1: y })
+  }
+  const onObjDown = (e: React.MouseEvent, o: Obj) => {
+    if (!selectable || e.button !== 0 || editing) return
+    e.stopPropagation()
+    const [x, y] = pt(e)
+    if (tool === 'edit' && isTxtObj(o)) { void startEdit(o); return }
+    // Alt+click: pick the object lying behind the current one
+    if (e.altKey) {
+      const stack = objsAt(x, y)
+      const i = stack.findIndex((s) => sel.includes(s.key))
+      const next = stack[(i + 1) % Math.max(1, stack.length)]
+      if (next) setSel([next.key])
+      return
+    }
+    const wasSel = sel.includes(o.key)
+    let next = sel
+    if (e.shiftKey) next = wasSel ? sel.filter((k) => k !== o.key) : [...sel, o.key]
+    else if (!wasSel) next = [o.key]
+    setSel(next)
+    if (tool === 'lasso' || !next.includes(o.key)) return
+    if (tool === 'free') { if (wasSel) setDrag({ mode: 'free', x0: x, y0: y, x1: x, y1: y }); return }
+    setDrag({ mode: 'move', x0: x, y0: y, x1: x, y1: y, tg: wasSel && !e.shiftKey })
+  }
+  const onHandleDown = (e: React.MouseEvent, h: string) => {
+    e.stopPropagation()
+    const [x, y] = pt(e)
+    if (handleMode === 'rotate') {
+      if (h.length === 2) setDrag({ mode: 'rotate', x0: x, y0: y, x1: x, y1: y, h })
+      else setDrag({ mode: 'skew', x0: x, y0: y, x1: x, y1: y, h })
+    } else setDrag({ mode: 'size', x0: x, y0: y, x1: x, y1: y, h })
+  }
+  const onGuideDown = (e: React.MouseEvent, a: 'x' | 'y', gi: number) => {
+    e.stopPropagation()
+    const [x, y] = pt(e)
+    setDrag({ mode: 'guide', x0: x, y0: y, x1: x, y1: y, ga: a, gi })
+  }
+  const onMove = (e: React.MouseEvent) => {
+    if (!drag) return
+    if (drag.mode === 'pan') { const s = scroller.current!; s.scrollLeft = (drag.sl ?? 0) - (e.clientX - drag.x0); s.scrollTop = (drag.st ?? 0) - (e.clientY - drag.y0); return }
+    const [x, y] = pt(e)
+    const nd: Drag = { ...drag, x1: x, y1: y, ctrl: e.ctrlKey, shift: e.shiftKey }
+    let lines: SnapLine[] = []
+    if (drag.mode === 'lasso') {
+      const last = drag.pts![drag.pts!.length - 1]
+      if (Math.hypot(x - last[0], y - last[1]) > 2 / zoom) nd.pts = [...drag.pts!, [x, y]]
+    } else if (drag.mode === 'pivot') {
+      setPivot([x, y])
+    } else if (drag.mode === 'move' && bbox) {
+      let dx = x - drag.x0
+      let dy = y - drag.y0
+      if (e.ctrlKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0 }
+      const sx = snapAxis([bbox[0] + dx, (bbox[0] + bbox[2]) / 2 + dx, bbox[2] + dx], 'x', sel)
+      const sy = snapAxis([bbox[1] + dy, (bbox[1] + bbox[3]) / 2 + dy, bbox[3] + dy], 'y', sel)
+      if (sx) { dx += sx.d; lines.push({ a: 'x', p: sx.at }) }
+      if (sy) { dy += sy.d; lines.push({ a: 'y', p: sy.at }) }
+      nd.x1 = drag.x0 + dx
+      nd.y1 = drag.y0 + dy
+    } else if (drag.mode === 'size' && bbox && drag.h) {
+      let dx = x - drag.x0
+      let dy = y - drag.y0
+      const hh = drag.h
+      if (hh.includes('e') || hh.includes('w')) {
+        const s = snapAxis([hh.includes('e') ? bbox[2] + dx : bbox[0] + dx], 'x', sel)
+        if (s) { dx += s.d; lines.push({ a: 'x', p: s.at }) }
+      }
+      if (hh.includes('s') || hh.includes('n')) {
+        const s = snapAxis([hh.includes('s') ? bbox[3] + dy : bbox[1] + dy], 'y', sel)
+        if (s) { dy += s.d; lines.push({ a: 'y', p: s.at }) }
+      }
+      nd.x1 = drag.x0 + dx
+      nd.y1 = drag.y0 + dy
+    } else if (drag.mode === 'guide') {
+      const s = snapAxis([drag.ga === 'x' ? x : y], drag.ga!, [])
+      if (s) { if (drag.ga === 'x') nd.x1 = x + s.d; else nd.y1 = y + s.d }
+    }
+    setSnapLines(lines)
+    setDrag(nd)
+  }
+
+  const onUp = async () => {
     const d = drag
     setDrag(null)
+    setSnapLines([])
     if (!d || !ds || d.mode === 'pan') return
     const dx = d.x1 - d.x0
     const dy = d.y1 - d.y0
+    if (d.mode === 'pivot') return
+    if (d.mode === 'guide') {
+      const pos = d.ga === 'x' ? d.x1 : d.y1
+      const lim = d.ga === 'x' ? pageW : pageH
+      setGuides((g) => {
+        const rest = d.gi! >= 0 ? g.filter((_, i) => i !== d.gi) : g
+        return pos < 0 || pos > lim ? rest : [...rest, { a: d.ga!, p: pos }]
+      })
+      return
+    }
+    if (d.mode === 'lasso') {
+      const poly = d.pts ?? []
+      if (poly.length < 3) return
+      const hit = objs.filter((o) => {
+        const cs = corners(o.rect)
+        return e_all(cs, poly)
+      }).map((o) => o.key)
+      setSel([...new Set([...(d.add ?? []), ...hit])])
+      return
+    }
     if (d.mode === 'marquee') {
       const r: Rect = [Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.max(d.x0, d.x1), Math.max(d.y0, d.y1)]
       if (r[2] - r[0] < 3 && r[3] - r[1] < 3) return
-      const hit = objs.filter((o) => o.rect[0] < r[2] && o.rect[2] > r[0] && o.rect[1] < r[3] && o.rect[3] > r[1]).map((o) => o.key)
+      const hit = objs
+        .filter((o) => (d.alt ? o.rect[0] < r[2] && o.rect[2] > r[0] && o.rect[1] < r[3] && o.rect[3] > r[1] : o.rect[0] >= r[0] && o.rect[2] <= r[2] && o.rect[1] >= r[1] && o.rect[3] <= r[3]))
+        .map((o) => o.key)
       setSel([...new Set([...(d.add ?? []), ...hit])])
       return
     }
     if (d.mode === 'move') {
-      if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) return
-      await moveBy(selObjs, dx, dy)
+      if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) {
+        if (d.tg && !d.copy) { if (allText) flash('Text stays upright in a PDF — rotate and skew work on pictures.'); else setHandleMode((m) => (m === 'size' ? 'rotate' : 'size')) }
+        return
+      }
+      if (d.copy) await duplicate([dx - 18, dy - 18])
+      else await moveBy(selObjs, dx, dy)
       return
     }
     if (d.mode === 'size') {
-      if (selObj && d.h && (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5)) await resizeSel(selObj, d.h, dx, dy)
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return
+      if (selObj && isTxtObj(selObj) && d.h) { await resizeSel(selObj, d.h, dx, dy); return }
+      const m = dragMat(d)
+      if (m) await applyMatrix(m)
+      return
+    }
+    if (d.mode === 'rotate' || d.mode === 'skew' || d.mode === 'free') {
+      if (allText) { flash('Text stays upright in a PDF — this works on pictures and artwork.'); return }
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return
+      const m = dragMat(d)
+      if (m) await applyMatrix(m)
       return
     }
     // draw
-    void e
     const r: Rect = [Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.max(d.x0, d.x1), Math.max(d.y0, d.y1)]
     const tiny = r[2] - r[0] < 6 && r[3] - r[1] < 6
     if (tool === 'text') {
@@ -394,6 +735,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
       setLinkRect(r); setUrl('https://'); setDlg('link')
     }
   }
+  const e_all = (cs: Pt[], poly: Pt[]) => cs.every(([x, y]) => inPoly(x, y, poly))
 
   /** Delete / Backspace: added items, pictures and the page's own text (an emptied paragraph is removed). */
   const del = useCallback(async () => {
@@ -410,6 +752,18 @@ export function EditorView(props: { flash: (t: string) => void }) {
     }
   }, [selObjs, page]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const ungroup = async () => {
+    const o = selObj
+    if (!o) return
+    await job(async (c) => {
+      const pi = await c('page_images', { page })
+      const hit = closest((pi.data.images as Rec[]) ?? [], o)
+      if (!hit) throw new Error('Could not find that artwork on the page.')
+      await c('image_edit', { page, image: Number(hit.image), action: 'ungroup' })
+    }, 'Ungrouped — its text and pictures can now be picked one by one.')
+    setSel([])
+  }
+
   // arrow keys nudge (1 pt, Shift 10 pt, Ctrl 0.25 pt); a burst of presses is one move
   const nudge = useRef<{ dx: number; dy: number; t: number | null }>({ dx: 0, dy: 0, t: null })
   const nudgeSel = (dx: number, dy: number) => {
@@ -419,39 +773,39 @@ export function EditorView(props: { flash: (t: string) => void }) {
     n.t = window.setTimeout(() => { const { dx: x, dy: y } = n; n.dx = 0; n.dy = 0; n.t = null; void moveBy(selObjs, x, y) }, 350)
   }
 
+  const tabSelect = (back: boolean) => {
+    const order = [...objs].sort((a, b) => (Math.abs(a.rect[1] - b.rect[1]) > 4 ? a.rect[1] - b.rect[1] : a.rect[0] - b.rect[0]))
+    if (!order.length) return
+    const i = order.findIndex((o) => o.key === sel[sel.length - 1])
+    const n = order[(i + (back ? -1 : 1) + order.length) % order.length]
+    setSel([n.key])
+  }
+
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || dlg || editing) return
       const step = e.shiftKey ? 10 : e.ctrlKey ? 0.25 : 1
-      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); void del() }
-      else if (e.key === 'Escape') { setSel([]); setTool('pick'); setMenu(null) }
+      const key = e.key.toLowerCase()
+      if (e.key === ' ' && drag?.mode === 'move') { e.preventDefault(); setDrag({ ...drag, copy: true }) }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); void del() }
+      else if (e.key === 'Escape') { if (drag) setDrag(null); else { setSel([]); setTool('pick'); setMenu(null); setHandleMode('size') } }
+      else if (e.key === 'Tab' && objs.length) { e.preventDefault(); tabSelect(e.shiftKey) }
       else if (e.key === 'Enter' || e.key === 'F2') { if (selObj) { e.preventDefault(); void startEdit(selObj) } }
       else if (e.key === 'ArrowLeft' && selObjs.length) { e.preventDefault(); nudgeSel(-step, 0) }
       else if (e.key === 'ArrowRight' && selObjs.length) { e.preventDefault(); nudgeSel(step, 0) }
       else if (e.key === 'ArrowUp' && selObjs.length) { e.preventDefault(); nudgeSel(0, -step) }
       else if (e.key === 'ArrowDown' && selObjs.length) { e.preventDefault(); nudgeSel(0, step) }
-      else if (e.ctrlKey && e.key.toLowerCase() === 'a') { e.preventDefault(); setSel(objs.map((o) => o.key)) }
-      else if (e.ctrlKey && e.key.toLowerCase() === 'z' && ds?.undo) { e.preventDefault(); void run('edit_undo', {}) }
-      else if (e.ctrlKey && e.key.toLowerCase() === 'y' && ds?.redo) { e.preventDefault(); void run('edit_redo', {}) }
+      else if (e.ctrlKey && key === 'a') { e.preventDefault(); setSel(objs.map((o) => o.key)) }
+      else if (e.ctrlKey && key === 'd') { e.preventDefault(); void duplicate() }
+      else if (e.ctrlKey && key === 'c' && selObjs.length) { e.preventDefault(); void job(async (c) => { await c('object_copy', { page, objects: selObjs.map((o) => ({ kind: o.kind, index: o.index })) }) }, 'Copied.') }
+      else if (e.ctrlKey && key === 'v') { e.preventDefault(); void job(async (c) => { await c('object_paste', { page }) }, 'Pasted.') }
+      else if (e.ctrlKey && key === 'z' && ds?.undo) { e.preventDefault(); void run('edit_undo', {}) }
+      else if (e.ctrlKey && key === 'y' && ds?.redo) { e.preventDefault(); void run('edit_redo', {}) }
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const MM = 25.4 / 72
-  const setBox = async (which: 'x' | 'y' | 'w' | 'h', mmVal: number) => {
-    if (!bbox || !Number.isFinite(mmVal)) return
-    const v = mmVal / MM
-    if (which === 'x') await moveBy(selObjs, v - bbox[0], 0)
-    else if (which === 'y') await moveBy(selObjs, 0, v - bbox[1])
-    else if (selObj) {
-      const nr: Rect = [bbox[0], bbox[1], which === 'w' ? bbox[0] + Math.max(4, v) : bbox[2], which === 'h' ? bbox[1] + Math.max(4, v) : bbox[3]]
-      if (selObj.kind === 'text') { if (which === 'w') await resizeSel(selObj, 'e', nr[2] - bbox[2], 0) }
-      else if (selObj.kind === 'added') await run('content_update', { page, index: selObj.index, rect: nr })
-      else await run('image_edit', { page, image: selObj.index, action: 'move', rect: nr })
-    }
-  }
 
   // ---- thumbnails for Organize pages
   useEffect(() => {
@@ -632,19 +986,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
             </div>
           )}
 
-          {bbox && (
-            <div className={`pc-sec${formatting ? '' : ' first'}`}>
-              <h4>Position & size (mm)</h4>
-              <div className="pc-grid2">
-                {([['x', bbox[0]], ['y', bbox[1]], ['w', bbox[2] - bbox[0]], ['h', bbox[3] - bbox[1]]] as const).map(([k, v]) => (
-                  <Field key={k + gen} label={k.toUpperCase()}><input className="pc-in" type="number" step="0.1" defaultValue={+(v * MM).toFixed(1)} onBlur={(e) => { if (+e.target.value !== +(v * MM).toFixed(1)) void setBox(k, +e.target.value) }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></Field>
-                ))}
-              </div>
-              <div className="pc-hint">{selObjs.length} selected · arrows nudge · Delete removes</div>
-            </div>
-          )}
-
-          <div className={`pc-sec${formatting || bbox ? '' : ' first'}`}>
+          <div className={`pc-sec${formatting ? '' : ' first'}`}>
             <h4>Modify page</h4>
             <div className="pc-icons">
               <button className="pc-iconbtn" title="Rotate pages" onClick={() => needDoc() && setDlg('rotate')}><Icon name="rotate-cw" size={19} /></button>
@@ -712,13 +1054,55 @@ export function EditorView(props: { flash: (t: string) => void }) {
           ) : (
             <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
               <div style={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
+                {ds && selectable && (() => {
+                  const num = (v: number) => +(v * MM).toFixed(2)
+                  const on = !!bbox
+                  const inp = (k: 'x' | 'y' | 'w' | 'h', v: number, lab: string) => (
+                    <label className="pc-pb">{lab}<input key={k + gen + sel.join()} type="number" step="0.1" disabled={!on || busy} defaultValue={on ? num(v) : ''} onBlur={(e) => { if (on && +e.target.value !== num(v)) void setBox(k, +e.target.value) }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></label>
+                  )
+                  return (
+                    <div className="pc-prop">
+                      {inp('x', bbox ? bbox[0] : 0, 'X')}{inp('y', bbox ? bbox[1] : 0, 'Y')}
+                      <span className="pc-sep" />
+                      {inp('w', bbox ? bbox[2] - bbox[0] : 0, 'W')}{inp('h', bbox ? bbox[3] - bbox[1] : 0, 'H')}
+                      <button className={`pc-iconbtn${lock ? ' on' : ''}`} title="Keep proportions" onClick={() => setLock(!lock)}><Icon name={lock ? 'lock' : 'lock-open'} size={16} /></button>
+                      <label className="pc-pb">%<input key={'p' + gen + sel.join()} type="number" disabled={!on || busy} defaultValue={100} onBlur={(e) => { if (+e.target.value !== 100) void scalePct(+e.target.value, +e.target.value) }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></label>
+                      <span className="pc-sep" />
+                      <label className="pc-pb" title="Turn by this many degrees (clockwise)">↻<input type="number" value={rotIn} onChange={(e) => setRotIn(+e.target.value)} disabled={!on || busy} /></label>
+                      <button className="pc-btn sm" disabled={!on || busy} onClick={() => rotateBy(rotIn)}>Rotate</button>
+                      <label className="pc-pb" title="Skew horizontally (degrees)">⇋<input key={'sh' + gen} type="number" disabled={!on || busy} defaultValue={0} onBlur={(e) => { if (+e.target.value) skewBy(+e.target.value, 0); e.target.value = '0' }} /></label>
+                      <label className="pc-pb" title="Skew vertically (degrees)">⇅<input key={'sv' + gen} type="number" disabled={!on || busy} defaultValue={0} onBlur={(e) => { if (+e.target.value) skewBy(0, +e.target.value); e.target.value = '0' }} /></label>
+                      <span className="pc-sep" />
+                      <button className="pc-iconbtn" title="Flip left–right" disabled={!on || busy} onClick={() => flip('h')}><Icon name="flip-horizontal-2" size={17} /></button>
+                      <button className="pc-iconbtn" title="Flip top–bottom" disabled={!on || busy} onClick={() => flip('v')}><Icon name="flip-vertical-2" size={17} /></button>
+                      <button className="pc-btn sm" title="Mirror copy to the right" disabled={!on || busy} onClick={() => void mirrorCopy('h')}>Mirror ⇆</button>
+                      <button className="pc-btn sm" title="Mirror copy below" disabled={!on || busy} onClick={() => void mirrorCopy('v')}>Mirror ⇅</button>
+                      <button className="pc-iconbtn" title="Duplicate (Ctrl+D)" disabled={!on || busy} onClick={() => void duplicate()}><Icon name="copy" size={17} /></button>
+                      {selObj?.form && <button className="pc-iconbtn" title="Ungroup artwork so its parts can be picked" disabled={busy} onClick={() => void ungroup()}><Icon name="ungroup" size={17} /></button>}
+                      <span className="grow" />
+                      {tool === 'free' && (
+                        <select className="pc-sel" style={{ width: 130 }} value={freeMode} onChange={(e) => setFreeMode(e.target.value as typeof freeMode)}>
+                          <option value="rotate">Free rotation</option><option value="reflect">Free angle reflection</option><option value="scale">Free scale</option><option value="skew">Free skew</option>
+                        </select>
+                      )}
+                      <button className={`pc-iconbtn${snapOn ? ' on' : ''}`} title="Snap to objects, page and guidelines" onClick={() => setSnapOn(!snapOn)}><Icon name="magnet" size={17} /></button>
+                      <button className={`pc-iconbtn${gridOn ? ' on' : ''}`} title="Snap to grid" onClick={() => setGridOn(!gridOn)}><Icon name="grid" size={17} /></button>
+                      {gridOn && <label className="pc-pb" title="Grid step (mm)"><input type="number" value={gridMm} min={1} onChange={(e) => setGridMm(Math.max(1, +e.target.value || 10))} /></label>}
+                      <span className="pc-hint" style={{ margin: 0 }}>{selObjs.length ? `${selObjs.length} selected` : 'Nothing selected'}{handleMode === 'rotate' ? ' · rotate/skew handles' : ''}</span>
+                    </div>
+                  )
+                })()}
+                <div style={{ position: 'relative', height: 0, zIndex: 5 }}>
                 {ds && (
-                  <div className="pc-floattools">
-                    <button className={`pc-iconbtn${tool === 'pick' ? ' on' : ''}`} title="Pick tool — select, move, resize (double-click text to edit)" onClick={() => setTool('pick')}><Icon name="pointer" size={19} /></button>
+                  <div className="pc-floattools" style={{ top: 12 }}>
+                    <button className={`pc-iconbtn${tool === 'pick' ? ' on' : ''}`} title="Pick tool — select, move, resize; click again to rotate / skew" onClick={() => setTool('pick')}><Icon name="pointer" size={19} /></button>
+                    <button className={`pc-iconbtn${tool === 'lasso' ? ' on' : ''}`} title="Freehand Pick — draw around what you want" onClick={() => setTool('lasso')}><Icon name="lasso" size={19} /></button>
+                    <button className={`pc-iconbtn${tool === 'free' ? ' on' : ''}`} title="Free Transform — rotate, reflect, scale, skew with the mouse" onClick={() => setTool('free')}><Icon name="move-3d" size={19} /></button>
                     <button className={`pc-iconbtn${tool === 'edit' ? ' on' : ''}`} title="Edit text — click any text and type" onClick={() => setTool('edit')}><Icon name="text-cursor-input" size={19} /></button>
                     <button className={`pc-iconbtn${tool === 'hand' ? ' on' : ''}`} title="Hand tool" onClick={() => setTool('hand')}><Icon name="hand" size={19} /></button>
                   </div>
                 )}
+                </div>
                 <div className="pc-scroll" ref={scroller}>
                   {!ds ? (
                     <div className="pc-welcome">
@@ -740,9 +1124,9 @@ export function EditorView(props: { flash: (t: string) => void }) {
                           style={{ position: 'relative', width: img.w, height: img.h, boxShadow: '0 2px 12px rgba(0,0,0,.25)', background: '#fff', cursor: drag?.mode === 'pan' ? 'grabbing' : cursor, userSelect: 'none', opacity: busy ? 0.8 : 1 }}
                         >
                           <img src={img.url} width={img.w} height={img.h} alt="" draggable={false} style={{ display: 'block' }} />
-                          {picking && objs.map((o) => {
+                          {selectable && objs.map((o) => {
                             const on = sel.includes(o.key)
-                            const isTxt = o.kind === 'text' || (o.kind === 'added' && o.type === 'text')
+                            const isTxt = isTxtObj(o)
                             const mv = drag && drag.mode === 'move' && on ? drag : null
                             const mx = mv ? mv.x1 - mv.x0 : 0
                             const my = mv ? mv.y1 - mv.y0 : 0
@@ -754,30 +1138,70 @@ export function EditorView(props: { flash: (t: string) => void }) {
                                 onDoubleClick={(e) => { e.stopPropagation(); if (isTxt) void startEdit(o) }}
                                 onMouseEnter={(e) => { if (!on && !drag) e.currentTarget.style.outline = '1px solid #2f6fe4' }}
                                 onMouseLeave={(e) => { if (!on) e.currentTarget.style.outline = 'none' }}
-                                style={{ position: 'absolute', left: (o.rect[0] + mx) * zoom, top: (o.rect[1] + my) * zoom, width: (o.rect[2] - o.rect[0]) * zoom, height: (o.rect[3] - o.rect[1]) * zoom, outline: on ? '1px solid #2f6fe4' : 'none', background: on ? 'rgba(47,111,228,.06)' : 'transparent', cursor: tool === 'edit' && isTxt ? 'text' : 'move' }}
+                                style={{ position: 'absolute', left: (o.rect[0] + mx) * zoom, top: (o.rect[1] + my) * zoom, width: (o.rect[2] - o.rect[0]) * zoom, height: (o.rect[3] - o.rect[1]) * zoom, outline: on ? '1px solid #2f6fe4' : 'none', background: on ? 'rgba(47,111,228,.06)' : 'transparent', cursor: tool === 'edit' && isTxt ? 'text' : tool === 'free' || tool === 'lasso' ? 'crosshair' : 'move', opacity: drag?.copy && on ? 0.6 : 1 }}
                               />
                             )
                           })}
-                          {picking && bbox && !editing && (() => {
-                            const sz = drag && drag.mode === 'size' && selObj && drag.h ? drag : null
-                            let [a, b, c, f] = bbox
+                          {selectable && bbox && !editing && pivotPt && (() => {
+                            const m = drag && drag.mode !== 'move' && drag.mode !== 'marquee' && drag.mode !== 'lasso' && drag.mode !== 'pivot' && drag.mode !== 'guide' ? dragMat(drag) : null
                             const mx = drag && drag.mode === 'move' ? drag.x1 - drag.x0 : 0
                             const my = drag && drag.mode === 'move' ? drag.y1 - drag.y0 : 0
-                            a += mx; c += mx; b += my; f += my
-                            if (sz && drag!.h) { const h = drag!.h; const dx = drag!.x1 - drag!.x0; const dy = drag!.y1 - drag!.y0; if (h.includes('w')) a = Math.min(a + dx, c - 8); if (h.includes('e')) c = Math.max(c + dx, a + 8); if (h.includes('n')) b = Math.min(b + dy, f - 8); if (h.includes('s')) f = Math.max(f + dy, b + 8) }
-                            const hs: [string, number, number, string][] = [['nw', a, b, 'nwse-resize'], ['n', (a + c) / 2, b, 'ns-resize'], ['ne', c, b, 'nesw-resize'], ['e', c, (b + f) / 2, 'ew-resize'], ['se', c, f, 'nwse-resize'], ['s', (a + c) / 2, f, 'ns-resize'], ['sw', a, f, 'nesw-resize'], ['w', a, (b + f) / 2, 'ew-resize']]
+                            const [a, b, c, f] = [bbox[0] + mx, bbox[1] + my, bbox[2] + mx, bbox[3] + my]
+                            const poly = m ? corners(bbox).map(([x, y]) => apply(m, x, y)) : null
+                            const rotating = handleMode === 'rotate'
+                            const hs: [string, number, number, string][] = rotating
+                              ? [['nw', a, b, 'crosshair'], ['ne', c, b, 'crosshair'], ['se', c, f, 'crosshair'], ['sw', a, f, 'crosshair'], ['n', (a + c) / 2, b, 'ew-resize'], ['s', (a + c) / 2, f, 'ew-resize'], ['e', c, (b + f) / 2, 'ns-resize'], ['w', a, (b + f) / 2, 'ns-resize']]
+                              : [['nw', a, b, 'nwse-resize'], ['n', (a + c) / 2, b, 'ns-resize'], ['ne', c, b, 'nesw-resize'], ['e', c, (b + f) / 2, 'ew-resize'], ['se', c, f, 'nwse-resize'], ['s', (a + c) / 2, f, 'ns-resize'], ['sw', a, f, 'nesw-resize'], ['w', a, (b + f) / 2, 'ew-resize']]
                             const textOnly = selObjs.every((o) => o.kind === 'text')
+                            const showHandles = tool !== 'free' && tool !== 'lasso' && !drag
                             return (
-                              <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-                                <div style={{ position: 'absolute', left: a * zoom, top: b * zoom, width: (c - a) * zoom, height: (f - b) * zoom, border: '1.5px solid #2f6fe4' }} />
-                                {selObjs.length === 1 && hs.filter(([k]) => !textOnly || k === 'e' || k === 'w').map(([k, x, y, cur]) => (
-                                  <div key={k} onMouseDown={(e) => onHandleDown(e, k)} style={{ position: 'absolute', left: x * zoom - 5, top: y * zoom - 5, width: 10, height: 10, background: '#fff', border: '1.5px solid #2f6fe4', cursor: cur, pointerEvents: 'auto' }} />
+                              <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' }}>
+                                <rect x={a * zoom} y={b * zoom} width={(c - a) * zoom} height={(f - b) * zoom} fill="none" stroke="#2f6fe4" strokeWidth={1.5} strokeDasharray={m ? '4 3' : undefined} opacity={m ? 0.4 : 1} />
+                                {poly && <polygon points={poly.map(([x, y]) => `${x * zoom},${y * zoom}`).join(' ')} fill="rgba(47,111,228,.10)" stroke="#2f6fe4" strokeWidth={1.5} />}
+                                {drag && drag.mode === 'free' && freeMode === 'reflect' && <line x1={drag.x0 * zoom} y1={drag.y0 * zoom} x2={drag.x1 * zoom} y2={drag.y1 * zoom} stroke="#e4572f" strokeWidth={1.5} strokeDasharray="5 3" />}
+                                {showHandles && hs.filter(([k]) => !textOnly || (!rotating && (k === 'e' || k === 'w'))).map(([k, x, y, cur]) => (
+                                  rotating
+                                    ? k.length === 2
+                                      ? <circle key={k} cx={x * zoom} cy={y * zoom} r={6} fill="#fff" stroke="#2f6fe4" strokeWidth={1.5} style={{ cursor: cur, pointerEvents: 'auto' }} onMouseDown={(e) => onHandleDown(e, k)} />
+                                      : <polygon key={k} points={`${x * zoom},${y * zoom - 6} ${x * zoom + 6},${y * zoom} ${x * zoom},${y * zoom + 6} ${x * zoom - 6},${y * zoom}`} fill="#fff" stroke="#2f6fe4" strokeWidth={1.5} style={{ cursor: cur, pointerEvents: 'auto' }} onMouseDown={(e) => onHandleDown(e, k)} />
+                                    : <rect key={k} x={x * zoom - 5} y={y * zoom - 5} width={10} height={10} fill="#fff" stroke="#2f6fe4" strokeWidth={1.5} style={{ cursor: cur, pointerEvents: 'auto' }} onMouseDown={(e) => onHandleDown(e, k)} />
                                 ))}
-                              </div>
+                                {showHandles && rotating && (
+                                  <g style={{ cursor: 'move', pointerEvents: 'auto' }} onMouseDown={(e) => { e.stopPropagation(); setDrag({ mode: 'pivot', x0: 0, y0: 0, x1: 0, y1: 0 }) }}>
+                                    <circle cx={pivotPt[0] * zoom} cy={pivotPt[1] * zoom} r={7} fill="rgba(255,255,255,.8)" stroke="#e4572f" strokeWidth={1.5} />
+                                    <circle cx={pivotPt[0] * zoom} cy={pivotPt[1] * zoom} r={2} fill="#e4572f" />
+                                  </g>
+                                )}
+                              </svg>
                             )
                           })()}
                           {drag && drag.mode === 'marquee' && (
                             <div style={{ position: 'absolute', left: Math.min(drag.x0, drag.x1) * zoom, top: Math.min(drag.y0, drag.y1) * zoom, width: Math.abs(drag.x1 - drag.x0) * zoom, height: Math.abs(drag.y1 - drag.y0) * zoom, border: '1px dashed #2f6fe4', background: 'rgba(47,111,228,.08)', pointerEvents: 'none' }} />
+                          )}
+                          {drag && drag.mode === 'lasso' && drag.pts && (
+                            <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', overflow: 'visible' }}>
+                              <polygon points={drag.pts.map(([x, y]) => `${x * zoom},${y * zoom}`).join(' ')} fill="rgba(47,111,228,.10)" stroke="#2f6fe4" strokeWidth={1.5} strokeDasharray="4 3" />
+                            </svg>
+                          )}
+                          {guides.map((g, i) => {
+                            const live = drag && drag.mode === 'guide' && drag.gi === i
+                            if (live) return null
+                            return (
+                              <div key={i} title="Guideline — drag to move, drag off the page or double-click to remove" onMouseDown={(e) => onGuideDown(e, g.a, i)} onDoubleClick={() => setGuides(guides.filter((_, j) => j !== i))}
+                                style={g.a === 'x' ? { position: 'absolute', left: g.p * zoom - 4, top: 0, width: 9, height: '100%', cursor: 'col-resize', zIndex: 3, borderLeft: '4px solid transparent', boxSizing: 'border-box', background: 'linear-gradient(#18a0a0,#18a0a0) center/1px 100% no-repeat' } : { position: 'absolute', top: g.p * zoom - 4, left: 0, height: 9, width: '100%', cursor: 'row-resize', zIndex: 3, background: 'linear-gradient(#18a0a0,#18a0a0) center/100% 1px no-repeat' }} />
+                            )
+                          })}
+                          {drag && drag.mode === 'guide' && (drag.ga === 'x'
+                            ? <div style={{ position: 'absolute', left: drag.x1 * zoom, top: 0, width: 1, height: '100%', background: '#18a0a0', pointerEvents: 'none' }} />
+                            : <div style={{ position: 'absolute', top: drag.y1 * zoom, left: 0, height: 1, width: '100%', background: '#18a0a0', pointerEvents: 'none' }} />)}
+                          {snapLines.map((s, i) => (s.a === 'x'
+                            ? <div key={i} style={{ position: 'absolute', left: s.p * zoom, top: 0, width: 1, height: '100%', background: '#e4572f', pointerEvents: 'none' }} />
+                            : <div key={i} style={{ position: 'absolute', top: s.p * zoom, left: 0, height: 1, width: '100%', background: '#e4572f', pointerEvents: 'none' }} />))}
+                          {selectable && !editing && (
+                            <>
+                              <div title="Drag down from here for a horizontal guideline" onMouseDown={(e) => onGuideDown(e, 'y', -1)} style={{ position: 'absolute', left: 0, top: -14, width: '100%', height: 12, cursor: 'row-resize', background: 'repeating-linear-gradient(90deg,#c9c9d0 0 1px,transparent 1px 10px)' }} />
+                              <div title="Drag right from here for a vertical guideline" onMouseDown={(e) => onGuideDown(e, 'x', -1)} style={{ position: 'absolute', top: 0, left: -14, height: '100%', width: 12, cursor: 'col-resize', background: 'repeating-linear-gradient(0deg,#c9c9d0 0 1px,transparent 1px 10px)' }} />
+                            </>
                           )}
                           {editing && (() => {
                             const o = objs.find((x) => x.key === editing.key)

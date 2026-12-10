@@ -46,7 +46,7 @@
 .pc-pill { border: 1px solid #1b1b1f; background: transparent; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .pc-scroll { flex: 1; overflow: auto; position: relative; }
 .pc-page-wrap { padding: 28px 70px; display: flex; justify-content: center; min-width: min-content; }
-.pc-floattools { position: absolute; left: 14px; top: 16px; z-index: 5; background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.18); padding: 6px; display: grid; gap: 4px; }
+.pc-floattools { position: absolute; left: 14px; top: 56px; z-index: 5; background: #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.18); padding: 6px; display: grid; gap: 4px; }
 .pc-floattools .pc-iconbtn { width: 36px; height: 36px; border-radius: 8px; }
 .pc-floattools .pc-iconbtn.on { background: var(--pc-sel); color: var(--pc-blue); }
 .pc-rail { width: 56px; flex: none; border-left: 1px solid var(--pc-line); background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; padding: 10px 0; font-size: 12px; color: var(--pc-dim); }
@@ -79,3 +79,14 @@
 .pc-thumb img { max-width: 100%; max-height: 100%; box-shadow: 0 1px 5px rgba(0,0,0,.3); background: #fff; }
 .pc-thumb div.lab { margin-top: 6px; font-size: 13px; }
 .pc-toast { color: var(--pc-dim); font-size: 12px; }
+
+/* Pick tool property bar */
+.pc-prop { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 5px 10px; background: #fff; border-bottom: 1px solid #e1e1e4; font-size: 12px; min-height: 38px; }
+.pc-pb { display: inline-flex; align-items: center; gap: 4px; color: #6a6a72; font-weight: 600; }
+.pc-pb input { width: 62px; height: 26px; border: 1px solid #cfcfd6; border-radius: 6px; padding: 0 6px; font: inherit; color: #1b1b1f; background: #fff; }
+.pc-pb input:disabled { background: #f3f3f5; color: #aaa; }
+.pc-sep { width: 1px; height: 22px; background: #e1e1e4; margin: 0 4px; }
+.pc-prop .pc-iconbtn { width: 28px; height: 28px; }
+.pc-prop .pc-iconbtn.on { background: var(--pc-sel); color: var(--pc-blue); }
+.pc-btn.sm { height: 26px; padding: 0 9px; font-size: 12px; }
+.pc-prop .grow { flex: 1; }
