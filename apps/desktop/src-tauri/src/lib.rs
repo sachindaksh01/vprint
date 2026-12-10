@@ -401,13 +401,16 @@ fn pdftools_count(path: String) -> Result<usize, String> {
 struct PdfToolsPlan {
     pages: usize,
     parts: usize,
+    /// first 600 output pages: [file, page, extra turn, blank]
+    picks: Vec<(usize, usize, i32, bool)>,
 }
 
 /// How many pages (and parts) a PDF Tools job will write, or why it cannot.
 #[tauri::command]
 fn pdftools_plan(job: unikit_pdf::impose::pdftools::Job) -> Result<PdfToolsPlan, String> {
-    let (pages, parts) = unikit_pdf::impose::pdftools::preview(&job).map_err(|e| e.to_string())?;
-    Ok(PdfToolsPlan { pages, parts })
+    let (pages, parts, plan) = unikit_pdf::impose::pdftools::preview(&job).map_err(|e| e.to_string())?;
+    let picks = plan.iter().take(600).map(|p| (p.file, p.page, p.rotate, p.blank)).collect();
+    Ok(PdfToolsPlan { pages, parts, picks })
 }
 
 #[tauri::command]

@@ -37,6 +37,10 @@ pub enum Op {
     Order,
     Rotate,
     Split,
+    /// drop the pages typed in `order` (numbers of the combined sequence)
+    Delete,
+    /// an empty page after every `n` pages (same size as the page before)
+    Blank,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -64,6 +68,8 @@ pub struct Pick {
     pub file: usize,
     pub page: usize,
     pub rotate: i32,
+    /// an empty page the size of (file, page)
+    pub blank: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -117,7 +123,7 @@ pub fn parse_range(text: &str, count: usize) -> Vec<usize> {
 fn base_sequence(job: &Job, counts: &[usize], skip_last: usize) -> Vec<Pick> {
     let mut v = Vec::new();
     for (i, f) in job.files.iter().enumerate().take(job.files.len().saturating_sub(skip_last)) {
-        v.extend(parse_range(&f.range, counts[i]).into_iter().map(|page| Pick { file: i, page, rotate: 0 }));
+        v.extend(parse_range(&f.range, counts[i]).into_iter().map(|page| Pick { file: i, page, rotate: 0, blank: false }));
     }
     v
 }
@@ -145,7 +151,7 @@ pub fn build_plan(job: &Job, counts: &[usize]) -> Result<Vec<Pick>, RenderError>
             }
             let mut out = Vec::with_capacity(fronts.len() * 2);
             for (i, f) in fronts.iter().enumerate() {
-                let b = Pick { file: last, page: backs[i % backs.len()], rotate: 0 };
+                let b = Pick { file: last, page: backs[i % backs.len()], rotate: 0, blank: false };
                 if job.back_first {
                     out.extend([b, *f]);
                 } else {
@@ -192,6 +198,24 @@ pub fn build_plan(job: &Job, counts: &[usize]) -> Result<Vec<Pick>, RenderError>
                 })
                 .collect()
         }
+        Op::Delete => {
+            let seq = base_sequence(job, counts, 0);
+            let gone: std::collections::HashSet<usize> = parse_range(&job.order, seq.len()).into_iter().collect();
+            if gone.is_empty() {
+                return Err(msg("Type the pages to delete, e.g.  2,5-7"));
+            }
+            seq.into_iter().enumerate().filter(|(i, _)| !gone.contains(i)).map(|(_, p)| p).collect()
+        }
+        Op::Blank => {
+            let mut out = Vec::new();
+            for (i, p) in base_sequence(job, counts, 0).into_iter().enumerate() {
+                out.push(p);
+                if (i + 1) % n == 0 {
+                    out.push(Pick { blank: true, ..p });
+                }
+            }
+            out
+        }
         Op::Merge | Op::Split => base_sequence(job, counts, 0),
     })
 }
@@ -228,6 +252,10 @@ pub fn execute(job: &Job, plan: &[Pick], out: &Path) -> Result<usize, RenderErro
         let mut pd: Dictionary = orig.clone();
         pd.set("Parent", Object::Reference(pages_id));
         pd.remove(b"Annots");
+        if p.blank {
+            pd.set("Contents", Object::Reference(doc.add_object(Object::Stream(lopdf::Stream::new(Dictionary::new(), Vec::new())))));
+            pd.set("Resources", Object::Dictionary(Dictionary::new()));
+        }
         if p.rotate != 0 {
             let cur = pd.get(b"Rotate").ok().and_then(|o| o.as_i64().ok()).unwrap_or(0) as i32;
             pd.set("Rotate", Object::Integer(i64::from((cur + p.rotate).rem_euclid(360))));
@@ -281,11 +309,11 @@ pub fn run(job: &Job, out: &Path) -> Result<Outcome, RenderError> {
 }
 
 /// How many pages the job will write (for the readout), or why it cannot.
-pub fn preview(job: &Job) -> Result<(usize, usize), RenderError> {
+pub fn preview(job: &Job) -> Result<(usize, usize, Vec<Pick>), RenderError> {
     let counts: Vec<usize> = job.files.iter().map(|f| count_pages(&f.path)).collect::<Result<_, _>>()?;
     let plan = build_plan(job, &counts)?;
     let parts = if job.op == Op::Split { plan.len().div_ceil(job.n.max(1)) } else { 1 };
-    Ok((plan.len(), parts))
+    Ok((plan.len(), parts, plan))
 }
 
 #[cfg(test)]
@@ -391,10 +419,20 @@ mod tests {
         // split: 5 pages in parts of 2 → 3 files
         let mut j = job(&[(&a, ""), (&b, "1")], Op::Split);
         j.n = 2;
-        assert_eq!(preview(&j).unwrap(), (5, 3));
+        let pv = preview(&j).unwrap();
+        assert_eq!((pv.0, pv.1), (5, 3));
         let r = run(&j, &out).unwrap();
         assert_eq!(r.files.len(), 3);
         assert_eq!(widths(&r.files[2]), [1]);
         assert!(run(&job(&[(&a, "99")], Op::Merge), &out).is_err());
+        // delete pages 2 and 4 → 1,3 left; blank after every 2nd page → 1,2,blank(2),3,4,blank(4)
+        let mut j = job(&[(&a, "")], Op::Delete);
+        j.order = "2,4".into();
+        run(&j, &out).unwrap();
+        assert_eq!(widths(o), [1, 3]);
+        let mut j = job(&[(&a, "")], Op::Blank);
+        j.n = 2;
+        run(&j, &out).unwrap();
+        assert_eq!(widths(o), [1, 2, 2, 3, 4, 4]);
     }
 }
