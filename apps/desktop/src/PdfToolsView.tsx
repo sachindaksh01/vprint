@@ -17,14 +17,14 @@ type Pick = [number, number, number, boolean]
 
 const OPS: { v: Op; label: string; sub: string; out: string; icon: string }[] = [
   { v: 'merge', label: 'Merge', sub: 'files in order', out: 'merged', icon: '⧉' },
-  { v: 'commonBack', label: 'Common back', sub: 'behind every page', out: 'with_back', icon: '⇄' },
+  { v: 'commonBack', label: 'Common back', sub: 'back behind each', out: 'with_back', icon: '⇄' },
   { v: 'repeatEach', label: 'Repeat page', sub: 'each page × N', out: 'repeat_pages', icon: '▤' },
   { v: 'repeatFile', label: 'Repeat file', sub: 'whole file × N', out: 'repeat_file', icon: '⟳' },
   { v: 'reverse', label: 'Reverse', sub: 'last page first', out: 'reversed', icon: '⇅' },
   { v: 'odd', label: 'Odd pages', sub: 'duplex pass 1', out: 'odd', icon: '①' },
   { v: 'even', label: 'Even pages', sub: 'duplex pass 2', out: 'even', icon: '②' },
   { v: 'order', label: 'Custom order', sub: '5,1-3,9-end', out: 'reordered', icon: '⇋' },
-  { v: 'delete', label: 'Delete pages', sub: 'drop what you list', out: 'trimmed', icon: '✂' },
+  { v: 'delete', label: 'Delete pages', sub: 'remove pages', out: 'trimmed', icon: '✂' },
   { v: 'blank', label: 'Blank pages', sub: 'insert every N', out: 'with_blanks', icon: '▯' },
   { v: 'rotate', label: 'Rotate', sub: 'all / odd / even', out: 'rotated', icon: '↻' },
   { v: 'split', label: 'Split', sub: 'parts of N pages', out: 'split', icon: '⎘' },
@@ -211,12 +211,12 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
                 className={`btn pt-op${op === o.v ? ' on' : ''}`}
                 onClick={() => setOp(o.v)}
                 title={o.sub}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', padding: '6px 8px', height: 'auto', ...(op === o.v ? { background: '#c2410c', color: '#fff', borderColor: '#c2410c' } : {}) }}
+                style={{ display: 'flex', alignItems: 'center', gap: 7, textAlign: 'left', padding: '5px 7px', height: 38, minWidth: 0, overflow: 'hidden', ...(op === o.v ? { background: '#c2410c', color: '#fff', borderColor: '#c2410c' } : {}) }}
               >
-                <span style={{ fontSize: 17, width: 20, textAlign: 'center' }}>{o.icon}</span>
-                <span style={{ display: 'grid', lineHeight: 1.15 }}>
-                  <b style={{ fontSize: 12 }}>{o.label}</b>
-                  <span style={{ fontSize: 10, opacity: 0.8 }}>{o.sub}</span>
+                <span style={{ fontSize: 14, width: 18, flex: 'none', textAlign: 'center', opacity: 0.9 }}>{o.icon}</span>
+                <span style={{ display: 'grid', lineHeight: 1.2, minWidth: 0 }}>
+                  <b style={{ fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.label}</b>
+                  <span style={{ fontSize: 9.5, opacity: 0.75, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.sub}</span>
                 </span>
               </button>
             ))}
@@ -257,9 +257,10 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
       </div>
 
       <div className="right">
-        <div className="canvas empty-bg" style={{ overflow: 'auto', alignItems: 'flex-start' }}>
+        <div className="canvas empty-bg" style={{ overflow: 'auto', display: 'block', position: 'relative' }}>
           {files.length === 0 ? (
-            <div className="welcome" style={{ margin: 'auto' }}>
+            <div style={{ minHeight: '100%', display: 'grid', placeItems: 'center', padding: 24, boxSizing: 'border-box' }}>
+            <div className="welcome" style={{ margin: 0 }}>
               <div className="whead">
                 <div className="wtile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" strokeWidth="1.7"><path d="M6 3h8l5 5v13H6z" /><path d="M14 3v5h5" /></svg></div>
                 <div>
@@ -276,6 +277,7 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
                 {['Add the PDFs — in job order', 'Pick the operation and its options', 'Check the preview, then Save — the originals never change'].map((t, i) => <div key={t} className="wstep"><span>{i + 1}</span>{t}</div>)}
               </div>
             </div>
+            </div>
           ) : (
             <div style={{ width: '100%', padding: 16, boxSizing: 'border-box' }}>
               <div className="lbl" style={{ marginBottom: 6 }}>Files — drag to reorder</div>
@@ -291,7 +293,7 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
                       onDragOver={(e) => { e.preventDefault(); setDragOver(i) }}
                       onDragLeave={() => setDragOver(null)}
                       onDrop={() => dropOn(i)}
-                      style={{ width: 250, display: 'flex', gap: 10, padding: 8, background: '#fff', border: `1px solid ${dragOver === i ? tone : '#e7d9cf'}`, borderLeft: `4px solid ${tone}`, borderRadius: 8, boxShadow: dragOver === i ? `0 0 0 2px ${tone}33` : 'none', cursor: 'grab' }}
+                      style={{ width: 236, display: 'flex', gap: 10, padding: 8, fontSize: 11, background: '#fff', border: `1px solid ${dragOver === i ? tone : '#e7d9cf'}`, borderLeft: `4px solid ${tone}`, borderRadius: 8, boxShadow: dragOver === i ? `0 0 0 2px ${tone}33` : 'none', cursor: 'grab' }}
                     >
                       <div style={{ width: 64, height: 84, background: '#f4efe9', borderRadius: 4, display: 'grid', placeItems: 'center', overflow: 'hidden', flex: 'none' }}>
                         {img ? <img src={img} alt="" style={{ maxWidth: '100%', maxHeight: '100%' }} /> : <span className="hint">…</span>}
@@ -299,7 +301,7 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
                       <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 4, alignContent: 'start' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <b style={{ color: tone }}>{i + 1}</b>
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 12 }} title={f.path}>{f.name}</span>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 11.5 }} title={f.path}>{f.name}</span>
                         </div>
                         <div className="hint">{f.pageCount} page(s){op === 'commonBack' && i === files.length - 1 && files.length > 1 ? ' · BACK file' : ''}</div>
                         <input className="field" placeholder="pages: 1-end" value={f.range} title="Pages to take, e.g. 5,1-3,9-end or 10-1 (backwards)" onChange={(e) => setFiles((l) => l.map((x) => (x.id === f.id ? { ...x, range: e.target.value } : x)))} />
@@ -329,12 +331,12 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
                   const part = op === 'split' ? Math.floor(k / Math.max(1, n)) : 0
                   const cut = op === 'split' && k > 0 && k % Math.max(1, n) === 0
                   return (
-                    <div key={k} style={{ width: 92, marginLeft: cut ? 14 : 0, textAlign: 'center' }}>
+                    <div key={k} style={{ width: 88, marginLeft: cut ? 14 : 0, textAlign: 'center' }}>
                       <div style={{ height: 120, background: blank ? '#fff' : '#f4efe9', border: `1px solid ${blank ? '#d6c7ba' : '#e7d9cf'}`, borderBottom: `3px solid ${tone}`, borderRadius: 4, display: 'grid', placeItems: 'center', overflow: 'hidden', position: 'relative' }}>
                         {blank ? <span className="hint">blank</span> : img ? <img src={img} alt="" style={{ maxWidth: rot % 180 ? 110 : '100%', maxHeight: rot % 180 ? 84 : '100%', transform: `rotate(${rot}deg)` }} /> : <span className="hint">…</span>}
                         {op === 'split' && <span style={{ position: 'absolute', top: 2, right: 3, fontSize: 9, color: '#fff', background: '#23617E', borderRadius: 3, padding: '0 3px' }}>part {part + 1}</span>}
                       </div>
-                      <div className="hint" style={{ fontSize: 10 }}>{k + 1} · <span style={{ color: tone }}>{f.name.slice(0, 8)}</span> p{pi + 1}</div>
+                      <div className="hint" style={{ fontSize: 9.5, marginTop: 2 }}>{k + 1} · <span style={{ color: tone }}>{f.name.slice(0, 8)}</span> p{pi + 1}</div>
                     </div>
                   )
                 })}
