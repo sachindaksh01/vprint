@@ -281,6 +281,56 @@ fn vdp_preview(job: unikit_pdf::impose::vdp::Job, index: usize) -> Result<GangDo
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct PlateDoc {
+    path: String,
+    page_count: usize,
+    sizes_pt: Vec<(f64, f64)>,
+    waste: f64,
+    pieces: usize,
+    result: unikit_pdf::impose::plate::PlateResult,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlateCatalog {
+    presses: Vec<(String, f64, f64, f64)>,
+    papers: Vec<(String, f64, f64)>,
+}
+
+/// Presses and paper sizes for the Plate panel.
+#[tauri::command]
+fn plate_catalog() -> PlateCatalog {
+    use unikit_pdf::impose::plate::{PAPERS, PRESSES};
+    PlateCatalog {
+        presses: PRESSES.iter().map(|&(n, w, h, g)| (n.to_string(), w, h, g)).collect(),
+        papers: PAPERS.iter().map(|&(n, w, h)| (n.to_string(), w, h)).collect(),
+    }
+}
+
+/// The plate as it will print (front plate, or back plate), for the live preview.
+#[tauri::command]
+fn plate_preview(job: unikit_pdf::impose::plate::Job) -> Result<PlateDoc, String> {
+    use unikit_pdf::impose::plate;
+    let result = plate::compute(&job);
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let out = std::env::temp_dir().join(format!("vprint_plate_{stamp}.pdf"));
+    let built = plate::build(&job, &result, &out, true).map_err(|e| e.to_string())?;
+    Ok(PlateDoc { path: out.to_string_lossy().into_owned(), page_count: built.pages, sizes_pt: vec![(built.canvas_w, built.canvas_h)], waste: result.waste_fraction(), pieces: result.pieces(), result })
+}
+
+/// Writes the plate PDF (one page, or front + back for sheetwise); returns the page count.
+#[tauri::command]
+fn plate_export(job: unikit_pdf::impose::plate::Job, output_path: String) -> Result<usize, String> {
+    use unikit_pdf::impose::plate;
+    let result = plate::compute(&job);
+    if result.pieces() == 0 {
+        return Err("Nothing fits on the plate - a bigger sheet, fewer copies, or let the jobs turn.".into());
+    }
+    plate::build(&job, &result, std::path::Path::new(&output_path), false).map(|b| b.pages).map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct VdpOut {
     records: usize,
     pages: usize,
@@ -520,6 +570,9 @@ pub fn run() {
             vdp_count,
             vdp_preview,
             vdp_export,
+            plate_catalog,
+            plate_preview,
+            plate_export,
             sidebind_make,
             save_copy,
             nup_summary,

@@ -15,6 +15,7 @@ use thiserror::Error;
 pub mod booklet;
 pub mod dutch;
 pub mod gang;
+pub mod plate;
 pub mod sidebind;
 pub mod vdp;
 pub mod marks;

@@ -119,9 +119,9 @@ impl Source {
 }
 
 /// `[a b c d e f]` in PDF's row-vector convention.
-type Mat = [f64; 6];
+pub(super) type Mat = [f64; 6];
 
-fn mul(m: Mat, n: Mat) -> Mat {
+pub(super) fn mul(m: Mat, n: Mat) -> Mat {
     [
         m[0] * n[0] + m[1] * n[2],
         m[0] * n[1] + m[1] * n[3],
@@ -132,7 +132,7 @@ fn mul(m: Mat, n: Mat) -> Mat {
     ]
 }
 
-fn translate(x: f64, y: f64) -> Mat {
+pub(super) fn translate(x: f64, y: f64) -> Mat {
     [1.0, 0.0, 0.0, 1.0, x, y]
 }
 
@@ -197,7 +197,7 @@ fn placement_matrix(sheet_h: f64, form: (f64, f64), x: f64, y: f64, w: f64, h: f
     mul(mul(mul(to_origin, sized), rotate_cw(f64::from(rot) + fine)), translate(cx, cy))
 }
 
-fn real(v: f64) -> Object {
+pub(super) fn real(v: f64) -> Object {
     Object::Real(v as f32)
 }
 
@@ -207,7 +207,7 @@ fn latin1(text: &str) -> Vec<u8> {
 
 /// Draws the marks (y-down points) into PDF operations, as one group moved by
 /// the press-alignment shift `(dx, dy, clockwise degrees)`.
-fn mark_operations(marks: &[MarkOp], sw: f64, sh: f64, shift: (f64, f64, f64)) -> Vec<Operation> {
+pub(super) fn mark_operations(marks: &[MarkOp], sw: f64, sh: f64, shift: (f64, f64, f64)) -> Vec<Operation> {
     if marks.is_empty() {
         return vec![];
     }

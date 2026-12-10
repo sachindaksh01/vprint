@@ -10,7 +10,7 @@ Dock tiles / modules in `MainWindow.xaml`, with the source files that implement 
 | Side Bind | SideBind, SideBindSettings | **done** (vector: edge-stretch / mirror / white / colour strip, pins; no smoothness blur) |
 | Dutch cut (GangUp mode) | ImpositionEngine (`FillSheet` rotated packing) | **done** (nested grid + turned pieces, copies cap, duplex mirror, back turn; no die-corner avoidance) |
 | Gang up (different designs, quantities) | GangDesign, GangInput, GangPlacement, GangRender, GangRun | **done** (manual + auto quantities, rotate, margin/gap; no pictures, no die corners) |
-| Plate (offset/CTP) | PlateDesign, PlateLayout, PlateMarks, PlatePiece, PlatePress, PlateRender, PlateScheme, PlateTurn, PlateInk | – |
+| Plate (offset/CTP) | PlateDesign, PlateLayout, PlateMarks, PlatePiece, PlatePress, PlateRender, PlateScheme, PlateTurn, PlateInk | **done** (`plate.rs`): 12 presses + paper sizes, gripper long/short edge, single / sheetwise / work & turn / work & tumble, back rotated, per-job trim/bleed/qty/turn, file-has-bleed or mirrored bleed, optional back file, manual + auto run length, marks (registration, colour bar, centre, cut ticks, side lay, slug), front/back plate preview, export 1-2 plate PDFs. Not yet: JPG/PNG/TIFF jobs, press-colour RGB→CMYK conversion, CIP3 PPF ink file (needs a rasteriser) |
 | Press Check (preflight) | PressCheck, PressEngine, Preflight, MarkReport | – |
 | VDP (variable data) | VdpEngine, VdpData, VdpField, VdpJob, VdpDupes | **done (native Rust)**: numbering / CSV, text, QR, Code 128, template PDF, front+back, reprint range, check report. Not yet: images, Excel, drag-on-canvas, save/open job, Hindi fonts |
 | Dieline Studio | DielineEngine, DielineBox, DieMarks, Box3DScene/Window | die dots only |

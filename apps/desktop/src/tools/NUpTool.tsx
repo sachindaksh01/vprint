@@ -6,6 +6,7 @@ import { Card, Check, Expander, Num, Seg, Switch, clamp, fmt } from '../ui'
 import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Mark } from '../marks'
 import { PresetsDialog } from '../presets'
 import { VdpPanel, VDP_DEFAULT, type VdpJob } from '../VdpPanel'
+import { PlatePanel, PLATE_DEFAULT, newPlateDesign, plateJob, type PlateCatalog, type PlateDesign, type PlateState } from '../PlatePanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -33,6 +34,7 @@ const SHEETS: [string, number, number][] = [
 interface Args {
   cutStack: boolean
   vdp: boolean
+  plate: boolean
   dutch: boolean
   gangBackRotate: boolean
   sidebind: boolean
@@ -106,6 +108,7 @@ interface Args {
 const DEFAULTS: Args = {
   cutStack: false,
   vdp: false,
+  plate: false,
   dutch: false,
   gangBackRotate: false,
   sidebind: false,
@@ -478,7 +481,7 @@ export default function NUpTool() {
   }, [pageCount, a.rows, a.columns, a.dutch])
 
   // Side Bind turns the pages into a bound book first, then shows it 1-up
-  const ea: Args = a.sidebind || a.vdp
+  const ea: Args = a.sidebind || a.vdp || a.plate
     ? { ...a, rows: 1, columns: 1, placement: 2, marginMm: 0, gapMm: 0, gapYMm: 0, marks: [], duplex: false, cutStack: false, booklet: false, gang: false, rotatePages: false, copies: 1, layoutCopiesX: 1, layoutCopiesY: 1, shuffleRule: '', gapList: '', flipRule: '', dieMarks: false, pressXMm: 0, pressYMm: 0, pressRotDeg: 0, resizeMm: null }
     : a
   const argsKey = JSON.stringify(ea)
@@ -584,6 +587,56 @@ export default function NUpTool() {
     return () => { dead = true; clearTimeout(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a.vdp, vdpKey, vdpRec])
+
+  /* ───────── Plate ───────── */
+  const [plateSt, setPlateSt] = useState<PlateState>(PLATE_DEFAULT)
+  const [plateCat, setPlateCat] = useState<PlateCatalog | null>(null)
+  const [plateRes, setPlateRes] = useState<{ placed: Record<string, number>; overflow: Record<string, number>; runLength: number; waste: number; pieces: number } | null>(null)
+  useEffect(() => { invoke<PlateCatalog>('plate_catalog').then(setPlateCat).catch(() => {}) }, [])
+  const plateKey = JSON.stringify(plateJob(plateSt, plateCat))
+  useEffect(() => {
+    if (!a.plate) { if (src?.name === 'Plate') setSrc(null); return }
+    if (plateSt.designs.length === 0 || !plateCat) { if (src?.name === 'Plate') setSrc(null); setPlateRes(null); return }
+    let dead = false
+    const t = setTimeout(async () => {
+      try {
+        const r = await invoke<{ path: string; sizesPt: [number, number][]; waste: number; pieces: number; result: { placed: Record<string, number>; overflow: Record<string, number>; runLength: number } }>('plate_preview', { job: plateJob(plateSt, plateCat) })
+        if (dead) return
+        setPlateRes({ ...r.result, waste: r.waste, pieces: r.pieces })
+        setCur(0)
+        setSrc({ path: r.path, name: 'Plate', sizesPt: r.sizesPt })
+      } catch (e) {
+        if (!dead) flash(String(e))
+      }
+    }, 250)
+    return () => { dead = true; clearTimeout(t) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a.plate, plateKey])
+  const plateAdd = async () => {
+    const picked = await open({ multiple: true, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    const paths = Array.isArray(picked) ? picked : typeof picked === 'string' ? [picked] : []
+    const added: PlateDesign[] = []
+    for (const p of paths) {
+      try {
+        const info = await invoke<{ sizesPt: [number, number][] }>('inspect_pdf', { path: p })
+        added.push(newPlateDesign(p, p.split(/[\\/]/).pop() ?? p, info.sizesPt[0][0] / PT_PER_MM, info.sizesPt[0][1] / PT_PER_MM))
+      } catch (e) {
+        flash(String(e))
+      }
+    }
+    if (added.length) setPlateSt((s) => ({ ...s, designs: [...s.designs, ...added] }))
+  }
+  const plateBack = async (i: number) => {
+    const p = await open({ multiple: false, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+    if (typeof p === 'string') setPlateSt((s) => ({ ...s, designs: s.designs.map((d, k) => (k === i ? { ...d, back: p } : d)) }))
+  }
+  const plateReadout = (() => {
+    if (!plateRes) return ''
+    const per = plateSt.designs.map((d, i) => `${d.name.replace(/\.pdf$/i, '')} ×${plateRes.placed[i] ?? 0}`).join('   ')
+    const how = ['single-sided', '2 plates (front + back)', '1 plate · work & turn', '1 plate · work & tumble'][plateSt.scheme]
+    const over = Object.values(plateRes.overflow).reduce((x, y) => x + y, 0)
+    return `On the plate:  ${per}\n${how}  ·  waste ${Math.round(plateRes.waste * 100)} %` + (plateSt.auto ? `\nPress run:  ${plateRes.runLength} sheets` : '') + (over > 0 ? `\n${over} piece(s) did not fit — a bigger sheet, fewer copies, or let them turn.` : '')
+  })()
   const vdpPickCsv = async () => {
     const p = await open({ multiple: false, filters: [{ name: 'CSV', extensions: ['csv', 'txt'] }] })
     if (typeof p !== 'string') return
@@ -674,6 +727,7 @@ export default function NUpTool() {
 
   const openPdf = useCallback(async () => {
     if (a.gang) { await addDesigns(); return }
+    if (a.plate) { await plateAdd(); return }
     const picked = await open({ multiple: false, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
     if (typeof picked === 'string') loadPath(picked)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -709,11 +763,16 @@ export default function NUpTool() {
 
   const doExport = useCallback(async () => {
     if (!doc) return
-    const base = doc.name.replace(/\.pdf$/i, '')
+    const base = a.plate ? (plateSt.jobName.trim() || 'plate') : doc.name.replace(/\.pdf$/i, '')
     const out = await save({ defaultPath: exportName(g, base), filters: [{ name: 'PDF', extensions: ['pdf'] }] })
     if (!out) return
     setBusy(true)
     try {
+      if (a.plate) {
+        const n = await invoke<number>('plate_export', { job: plateJob(plateSt, plateCat), outputPath: out })
+        flash(`Saved ${n} plate page(s) → ${out}`)
+        return
+      }
       if (a.vdp) {
         const r = await invoke<{ records: number; pages: number }>('vdp_export', { job: vdpJob, outputPath: out })
         flash(`Saved ${r.records} record(s) · ${r.pages} page(s) → ${out}`)
@@ -731,11 +790,11 @@ export default function NUpTool() {
     } finally {
       setBusy(false)
     }
-  }, [doc, a, ea, g, vdpJob])
+  }, [doc, a, ea, g, vdpJob, plateSt, plateCat])
 
   const exportPdf = useCallback(async () => {
     if (!doc) return
-    if (a.vdp) return doExport()
+    if (a.vdp || a.plate) return doExport()
     const found: string[] = []
     const c = g.checks
     if (c.sizes) {
@@ -770,15 +829,17 @@ export default function NUpTool() {
     flash(`Fill sheet: ${r.rows} × ${r.columns} = ${r.count}-up${r.rotated ? ' (pages turned 90°)' : ''}`)
   }, [doc, a])
 
-  const own = a.sidebind || a.vdp
-  const nupish = !a.booklet && !a.gang && !a.dutch && !a.vdp
+  const own = a.sidebind || a.vdp || a.plate
+  const nupish = !a.booklet && !a.gang && !a.dutch && !a.vdp && !a.plate
   const twoSided = a.gang ? false : a.booklet ? a.bookletPrintAs === 0 : a.duplex
   const statusText = (() => {
     if (note && Date.now() - note.at < 8000) return note.text
+    if (a.plate && plateSt.designs.length === 0) return 'Add the jobs for this plate'
     if (!doc) return 'Open a PDF to begin.'
     if (!summary) return ''
     if (summary.error) return summary.error
     const pct = summary.percentUsed != null ? `  ·  ${summary.percentUsed}% of the sheet used` : ''
+    if (a.plate) return `Plate  ·  ${plateSt.designs.length} job(s)  ·  ${plateRes?.pieces ?? 0} on the plate  ·  ${['single-sided', '2 plates (front + back)', '1 plate · work & turn', '1 plate · work & tumble'][plateSt.scheme]}`
     if (a.vdp) return `${vdpTotal} record(s)  ·  ${vdpJob.duplex ? 'front + back' : 'one side'}  ·  preview: record ${Math.min(vdpRec, Math.max(1, vdpTotal))}`
     if (a.sidebind) return `${doc.sizesPt.length} bound page(s)  ·  strip ${fmt(a.sbStripMm)} mm  ·  ${a.sbFill === 'match' ? 'edge colours' : a.sbFill}`
     if (a.gang && summary.gang) {
@@ -993,20 +1054,21 @@ export default function NUpTool() {
 
       <div className="dock">
         {DOCK.map(([label, k, tip]) => {
-          const on = (k === 'nup' && !a.cutStack && !a.booklet && !a.gang && !a.sidebind && !a.dutch && !a.vdp) || (k === 'cut' && a.cutStack) || (k === 'book' && a.booklet) || (k === 'gang' && a.gang) || (k === 'side' && a.sidebind) || (k === 'dutch' && a.dutch) || (k === 'vdp' && a.vdp)
+          const on = (k === 'nup' && !a.cutStack && !a.booklet && !a.gang && !a.sidebind && !a.dutch && !a.vdp && !a.plate) || (k === 'cut' && a.cutStack) || (k === 'book' && a.booklet) || (k === 'gang' && a.gang) || (k === 'side' && a.sidebind) || (k === 'dutch' && a.dutch) || (k === 'vdp' && a.vdp) || (k === 'plate' && a.plate)
           return (
             <button
               key={k}
               className={`tile${on ? ' on' : ''}`}
               title={tip}
               onClick={() => {
-                if (k === 'nup') setA((p) => ({ ...p, cutStack: false, booklet: false, gang: false, sidebind: false, dutch: false, vdp: false }))
-                else if (k === 'cut') setA((p) => ({ ...p, cutStack: true, booklet: false, gang: false, sidebind: false, dutch: false, vdp: false }))
-                else if (k === 'book') setA((p) => ({ ...p, booklet: true, cutStack: false, gang: false, sidebind: false, dutch: false, vdp: false }))
-                else if (k === 'gang') setA((p) => ({ ...p, gang: true, booklet: false, cutStack: false, sidebind: false, dutch: false, vdp: false }))
-                else if (k === 'side') setA((p) => ({ ...p, sidebind: true, gang: false, booklet: false, cutStack: false, dutch: false, vdp: false }))
+                if (k === 'nup') setA((p) => ({ ...p, cutStack: false, booklet: false, gang: false, sidebind: false, dutch: false, vdp: false, plate: false }))
+                else if (k === 'cut') setA((p) => ({ ...p, cutStack: true, booklet: false, gang: false, sidebind: false, dutch: false, vdp: false, plate: false }))
+                else if (k === 'book') setA((p) => ({ ...p, booklet: true, cutStack: false, gang: false, sidebind: false, dutch: false, vdp: false, plate: false }))
+                else if (k === 'gang') setA((p) => ({ ...p, gang: true, booklet: false, cutStack: false, sidebind: false, dutch: false, vdp: false, plate: false }))
+                else if (k === 'side') setA((p) => ({ ...p, sidebind: true, gang: false, booklet: false, cutStack: false, dutch: false, vdp: false, plate: false }))
                 else if (k === 'dutch') setA((p) => ({ ...p, dutch: true, sidebind: false, gang: false, booklet: false, cutStack: false, vdp: false }))
-                else if (k === 'vdp') setA((p) => ({ ...p, vdp: true, dutch: false, sidebind: false, gang: false, booklet: false, cutStack: false }))
+                else if (k === 'vdp') setA((p) => ({ ...p, vdp: true, plate: false, dutch: false, sidebind: false, gang: false, booklet: false, cutStack: false }))
+                else if (k === 'plate') setA((p) => ({ ...p, plate: true, vdp: false, dutch: false, sidebind: false, gang: false, booklet: false, cutStack: false }))
                 else flash(`${label} isn't built in Vprint yet.`)
               }}
             >
@@ -1059,7 +1121,7 @@ export default function NUpTool() {
             </Expander>
           </Card>}
 
-          {!a.vdp && <Card title="Page steps before imposing" help="Steps run top to bottom on a copy of the file.">
+          {!a.vdp && !a.plate && <Card title="Page steps before imposing" help="Steps run top to bottom on a copy of the file.">
             <div className="hint" style={{ marginTop: 0 }}>Run top to bottom on a copy of the file. Your PDF is never changed.</div>
             {steps.length === 0 ? (
               <div className="hint">No steps: the file goes to the layout as it is.</div>
@@ -1094,6 +1156,11 @@ export default function NUpTool() {
             </div>
           </Card>}
 
+          {a.plate && (
+            <Card title="Plate" help="Offset imposition for CTP: several jobs on the press sheet.">
+              <PlatePanel st={plateSt} set={(f) => setPlateSt(f)} cat={plateCat} readout={plateReadout} onAdd={plateAdd} onBack={plateBack} />
+            </Card>
+          )}
           {a.vdp && (
             <Card title="VDP — Variable Data Printing" help="One record per page. Numbering or a data file, with live QR, barcode and text.">
               <VdpPanel job={vdpJob} setJob={(f) => setVdpJob(f)} rec={vdpRec} setRec={setVdpRec} total={vdpTotal} cols={vdpCols} csvRows={vdpRows}
@@ -1371,21 +1438,21 @@ export default function NUpTool() {
                   <div className="whead">
                     <div className="wtile"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" strokeWidth="1.7"><rect x="3.5" y="3.5" width="17" height="17" rx="2" /><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17" /></svg></div>
                     <div>
-                      <div className="wt1">{a.dutch ? 'Dutch cut — maximum pieces' : a.sidebind ? 'Side Binding — pinned leaves' : a.gang ? 'Gang up — many designs, one sheet' : a.booklet ? 'Booklet — stitched or glued' : a.cutStack ? 'Cut stack' : 'N-up imposition'}</div>
-                      <div className="wt2">{a.dutch ? 'One design, auto-arranged (some rotated) for the best sheet yield.' : a.sidebind ? 'Every page grows a strip on its binding side, in its own colours.' : a.gang ? 'Each design keeps its own quantity; pieces are packed and turned for you.' : a.booklet ? 'Pages fold into ready signatures — 4, 8, 16, 32 or 64 pages a sheet.' : a.cutStack ? 'Print, stack, cut — every pile comes out already in page order.' : 'Repeat one design across the sheet, ready to print and cut.'}</div>
+                      <div className="wt1">{a.plate ? 'Plate — offset imposition for CTP' : a.dutch ? 'Dutch cut — maximum pieces' : a.sidebind ? 'Side Binding — pinned leaves' : a.gang ? 'Gang up — many designs, one sheet' : a.booklet ? 'Booklet — stitched or glued' : a.cutStack ? 'Cut stack' : 'N-up imposition'}</div>
+                      <div className="wt2">{a.plate ? 'Several jobs on the press sheet, front and back the way the sheet turns — gripper, side lay and printers marks.' : a.dutch ? 'One design, auto-arranged (some rotated) for the best sheet yield.' : a.sidebind ? 'Every page grows a strip on its binding side, in its own colours.' : a.gang ? 'Each design keeps its own quantity; pieces are packed and turned for you.' : a.booklet ? 'Pages fold into ready signatures — 4, 8, 16, 32 or 64 pages a sheet.' : a.cutStack ? 'Print, stack, cut — every pile comes out already in page order.' : 'Repeat one design across the sheet, ready to print and cut.'}</div>
                     </div>
                   </div>
                   <div className={`wdrop${dragOver ? ' over' : ''}`} onClick={openPdf}>
                     <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#c2410c" strokeWidth="1.5" strokeLinejoin="round"><path d="M6 3h8l5 5v13H6z" /><path d="M14 3v5h5" /></svg>
-                    <div className="dt">Drop a PDF here</div>
+                    <div className="dt">{a.plate ? 'Add the jobs for this plate' : 'Drop a PDF here'}</div>
                     <div className="row" style={{ gap: 10, justifyContent: 'center' }}>
                       <span className="ds">or</span>
-                      <button className="wopen" onClick={(e) => { e.stopPropagation(); openPdf() }}>Open PDF</button>
+                      <button className="wopen" onClick={(e) => { e.stopPropagation(); openPdf() }}>{a.plate ? '+ Add job' : 'Open PDF'}</button>
                       <span className="ds">Ctrl+O</span>
                     </div>
                   </div>
                   <div className="wsteps">
-                    {(a.dutch ? ['Open your PDF', 'Type the number of copies you need', 'Export — dashed lines show every straight cut'] : a.sidebind ? ['Open the book (PDF)', 'Pick the binding side, strip and fill', 'Export — one PDF of bound pages'] : a.gang ? ['Press “+ Add design” and pick your PDFs', 'Type how many of each you need', 'Export — one sheet, packed with straight cuts'] : a.booklet ? ['Open your PDF — any page count works', 'Pick pages on each side and the binding', 'Export — the line under the note says how to fold'] : a.cutStack ? ['Open your PDF (or drag & drop it here)', 'Set Rows × Columns for your sheet', 'Export — cut piles run 1, 2, 3… by themselves'] : ['Open your PDF (or drag & drop it here)', 'Press “Fill sheet — auto” — or set Rows × Columns', 'Export the print-ready sheet']).map((t, i) => (
+                    {(a.plate ? ['Add the jobs (PDF) and set each trim, bleed and quantity', 'Pick the press, sheet and how the sheet turns', 'Export — one plate PDF per side of plate'] : a.dutch ? ['Open your PDF', 'Type the number of copies you need', 'Export — dashed lines show every straight cut'] : a.sidebind ? ['Open the book (PDF)', 'Pick the binding side, strip and fill', 'Export — one PDF of bound pages'] : a.gang ? ['Press “+ Add design” and pick your PDFs', 'Type how many of each you need', 'Export — one sheet, packed with straight cuts'] : a.booklet ? ['Open your PDF — any page count works', 'Pick pages on each side and the binding', 'Export — the line under the note says how to fold'] : a.cutStack ? ['Open your PDF (or drag & drop it here)', 'Set Rows × Columns for your sheet', 'Export — cut piles run 1, 2, 3… by themselves'] : ['Open your PDF (or drag & drop it here)', 'Press “Fill sheet — auto” — or set Rows × Columns', 'Export the print-ready sheet']).map((t, i) => (
                       <div key={t} className="wstep"><span>{i + 1}</span>{t}</div>
                     ))}
                   </div>
