@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { Icon } from './editor/icons'
+import { useCommands } from './keys'
 import { apply, area, center, corners, deg, gridTargets, hits, inPoly, reflectAbout, resizeBox, rotAbout, scaleAbout, skewAbout, snap1, union } from './editor/geom'
 import type { Mat, Pt } from './editor/geom'
 import './editor/editor.css'
@@ -13,7 +14,7 @@ import './editor/editor.css'
 type Rect = [number, number, number, number]
 type SnapLine = { a: 'x' | 'y'; p: number }
 type Drag = { mode: 'draw' | 'move' | 'size' | 'pan' | 'marquee' | 'lasso' | 'rotate' | 'skew' | 'free' | 'pivot' | 'guide'; x0: number; y0: number; x1: number; y1: number; h?: string; add?: string[]; sl?: number; st?: number; pts?: Pt[]; alt?: boolean; ctrl?: boolean; shift?: boolean; copy?: boolean; tg?: boolean; ga?: 'x' | 'y'; gi?: number }
-type Tool = 'pick' | 'edit' | 'lasso' | 'free' | 'hand' | 'text' | 'image' | 'link'
+type Tool = 'pick' | 'edit' | 'zoom' | 'lasso' | 'free' | 'hand' | 'text' | 'image' | 'link'
 type Dlg = 'hf' | 'wm' | 'bg' | 'rotate' | 'insert' | 'delete' | 'extract' | 'link' | null
 interface Obj { key: string; kind: 'added' | 'image' | 'text'; index: number; rect: Rect; text: string | null; type: string; size?: number; form?: boolean }
 interface DocState { doc: number; name: string; pages: number; dirty: boolean; undo: string | null; redo: string | null; path: string }
@@ -575,6 +576,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
   const onDown = (e: React.MouseEvent) => {
     if (!ds || e.button !== 0) return
     if (tool === 'hand') { const s = scroller.current!; setDrag({ mode: 'pan', x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, sl: s.scrollLeft, st: s.scrollTop }); return }
+    if (tool === 'zoom') { setZoom((z) => clampZ(e.shiftKey ? z / 1.5 : z * 1.5)); return }
     const [x, y] = pt(e)
     if (editing) return
     if (tool === 'lasso') { setDrag({ mode: 'lasso', x0: x, y0: y, x1: x, y1: y, pts: [[x, y]], add: e.shiftKey ? sel : [] }); return }
@@ -791,9 +793,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
       const t = e.target as HTMLElement
       if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || dlg || editing) return
       const step = e.shiftKey ? 10 : e.ctrlKey ? 0.25 : 1
-      const key = e.key.toLowerCase()
       if (e.key === ' ' && drag?.mode === 'move') { e.preventDefault(); setDrag({ ...drag, copy: true }) }
-      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); void del() }
       else if (e.key === 'Escape') { if (drag) setDrag(null); else { setSel([]); setTool('pick'); setMenu(null); setHandleMode('size') } }
       else if (e.key === 'Tab' && objs.length) { e.preventDefault(); tabSelect(e.shiftKey) }
       else if (e.key === 'Enter' || e.key === 'F2') { if (selObj) { e.preventDefault(); void startEdit(selObj) } }
@@ -801,12 +801,6 @@ export function EditorView(props: { flash: (t: string) => void }) {
       else if (e.key === 'ArrowRight' && selObjs.length) { e.preventDefault(); nudgeSel(step, 0) }
       else if (e.key === 'ArrowUp' && selObjs.length) { e.preventDefault(); nudgeSel(0, -step) }
       else if (e.key === 'ArrowDown' && selObjs.length) { e.preventDefault(); nudgeSel(0, step) }
-      else if (e.ctrlKey && key === 'a') { e.preventDefault(); setSel(objs.map((o) => o.key)) }
-      else if (e.ctrlKey && key === 'd') { e.preventDefault(); void duplicate() }
-      else if (e.ctrlKey && key === 'c' && selObjs.length) { e.preventDefault(); void job(async (c) => { await c('object_copy', { page, objects: selObjs.map((o) => ({ kind: o.kind, index: o.index })) }) }, 'Copied.') }
-      else if (e.ctrlKey && key === 'v') { e.preventDefault(); void job(async (c) => { await c('object_paste', { page }) }, 'Pasted.') }
-      else if (e.ctrlKey && key === 'z' && ds?.undo) { e.preventDefault(); void run('edit_undo', {}) }
-      else if (e.ctrlKey && key === 'y' && ds?.redo) { e.preventDefault(); void run('edit_redo', {}) }
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
@@ -977,6 +971,56 @@ export function EditorView(props: { flash: (t: string) => void }) {
 
   // ---- panel pieces
   const needDoc = () => { if (!ds) { flash('Open a PDF first.'); return false } return true }
+  const chooseImage = async () => {
+    if (!needDoc()) return
+    const p = await open({ multiple: false, filters: [{ name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'tif', 'tiff', 'gif', 'bmp'] }] })
+    if (typeof p === 'string') { setImgPath(p); setOrganize(false); setTool('image'); flash('Click on the page to place the picture, or drag its box.') }
+  }
+  const clampZ = (z: number) => Math.max(0.3, Math.min(4, +z.toFixed(2)))
+  const live2 = !!ds && !dlg && !editing
+  const setToolIf = (t: Tool) => () => { if (live2) { setOrganize(false); setTool(t); if (t === 'text') setSel([]) } }
+  useCommands({
+    'tool.pick': setToolIf('pick'),
+    'tool.edit': setToolIf('edit'),
+    'tool.lasso': setToolIf('lasso'),
+    'tool.free': setToolIf('free'),
+    'tool.hand': setToolIf('hand'),
+    'tool.zoom': setToolIf('zoom'),
+    'tool.addText': () => { if (live2) { setOrganize(false); setTool(tool === 'text' ? 'pick' : 'text'); setSel([]) } },
+    'tool.addImage': () => { if (live2) void chooseImage() },
+    'tool.link': () => { if (live2) { setOrganize(false); setTool(tool === 'link' ? 'pick' : 'link') } },
+    'editor.save': () => { if (live2) void saveDoc() },
+    'editor.undo': () => { if (live2 && ds?.undo) void run('edit_undo', {}) },
+    'editor.redo': () => { if (live2 && ds?.redo) void run('edit_redo', {}) },
+    'editor.selectAll': () => { if (live2) setSel(objs.map((o) => o.key)) },
+    'editor.deselect': () => setSel([]),
+    'editor.duplicate': () => { if (live2) void duplicate() },
+    'editor.copy': () => { if (live2 && selObjs.length) void job(async (c) => { await c('object_copy', { page, objects: selObjs.map((o) => ({ kind: o.kind, index: o.index })) }) }, 'Copied.') },
+    'editor.paste': () => { if (live2) void job(async (c) => { await c('object_paste', { page }) }, 'Pasted.') },
+    'editor.delete': () => { if (live2) void del() },
+    'editor.flipH': () => { if (live2) flip('h') },
+    'editor.flipV': () => { if (live2) flip('v') },
+    'editor.rotate90': () => { if (live2) rotateBy(90) },
+    'editor.ungroup': () => { if (live2 && selObj?.form) void ungroup() },
+    'editor.organize': () => { if (ds) { setOrganize(!organize); setOrgSel([page]) } },
+    'editor.snap': () => setSnapOn((v) => !v),
+    'editor.grid': () => setGridOn((v) => !v),
+    'editor.mirrorH': () => { if (live2) void mirrorCopy('h') },
+    'editor.mirrorV': () => { if (live2) void mirrorCopy('v') },
+    'view.zoomIn': () => setZoom((z) => clampZ(z + 0.25)),
+    'view.zoomOut': () => setZoom((z) => clampZ(z - 0.25)),
+    'view.fit': () => fit(),
+    'view.zoom100': () => setZoom(1),
+    'view.nextPage': () => { if (ds && page < ds.pages) { setPage(page + 1); setSel([]) } },
+    'view.prevPage': () => { if (ds && page > 1) { setPage(page - 1); setSel([]) } },
+  }, 10)
+  // Ctrl or Alt + scroll over the pages zooms them
+  useEffect(() => {
+    const el = scroller.current as (HTMLDivElement & { __wz?: (f: number) => void }) | null
+    if (!el) return
+    el.setAttribute('data-wheelzoom', '')
+    el.__wz = (f) => setZoom((z) => clampZ(z * f))
+  })
   const Row = (p: { icon: string; label: string; on?: boolean; dim?: boolean; arrow?: boolean; onClick?: () => void; children?: ReactNode }) => (
     <button className={`pc-row${p.on ? ' on' : ''}${p.dim ? ' dim' : ''}`} onClick={p.onClick} title={p.dim ? 'Planned' : undefined}>
       <span className="pc-ico"><Icon name={p.icon} size={19} /></span>
@@ -1004,7 +1048,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
     )
   }
 
-  const cursor = tool === 'hand' ? 'grab' : picking ? 'default' : 'crosshair'
+  const cursor = tool === 'zoom' ? 'zoom-in' : tool === 'hand' ? 'grab' : picking ? 'default' : 'crosshair'
   const fontPx = (o: Obj) => Math.max(8, (o.size ?? fmt.size) * zoom)
 
   return (
@@ -1062,11 +1106,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
           <div className="pc-sec">
             <h4>Add content</h4>
             <Row icon="type" label="Text" on={tool === 'text'} onClick={() => { if (needDoc()) { setOrganize(false); setTool(tool === 'text' ? 'pick' : 'text'); setSel([]) } }} />
-            <Row icon="image-plus" label="Image" on={tool === 'image'} onClick={async () => {
-              if (!needDoc()) return
-              const p = await open({ multiple: false, filters: [{ name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'tif', 'tiff', 'gif', 'bmp'] }] })
-              if (typeof p === 'string') { setImgPath(p); setOrganize(false); setTool('image'); flash('Click on the page to place the picture, or drag its box.') }
-            }} />
+            <Row icon="image-plus" label="Image" on={tool === 'image'} onClick={() => void chooseImage()} />
             <MenuRow id="hf" icon="heading" label="Header and footer" add={() => openHf(false)} update={() => openHf(true)} remove={() => run('doc_remove_marks', { kind: 'header_footer' }, 'Header and footer removed.')} />
             <MenuRow id="wm" icon="stamp" label="Watermark" add={() => setDlg('wm')} remove={() => run('doc_remove_marks', { kind: 'watermark' }, 'Watermark removed.')} />
             <Row icon="link" label="Link" on={tool === 'link'} onClick={() => { if (needDoc()) { setOrganize(false); setTool(tool === 'link' ? 'pick' : 'link'); if (tool !== 'link') flash('Drag a rectangle on the page for the link.') } }} />
@@ -1161,6 +1201,7 @@ export function EditorView(props: { flash: (t: string) => void }) {
                     <button className={`pc-iconbtn${tool === 'lasso' ? ' on' : ''}`} title="Freehand Pick — draw around what you want" onClick={() => setTool('lasso')}><Icon name="lasso" size={19} /></button>
                     <button className={`pc-iconbtn${tool === 'free' ? ' on' : ''}`} title="Free Transform — rotate, reflect, scale, skew with the mouse" onClick={() => setTool('free')}><Icon name="move-3d" size={19} /></button>
                     <button className={`pc-iconbtn${tool === 'edit' ? ' on' : ''}`} title="Edit text — click any text and type" onClick={() => setTool('edit')}><Icon name="text-cursor-input" size={19} /></button>
+                    <button className={`pc-iconbtn${tool === 'zoom' ? ' on' : ''}`} title="Zoom tool — click to zoom in, Shift+click to zoom out" onClick={() => setTool('zoom')}><Icon name="zoom-in" size={19} /></button>
                     <button className={`pc-iconbtn${tool === 'hand' ? ' on' : ''}`} title="Hand tool" onClick={() => setTool('hand')}><Icon name="hand" size={19} /></button>
                   </div>
                 )}

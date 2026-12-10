@@ -5,6 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Card, Check, Expander, Num, Seg, Switch, clamp, fmt } from '../ui'
 import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Mark } from '../marks'
 import { PresetsDialog } from '../presets'
+import { CustomizeDialog, keyLabel, useCommands, useKeyVersion } from '../keys'
 import { VdpPanel, VDP_DEFAULT, vdpFindings, type VdpJob, type VdpReport } from '../VdpPanel'
 import { PdfToolsView } from '../PdfToolsView'
 import { EditorView } from '../EditorView'
@@ -268,12 +269,15 @@ function MarkShape({ m, k }: { m: MarkOp; k: number }) {
 
 const MENUS: Record<string, [string, string, string][]> = {
   File: [['Open PDF…', 'open', 'Ctrl+O'], ['Close file', 'close', 'Ctrl+W'], ['Export PDF…', 'export', 'Ctrl+E'], ['Batch…', 'batch', ''], ['Hot folders…', 'hot', ''], ['Exit', 'exit', '']],
-  Edit: [['Preferences…', 'prefs', ''], ['Theme', 'theme', '']],
+  Edit: [['Customize…', 'customize', ''], ['Preferences…', 'prefs', '']],
   Presets: [['Presets…', 'presets', ''], ['Save current settings…', 'presets', '']],
   About: [['About Vprint', 'about', ''], ['Check for Updates', 'upd', ''], ['License Information', 'lic', '']],
   Help: [['How to use Vprint', 'how', 'F1'], ['Step-by-step guides', 'guides', ''], ['Report a problem…', 'report', '']],
 }
-const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets'])
+const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets', 'customize'])
+const CMD_OF: Record<string, string> = { open: 'file.open', close: 'file.close', export: 'file.export', presets: 'file.presets', customize: 'file.customize', exit: 'file.exit', how: 'help.how' }
+const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor' }
+const MODES = Object.values(FLAG)
 
 const STEP_KINDS = ['Pages to use', 'Cut size and bleed', 'Scale', 'Same size for every page', 'Turn pages', 'Copies by pattern', 'Common back or front', 'Reorder in groups', 'Cut sheets back into pages']
 
@@ -458,7 +462,7 @@ export default function NUpTool() {
   const [stepMenu, setStepMenu] = useState(false)
   const [thumbs, setThumbs] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
-  const [dialog, setDialog] = useState<null | 'presets' | 'global' | { marks: number; add?: boolean }>(null)
+  const [dialog, setDialog] = useState<null | 'presets' | 'global' | 'customize' | { marks: number; add?: boolean }>(null)
   const [g, setG] = useState<GlobalCfg>(loadGlobal())
   const [findings, setFindings] = useState<string[] | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -854,13 +858,6 @@ export default function NUpTool() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadPath, a.gang, designs])
 
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.key.toLowerCase() === 'o') { e.preventDefault(); openPdf() }
-    }
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [openPdf])
 
   // drag a PDF onto the window
   useEffect(() => {
@@ -1082,6 +1079,34 @@ export default function NUpTool() {
     return t
   })()
   const step = unit === 'mm' ? 1 : 0.1
+  useKeyVersion()
+  const goModule = (k: string, label: string) => {
+    if (k === 'nup' || FLAG[k]) setA((p) => ({ ...p, ...Object.fromEntries(MODES.map((m) => [m, k !== 'nup' && m === FLAG[k]])) }))
+    else flash(`${label} isn't built in Vprint yet.`)
+  }
+  const zoomRef = useRef(stepZoom)
+  zoomRef.current = stepZoom
+  useEffect(() => {
+    const el = canvasRef.current as (HTMLDivElement & { __wz?: (f: number) => void }) | null
+    if (!el) return
+    el.setAttribute('data-wheelzoom', '')
+    el.__wz = (f) => zoomRef.current(f)
+  })
+  useCommands({
+    'file.open': () => { void openPdf() },
+    'file.close': () => { if (doc) { setSrc(null); setDoc(null); setSummary(null) } },
+    'file.export': () => { if (doc) void exportPdf() },
+    'file.presets': () => setDialog('presets'),
+    'file.customize': () => setDialog('customize'),
+    'file.exit': () => { void getCurrentWindow().close() },
+    'view.zoomIn': () => stepZoom(1.25),
+    'view.zoomOut': () => stepZoom(1 / 1.25),
+    'view.fit': () => setZoom(null),
+    'view.zoom100': () => setZoom(1),
+    'view.nextPage': () => setCur((c) => clamp(c + 1, 0, Math.max(0, physical - 1))),
+    'view.prevPage': () => setCur((c) => clamp(c - 1, 0, Math.max(0, physical - 1))),
+    ...Object.fromEntries(DOCK.map(([label, k]) => [`module.${k}`, () => goModule(k, label)])),
+  })
 
   return (
     <div className="pj">
@@ -1104,10 +1129,11 @@ export default function NUpTool() {
                       else if (key === 'export') exportPdf()
                       else if (key === 'close') { setSrc(null); setDoc(null); setSummary(null) }
                       else if (key === 'presets') setDialog('presets')
+                      else if (key === 'customize') setDialog('customize')
                       else if (key === 'exit') getCurrentWindow().close()
                     }}
                   >
-                    <span>{label}</span><em>{sc}</em>
+                    <span>{label}</span><em>{CMD_OF[key] ? keyLabel(CMD_OF[key]) : sc}</em>
                   </button>
                 ))}
               </div>
@@ -1144,6 +1170,7 @@ export default function NUpTool() {
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog === 'customize' && <CustomizeDialog onClose={() => setDialog(null)} />}
       {findings && (
         <>
           <div className="scrim" onClick={() => setFindings(null)} />
@@ -1188,18 +1215,13 @@ export default function NUpTool() {
 
       <div className="dock">
         {DOCK.map(([label, k, tip]) => {
-          const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor' }
-          const MODES = Object.values(FLAG)
           const on = k === 'nup' ? !MODES.some((m) => a[m]) : !!FLAG[k] && !!a[FLAG[k]]
           return (
             <button
               key={k}
               className={`tile${on ? ' on' : ''}`}
               title={tip}
-              onClick={() => {
-                if (k === 'nup' || FLAG[k]) setA((p) => ({ ...p, ...Object.fromEntries(MODES.map((m) => [m, k !== 'nup' && m === FLAG[k]])) }))
-                else flash(`${label} isn't built in Vprint yet.`)
-              }}
+              onClick={() => goModule(k, label)}
             >
               <DockIcon k={k} />
               <span>{label}</span>
