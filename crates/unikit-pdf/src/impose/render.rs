@@ -183,12 +183,17 @@ pub(super) fn page_to_form(doc: &mut Document, page_id: ObjectId) -> Result<Obje
 /// The `cm` that draws an upright `form_w x form_h` form into the box
 /// `x,y,w,h` (y down, top-left) turned `rot` degrees clockwise about the
 /// box's centre — the original's `DrawPageImage`.
-fn placement_matrix(sheet_h: f64, form: (f64, f64), x: f64, y: f64, w: f64, h: f64, rot: i32, fine: f64) -> Mat {
+fn placement_matrix(sheet_h: f64, form: (f64, f64), x: f64, y: f64, w: f64, h: f64, rot: i32, fine: f64, keep: bool) -> Mat {
     let (fw, fh) = form;
     let (dw, dh) = if rot == 90 || rot == 270 { (h, w) } else { (w, h) };
     let (cx, cy) = (x + w / 2.0, sheet_h - (y + h / 2.0));
     let to_origin = translate(-fw / 2.0, -fh / 2.0);
-    let sized = scale(dw / fw, dh / fh);
+    let sized = if keep {
+        let k = (dw / fw).min(dh / fh);
+        scale(k, k)
+    } else {
+        scale(dw / fw, dh / fh)
+    };
     mul(mul(mul(to_origin, sized), rotate_cw(f64::from(rot) + fine)), translate(cx, cy))
 }
 
@@ -330,6 +335,7 @@ pub fn impose_document(source: &Source, s: &Settings) -> Result<(Document, Impos
                 p.h,
                 p.rot,
                 p.fine,
+                super::book_keep_ratio(s),
             );
             ops.push(Operation::new("q", vec![]));
             ops.push(Operation::new("cm", m.iter().map(|&v| Object::Real(v as f32)).collect()));
@@ -497,7 +503,7 @@ pub(crate) mod tests {
     #[test]
     fn upright_placement_matrix_is_a_plain_scale_and_translate() {
         // 100x50 form into a 100x50 box at (10, 20) on a 200pt tall sheet.
-        let m = placement_matrix(200.0, (100.0, 50.0), 10.0, 20.0, 100.0, 50.0, 0, 0.0);
+        let m = placement_matrix(200.0, (100.0, 50.0), 10.0, 20.0, 100.0, 50.0, 0, 0.0, false);
         assert!((m[0] - 1.0).abs() < 1e-9 && (m[3] - 1.0).abs() < 1e-9);
         assert!(m[1].abs() < 1e-9 && m[2].abs() < 1e-9);
         assert!((m[4] - 10.0).abs() < 1e-9);
@@ -507,7 +513,7 @@ pub(crate) mod tests {
     #[test]
     fn rotated_90_maps_the_forms_top_left_to_the_boxes_top_right() {
         // A 100x50 form turned 90deg clockwise fills a 50x100 box.
-        let m = placement_matrix(300.0, (100.0, 50.0), 0.0, 0.0, 50.0, 100.0, 90, 0.0);
+        let m = placement_matrix(300.0, (100.0, 50.0), 0.0, 0.0, 50.0, 100.0, 90, 0.0, false);
         let apply = |x: f64, y: f64| (x * m[0] + y * m[2] + m[4], x * m[1] + y * m[3] + m[5]);
         // form top-left (0,50) ends up at the box's top-right: (50, 300) in PDF space
         let (x, y) = apply(0.0, 50.0);

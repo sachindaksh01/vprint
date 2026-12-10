@@ -59,6 +59,10 @@ interface Args {
   creepMode: number
   creepMm: number
   creepTotalMm: number
+  bookPageMode: number
+  bookPageWMm: number
+  bookPageHMm: number
+  bookKeepRatio: boolean
   cutFlow: string
   cutRightToLeft: boolean
   cutBottomToTop: boolean
@@ -128,6 +132,10 @@ const DEFAULTS: Args = {
   creepMode: 0,
   creepMm: 0,
   creepTotalMm: 0,
+  bookPageMode: 0,
+  bookPageWMm: 0,
+  bookPageHMm: 0,
+  bookKeepRatio: true,
   cutFlow: 'DRW',
   cutRightToLeft: false,
   cutBottomToTop: false,
@@ -177,6 +185,8 @@ interface Summary {
   error: string | null
   booklet: { padded: number; blanks: number; physical: number; signatures: number; sigSheets: number; perSheet: number; folds: string; plates: number } | null
   bookletWarning: string | null
+  bookFitMm: [number, number] | null
+  bookFitTurnedMm: [number, number] | null
   dutchCapacity: number | null
   gang: { placed: number; wanted: number; counts: [number, number][]; runLength: number; percentUsed: number } | null
 }
@@ -850,6 +860,32 @@ export default function NUpTool() {
         : `Sheet ${cur + 1} of ${physical}`
 
   const designMm = doc ? doc.sizesPt[0].map((v) => v / PT_PER_MM) : null
+  const setBookPage = (v: number) => {
+    setA((p) => {
+      const n = { ...p, bookPageMode: v }
+      if (v === 2 && p.bookPageMode !== 2 && designMm) {
+        n.bookPageWMm = Math.round(designMm[0] * 100) / 100
+        n.bookPageHMm = Math.round(designMm[1] * 100) / 100
+      }
+      if (v === 1 && summary?.bookFitMm && summary.bookFitTurnedMm && summary.bookFitTurnedMm[0] > summary.bookFitMm[0] * 1.02) {
+        n.landscape = !p.landscape
+        flash('Book page size: the sheet was turned — the pages print bigger that way.')
+      }
+      return n
+    })
+  }
+  const bookHint = (() => {
+    if (!a.booklet || !designMm) return ''
+    const sized = a.bookPageMode === 1 ? summary?.bookFitMm : a.bookPageMode === 2 && a.bookPageWMm > 0 && a.bookPageHMm > 0 ? [a.bookPageWMm, a.bookPageHMm] : null
+    let t = ''
+    if (sized && sized[0] > 0) {
+      const pct = 100 * Math.min(sized[0] / designMm[0], sized[1] / designMm[1])
+      t = `File pages ${fmt(designMm[0])} × ${fmt(designMm[1])} mm → printed ${fmt(sized[0])} × ${fmt(sized[1])} mm (${pct.toFixed(0)} %).`
+    } else if (a.bookPageMode === 0 && summary?.bookFitMm && summary.bookFitTurnedMm && Math.max(summary.bookFitMm[0], summary.bookFitTurnedMm[0]) > designMm[0] * 1.05) {
+      t = '"Fill the sheet" prints the pages bigger on this sheet.'
+    }
+    return t
+  })()
   const step = unit === 'mm' ? 1 : 0.1
 
   return (
@@ -1214,6 +1250,23 @@ export default function NUpTool() {
             )}
             {nupish && <div className="lbl">Copies</div>}
             {nupish && <Num int value={a.copies} min={1} max={1000} onChange={(v) => set('copies', v)} />}
+            {a.booklet && (
+              <>
+                <div className="lbl">Book page size</div>
+                <Seg value={a.bookPageMode} options={[[0, 'As in file'], [1, 'Fill the sheet'], [2, 'Custom']]} onChange={setBookPage} />
+                {a.bookPageMode === 2 && (
+                  <>
+                    <div className="lbl">Width × height (mm)</div>
+                    <div className="grid2">
+                      <Num value={a.bookPageWMm} min={20} max={1000} step={0.5} onChange={(v) => set('bookPageWMm', v)} />
+                      <Num value={a.bookPageHMm} min={20} max={1000} step={0.5} onChange={(v) => set('bookPageHMm', v)} />
+                    </div>
+                    <Check on={a.bookKeepRatio} onChange={(v) => set('bookKeepRatio', v)}>Keep the page's proportions</Check>
+                  </>
+                )}
+                {bookHint && <div className="hint">{bookHint}</div>}
+              </>
+            )}
             {a.booklet && (
               <Expander title="Thick paper (creep)">
                 <div className="lbl">Paper thickness (mm)</div>

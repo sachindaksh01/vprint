@@ -108,6 +108,12 @@ pub struct Settings {
     pub cut_bottom_to_top: bool,
     /// "Resize pages" (Global settings): every page is treated as this size.
     pub resize_mm: Option<(f64, f64)>,
+    /// Booklet "Book page size" (Printji 9.5.8): 0 as in the file, 1 fill the
+    /// sheet (biggest that fits), 2 custom `book_page_mm`.
+    pub book_page_mode: u8,
+    pub book_page_mm: Option<(f64, f64)>,
+    /// Custom size: keep the page's proportions (white around) instead of stretching.
+    pub book_keep_ratio: bool,
     /// "Press alignment": nudge the whole sheet (mm, mm, degrees clockwise).
     pub press_x_mm: f64,
     pub press_y_mm: f64,
@@ -176,6 +182,9 @@ impl Default for Settings {
             cut_right_to_left: false,
             cut_bottom_to_top: false,
             resize_mm: None,
+            book_page_mode: 0,
+            book_page_mm: None,
+            book_keep_ratio: true,
             press_x_mm: 0.0,
             press_y_mm: 0.0,
             press_rot_deg: 0.0,
@@ -365,9 +374,65 @@ fn sheet_dims_pt(s: &Settings) -> (f64, f64) {
     (mm_to_pt(w), mm_to_pt(h))
 }
 
+
+/// Biggest page (mm) that lets the booklet's pages fit one side of the sheet,
+/// proportions kept (`FitBookPage`). `turn_sheet` tries the sheet the other way.
+pub fn fit_book_page(src_w_pt: f64, src_h_pt: f64, s: &Settings, turn_sheet: bool) -> (f64, f64) {
+    let (src_w, src_h) = (pt_to_mm(src_w_pt), pt_to_mm(src_h_pt));
+    if src_w <= 0.0 || src_h <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let (mut sw, mut sh) = (s.sheet_width_mm, s.sheet_height_mm);
+    if s.landscape && sw < sh {
+        std::mem::swap(&mut sw, &mut sh);
+    }
+    if turn_sheet {
+        std::mem::swap(&mut sw, &mut sh);
+    }
+    let sc = booklet::scheme_for(s.booklet_up);
+    let n5 = (sc.cols * if s.booklet_print_as == 1 { 2 } else { 1 } * s.columns.max(1) as usize) as f64;
+    let n6 = (sc.rows * if s.booklet_print_as == 2 { 2 } else { 1 } * s.rows.max(1) as usize) as f64;
+    let (ml, mt, mr, mb) = margins_pt(s);
+    let w = (sw - pt_to_mm(ml + mr) - (n5 - 1.0) * s.gap_mm) / n5;
+    let h = (sh - pt_to_mm(mt + mb) - (n6 - 1.0) * gap_y_of(s)) / n6;
+    if w <= 0.0 || h <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let k = (w / src_w).min(h / src_h);
+    ((src_w * k * 10.0).floor() / 10.0, (src_h * k * 10.0).floor() / 10.0)
+}
+
+/// Does the booklet print its pages at a size of its own (not the file's)?
+pub fn book_sized(s: &Settings) -> bool {
+    s.layout_mode == LayoutMode::SaddleStitch && (s.book_page_mode == 1 || (s.book_page_mode == 2 && s.book_page_mm.is_some()))
+}
+
+/// Pages keep their proportions inside the slot (`KeepRatio`).
+pub fn book_keep_ratio(s: &Settings) -> bool {
+    book_sized(s) && (s.book_page_mode == 1 || s.book_keep_ratio)
+}
+
+/// The settings with the booklet's page size turned into `resize_mm`, so
+/// every later step sees plain "resized pages".
+fn resolve_book_page(s: &Settings, src: (f64, f64)) -> std::borrow::Cow<'_, Settings> {
+    if !book_sized(s) {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let mut r = s.clone();
+    r.resize_mm = if s.book_page_mode == 1 {
+        let a = fit_book_page(src.0, src.1, s, false);
+        (a.0 > 0.0).then_some(a)
+    } else {
+        s.book_page_mm
+    };
+    std::borrow::Cow::Owned(r)
+}
+
 /// `SheetGeometry` for the N-up / Cut & Stack modes. `src_w`/`src_h` are the
 /// first page's size in points.
 pub fn sheet_geometry(src_w: f64, src_h: f64, s: &Settings) -> Result<Geometry, ImposeError> {
+    let resolved = resolve_book_page(s, (src_w, src_h));
+    let s = &*resolved;
     let (mut sheet_w, mut sheet_h) = sheet_dims_pt(s);
     if s.layout_mode == LayoutMode::Dutch {
         let (slots, sw, sh) = dutch::arrange(src_w, src_h, s);
@@ -845,6 +910,8 @@ fn collating_marks(page_count: usize, s: &Settings, sheet_index: usize, g: &Geom
 
 /// "Too big for the sheet" warning for booklets (`BookletFitWarning`).
 pub fn booklet_fit_warning(src_w: f64, src_h: f64, s: &Settings) -> Option<String> {
+    let resolved = resolve_book_page(s, (src_w, src_h));
+    let s = &*resolved;
     if s.layout_mode != LayoutMode::SaddleStitch {
         return None;
     }
@@ -903,6 +970,8 @@ pub struct SheetLayout {
 }
 
 pub fn layout_sheet(page_sizes: &[(f64, f64)], s: &Settings, sheet_index: usize) -> Result<SheetLayout, ImposeError> {
+    let resolved = resolve_book_page(s, page_sizes.first().copied().unwrap_or((0.0, 0.0)));
+    let s = &*resolved;
     if s.layout_mode == LayoutMode::GangUp {
         return gang::layout_sheet(page_sizes, s);
     }
@@ -1330,6 +1399,28 @@ mod booklet_layout_tests {
 
     fn a5s(n: usize) -> Vec<(f64, f64)> {
         vec![(419.5, 595.3); n]
+    }
+
+    #[test]
+    fn book_page_size_fill_sheet_and_custom() {
+        let a6 = (mm_to_pt(105.0), mm_to_pt(148.0));
+        // as in the file: pages stay A6
+        let base = booklet();
+        let l0 = layout_sheet(&[a6; 4], &base, 0).unwrap();
+        assert!((pt_to_mm(l0.pages[0].w) - 105.0).abs() < 0.5);
+        // fill the sheet: two pages a side grow to the sheet's height
+        let fill = Settings { book_page_mode: 1, ..booklet() };
+        let l1 = layout_sheet(&[a6; 4], &fill, 0).unwrap();
+        assert!(pt_to_mm(l1.pages[0].w) > 140.0, "got {}", pt_to_mm(l1.pages[0].w));
+        assert!(pt_to_mm(l1.pages[0].h) <= 210.0 + 0.1);
+        // custom
+        let custom = Settings { book_page_mode: 2, book_page_mm: Some((120.0, 160.0)), ..booklet() };
+        let l2 = layout_sheet(&[a6; 4], &custom, 0).unwrap();
+        assert!((pt_to_mm(l2.pages[0].w) - 120.0).abs() < 0.5);
+        assert!(!book_keep_ratio(&Settings { book_keep_ratio: false, ..custom.clone() }));
+        // not a booklet: never applies
+        let nup = Settings { book_page_mode: 1, layout_mode: LayoutMode::NUp, ..Settings::default() };
+        assert!(!book_sized(&nup));
     }
 
     fn booklet() -> Settings {

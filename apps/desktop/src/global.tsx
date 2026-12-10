@@ -28,7 +28,7 @@ export function loadGlobal(): GlobalCfg {
 }
 export const saveGlobal = (g: GlobalCfg) => localStorage.setItem(KEY, JSON.stringify(g))
 
-export const exportName = (g: GlobalCfg, base: string) => `${g.prefix}${base}${g.suffix || (g.prefix ? '' : '-imposed')}.pdf`
+export const exportName = (g: GlobalCfg, base: string) => `${g.prefix}${base}${g.suffix || (g.prefix ? '' : '_Vprint')}.pdf`
 
 function Group(props: { title: string; note?: string; children: React.ReactNode }) {
   return (

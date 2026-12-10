@@ -23,3 +23,18 @@ Dock tiles / modules in `MainWindow.xaml`, with the source files that implement 
 | Chat (LAN) | ChatHub, LanChat, ChatPeer, ChatWindow | – |
 
 Cross-cutting: Marks (MarkKinds/MarkSet/SheetMark: crop, gap, trim, perf, fold, target, angle, bar, text, code, pic — UniKit has crop, trim, target, angle, bar, text), Presets (PresetStore/Runner, factory presets — done), Global settings (GlobalPanel — done except RGB/dpi/forms checks), Page steps (9 kinds — done), Batch + Hot folders (BatchWindow, HotFolders), Export checks (ExportCheck), Preferences, Help, Update/licence/telemetry (not needed), Context-menu "Run preset" (ContextMenuService, CtxOps).
+
+## Sync with Printji 9.5.8 (checked 2026-12-10)
+
+Source of truth was the installed 9.5.8 `SunderImpose.dll` decompiled and diffed against the recovered 9.5.6 sources (all 123 differing files, string literals and numeric constants compared; the rest was decompiler noise). Engine scripts and `factory_presets.json` are unchanged.
+
+| 9.5.8 change | Vprint |
+|---|---|
+| Dutch cut: exact guillotine packer `GuillotineBest` (more pieces, e.g. 3.5 x 2 in cards on 13 x 19 = 33) | done (`dutch.rs`, picks the better of it and `NestRegion`) |
+| Booklet: Book page size - as in file / Fill the sheet / Custom (+ keep proportions), sheet auto-turn, hint, "Fill the sheet" tip | done (`fit_book_page`, `book_page_mode`, UI in Booklet panel) |
+| Default export suffix `_SunderImposed` -> `_PrintJi` | done as `_Vprint` |
+| Preset runner stops with a clear message when a preset's pages run > 3 mm off the sheet | with Batch / Hot folders (not built) |
+| PDF Editor: replace printed text (old words removed from the PDF, needs the Python/fitz engine) | with Editor tile (not built) |
+| 3D box / cup preview with board thickness list (Box3DWindow) | with Dieline (not built) |
+| Die check "1:1 with a 3 mm bleed", die-corner avoidance in Dutch cut | with Dieline (not built) |
+| Help window, Engine packs window, Organize window | not built |

@@ -1,6 +1,6 @@
 //! Dutch cut: one design, auto-arranged (some pieces turned 90°) for the most
 //! pieces per sheet, every piece a straight guillotine cut. Port of
-//! `ImpositionEngine.GangArrange` / `NestRegion`.
+//! `ImpositionEngine.GangArrange` / `NestRegion` / `GuillotineBest` (9.5.8).
 
 use super::{PlacedPage, Settings, mm_to_pt};
 
@@ -49,6 +49,132 @@ fn nest_region(ox: f64, oy: f64, reg_w: f64, reg_h: f64, cw: f64, ch: f64, gap: 
     best
 }
 
+
+/// Exact best guillotine packing (port of `GuillotineBest`): dynamic programme
+/// over every reachable region size, each cut straight across.
+fn guillotine_best(reg_w: f64, reg_h: f64, cw: f64, ch: f64, gap: f64) -> Option<Vec<Slot>> {
+    let (rw, rh) = (reg_w + gap, reg_h + gap);
+    let (a, b) = (cw + gap, ch + gap);
+    if a <= 0.0 || b <= 0.0 || rw < a.min(b) || rh < a.min(b) {
+        return None;
+    }
+    let sums = |l: f64| -> Option<Vec<f64>> {
+        let mut set = std::collections::BTreeSet::new();
+        let mut m = 0.0;
+        while m * a <= l + 1e-6 {
+            let mut n = 0.0;
+            while m * a + n * b <= l + 1e-6 {
+                let v = ((m * a + n * b) * 1e6).round() as i64;
+                if v > 0 {
+                    set.insert(v);
+                }
+                if set.len() > 160 {
+                    return None;
+                }
+                n += 1.0;
+            }
+            m += 1.0;
+        }
+        Some(set.into_iter().map(|v| v as f64 / 1e6).collect())
+    };
+    let xs = sums(rw)?;
+    let ys = sums(rh)?;
+    if xs.is_empty() || ys.is_empty() {
+        return None;
+    }
+    // Index of the largest entry <= l (rounded), or -1.
+    let down = |v: &[f64], l: f64| -> isize {
+        let l = (l * 1e6).round() / 1e6;
+        let i = v.partition_point(|&x| x < l - 1e-9);
+        if i < v.len() && (v[i] - l).abs() < 1e-9 { i as isize } else { i as isize - 1 }
+    };
+    let fl = |v: f64, d: f64| ((v + 1e-6) / d).floor() as i64;
+    let (nx, ny) = (xs.len(), ys.len());
+    let mut best = vec![vec![0i64; ny]; nx];
+    let mut how = vec![vec![0u8; ny]; nx];
+    let mut at = vec![vec![0usize; ny]; nx];
+    for i in 0..nx {
+        for j in 0..ny {
+            let (x, y) = (xs[i], ys[j]);
+            let n0 = fl(x, a) * fl(y, b);
+            let n1 = fl(x, b) * fl(y, a);
+            let (mut top, mut h, mut k_at) = (n0, 0u8, 0usize);
+            if n1 > top {
+                top = n1;
+                h = 1;
+            }
+            let mut k = 0;
+            while k < i && xs[k] <= x / 2.0 + 1e-6 {
+                let d = down(&xs, x - xs[k]);
+                let v = best[k][j] + if d >= 0 { best[d as usize][j] } else { 0 };
+                if v > top {
+                    top = v;
+                    h = 2;
+                    k_at = k;
+                }
+                k += 1;
+            }
+            let mut l = 0;
+            while l < j && ys[l] <= y / 2.0 + 1e-6 {
+                let d = down(&ys, y - ys[l]);
+                let v = best[i][l] + if d >= 0 { best[i][d as usize] } else { 0 };
+                if v > top {
+                    top = v;
+                    h = 3;
+                    k_at = l;
+                }
+                l += 1;
+            }
+            best[i][j] = top;
+            how[i][j] = h;
+            at[i][j] = k_at;
+        }
+    }
+    let (ix, iy) = (down(&xs, rw), down(&ys, rh));
+    if ix < 0 || iy < 0 || best[ix as usize][iy as usize] == 0 {
+        return None;
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn lay(
+        i: isize, j: isize, ox: f64, oy: f64, xs: &[f64], ys: &[f64], best: &[Vec<i64>], how: &[Vec<u8>], at: &[Vec<usize>],
+        dims: (f64, f64, f64, f64), down: &dyn Fn(&[f64], f64) -> isize, out: &mut Vec<Slot>,
+    ) {
+        if i < 0 || j < 0 || best[i as usize][j as usize] == 0 {
+            return;
+        }
+        let (iu, ju) = (i as usize, j as usize);
+        let (a, b, cw, ch) = dims;
+        let (x, y) = (xs[iu], ys[ju]);
+        match how[iu][ju] {
+            0 | 1 => {
+                let turned = how[iu][ju] == 1;
+                let (cwid, chei) = if turned { (b, a) } else { (a, b) };
+                let nxx = ((x + 1e-6) / cwid).floor() as i64;
+                let nyy = ((y + 1e-6) / chei).floor() as i64;
+                for m in 0..nyy {
+                    for n in 0..nxx {
+                        let (px, py) = (ox + n as f64 * cwid, oy + m as f64 * chei);
+                        out.push(if turned { Slot { x: px, y: py, w: ch, h: cw, rot: 90 } } else { Slot { x: px, y: py, w: cw, h: ch, rot: 0 } });
+                    }
+                }
+            }
+            2 => {
+                let k = at[iu][ju];
+                lay(k as isize, j, ox, oy, xs, ys, best, how, at, dims, down, out);
+                lay(down(xs, x - xs[k]), j, ox + xs[k], oy, xs, ys, best, how, at, dims, down, out);
+            }
+            _ => {
+                let l = at[iu][ju];
+                lay(i, l as isize, ox, oy, xs, ys, best, how, at, dims, down, out);
+                lay(i, down(ys, y - ys[l]), ox, oy + ys[l], xs, ys, best, how, at, dims, down, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    lay(ix, iy, 0.0, 0.0, &xs, &ys, &best, &how, &at, (a, b, cw, ch), &down, &mut out);
+    Some(out)
+}
+
 /// All the pieces that fit, centred on the sheet, in reading order.
 pub fn arrange(src_w: f64, src_h: f64, s: &Settings) -> (Vec<Slot>, f64, f64) {
     let (mut sw, mut sh) = (s.sheet_width_mm, s.sheet_height_mm);
@@ -65,6 +191,11 @@ pub fn arrange(src_w: f64, src_h: f64, s: &Settings) -> (Vec<Slot>, f64, f64) {
     let reg_w = (sheet_w - 2.0 * margin).max(0.0);
     let reg_h = (sheet_h - 2.0 * margin).max(0.0);
     let mut list = nest_region(0.0, 0.0, reg_w, reg_h, cw, ch, gap, 4);
+    if let Some(g) = guillotine_best(reg_w, reg_h, cw, ch, gap) {
+        if g.len() > list.len() {
+            list = g;
+        }
+    }
     if !list.is_empty() {
         let x0 = list.iter().map(|p| p.x).fold(f64::MAX, f64::min);
         let y0 = list.iter().map(|p| p.y).fold(f64::MAX, f64::min);
@@ -134,6 +265,13 @@ mod tests {
         let (slots, ..) = arrange(mm_to_pt(70.0), mm_to_pt(40.0), &s(200.0, 200.0));
         assert!(slots.len() >= 12, "got {}", slots.len());
         assert!(slots.iter().any(|p| p.rot == 90));
+    }
+
+    #[test]
+    fn guillotine_dp_packs_visiting_cards_on_13x19() {
+        // Printji 9.5.8: 3.5 x 2 inch cards on 13 x 19 inch, no gap, no margin -> 33.
+        let (slots, ..) = arrange(mm_to_pt(88.9), mm_to_pt(50.8), &s(330.2, 482.6));
+        assert!(slots.len() >= 33, "got {}", slots.len());
     }
 
     #[test]
