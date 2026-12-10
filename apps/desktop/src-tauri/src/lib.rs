@@ -390,6 +390,33 @@ async fn vdp_check(job: unikit_pdf::impose::vdp::Job) -> Result<VdpOut, String> 
     .map_err(|e| e.to_string())?
 }
 
+/// Page count of a PDF (PDF Tools file list).
+#[tauri::command]
+fn pdftools_count(path: String) -> Result<usize, String> {
+    unikit_pdf::impose::pdftools::count_pages(&path).map_err(|e| e.to_string())
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PdfToolsPlan {
+    pages: usize,
+    parts: usize,
+}
+
+/// How many pages (and parts) a PDF Tools job will write, or why it cannot.
+#[tauri::command]
+fn pdftools_plan(job: unikit_pdf::impose::pdftools::Job) -> Result<PdfToolsPlan, String> {
+    let (pages, parts) = unikit_pdf::impose::pdftools::preview(&job).map_err(|e| e.to_string())?;
+    Ok(PdfToolsPlan { pages, parts })
+}
+
+#[tauri::command]
+async fn pdftools_run(job: unikit_pdf::impose::pdftools::Job, output_path: String) -> Result<unikit_pdf::impose::pdftools::Outcome, String> {
+    tauri::async_runtime::spawn_blocking(move || unikit_pdf::impose::pdftools::run(&job, std::path::Path::new(&output_path)).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Side Binding: bind every page of `path` (strip on the binding side) into a working file.
 #[tauri::command]
 fn sidebind_make(path: String, settings: unikit_pdf::impose::sidebind::SideBindSettings) -> Result<GangDoc, String> {
@@ -617,6 +644,9 @@ pub fn run() {
             vdp_open_job,
             vdp_export,
             vdp_check,
+            pdftools_count,
+            pdftools_plan,
+            pdftools_run,
             plate_catalog,
             plate_preview,
             plate_export,

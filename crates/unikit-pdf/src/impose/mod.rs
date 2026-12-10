@@ -19,6 +19,7 @@ pub mod plate;
 pub mod sidebind;
 pub mod vdp;
 pub mod marks;
+pub mod pdftools;
 pub mod render;
 pub mod steps;
 

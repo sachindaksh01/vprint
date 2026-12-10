@@ -6,6 +6,7 @@ import { Card, Check, Expander, Num, Seg, Switch, clamp, fmt } from '../ui'
 import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Mark } from '../marks'
 import { PresetsDialog } from '../presets'
 import { VdpPanel, VDP_DEFAULT, vdpFindings, type VdpJob, type VdpReport } from '../VdpPanel'
+import { PdfToolsView } from '../PdfToolsView'
 import { PlatePanel, PLATE_DEFAULT, newPlateDesign, plateJob, type PlateCatalog, type PlateDesign, type PlateState } from '../PlatePanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
 import * as pdfjs from 'pdfjs-dist'
@@ -34,6 +35,7 @@ const SHEETS: [string, number, number][] = [
 interface Args {
   cutStack: boolean
   vdp: boolean
+  pdf: boolean
   plate: boolean
   dutch: boolean
   gangBackRotate: boolean
@@ -108,6 +110,7 @@ interface Args {
 const DEFAULTS: Args = {
   cutStack: false,
   vdp: false,
+  pdf: false,
   plate: false,
   dutch: false,
   gangBackRotate: false,
@@ -1182,21 +1185,16 @@ export default function NUpTool() {
 
       <div className="dock">
         {DOCK.map(([label, k, tip]) => {
-          const on = (k === 'nup' && !a.cutStack && !a.booklet && !a.gang && !a.sidebind && !a.dutch && !a.vdp && !a.plate) || (k === 'cut' && a.cutStack) || (k === 'book' && a.booklet) || (k === 'gang' && a.gang) || (k === 'side' && a.sidebind) || (k === 'dutch' && a.dutch) || (k === 'vdp' && a.vdp) || (k === 'plate' && a.plate)
+          const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf' }
+          const MODES = Object.values(FLAG)
+          const on = k === 'nup' ? !MODES.some((m) => a[m]) : !!FLAG[k] && !!a[FLAG[k]]
           return (
             <button
               key={k}
               className={`tile${on ? ' on' : ''}`}
               title={tip}
               onClick={() => {
-                if (k === 'nup') setA((p) => ({ ...p, cutStack: false, booklet: false, gang: false, sidebind: false, dutch: false, vdp: false, plate: false }))
-                else if (k === 'cut') setA((p) => ({ ...p, cutStack: true, booklet: false, gang: false, sidebind: false, dutch: false, vdp: false, plate: false }))
-                else if (k === 'book') setA((p) => ({ ...p, booklet: true, cutStack: false, gang: false, sidebind: false, dutch: false, vdp: false, plate: false }))
-                else if (k === 'gang') setA((p) => ({ ...p, gang: true, booklet: false, cutStack: false, sidebind: false, dutch: false, vdp: false, plate: false }))
-                else if (k === 'side') setA((p) => ({ ...p, sidebind: true, gang: false, booklet: false, cutStack: false, dutch: false, vdp: false, plate: false }))
-                else if (k === 'dutch') setA((p) => ({ ...p, dutch: true, sidebind: false, gang: false, booklet: false, cutStack: false, vdp: false }))
-                else if (k === 'vdp') setA((p) => ({ ...p, vdp: true, plate: false, dutch: false, sidebind: false, gang: false, booklet: false, cutStack: false }))
-                else if (k === 'plate') setA((p) => ({ ...p, plate: true, vdp: false, dutch: false, sidebind: false, gang: false, booklet: false, cutStack: false }))
+                if (k === 'nup' || FLAG[k]) setA((p) => ({ ...p, ...Object.fromEntries(MODES.map((m) => [m, k !== 'nup' && m === FLAG[k]])) }))
                 else flash(`${label} isn't built in Vprint yet.`)
               }}
             >
@@ -1207,7 +1205,8 @@ export default function NUpTool() {
         })}
       </div>
 
-      <div className="main">
+      {a.pdf && <PdfToolsView flash={flash} />}
+      <div className="main" style={a.pdf ? { display: 'none' } : undefined}>
         <div className="left">
           {!own && <Card title="Sheet" help="The paper the pages are printed on.">
             <select
