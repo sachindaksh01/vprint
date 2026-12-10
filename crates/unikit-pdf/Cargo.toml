@@ -15,6 +15,12 @@ serde.workspace = true
 qrcode = { version = "0.15.0", default-features = false }
 barcoders = { version = "2.0.0", default-features = false }
 csv = "1.4.0"
+rustybuzz = "0.20.1"
+ttf-parser = "0.25.1"
+calamine = { version = "0.35.0", features = ["dates"] }
+image = { version = "0.25.9", default-features = false, features = ["jpeg", "png", "webp", "bmp", "tiff", "gif"] }
+encoding_rs = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [lints]
 workspace = true

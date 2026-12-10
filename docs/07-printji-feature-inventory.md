@@ -38,3 +38,10 @@ Source of truth was the installed 9.5.8 `SunderImpose.dll` decompiled and diffed
 | 3D box / cup preview with board thickness list (Box3DWindow) | with Dieline (not built) |
 | Die check "1:1 with a 3 mm bleed", die-corner avoidance in Dutch cut | with Dieline (not built) |
 | Help window, Engine packs window, Organize window | not built |
+
+## VDP rebuilt against Printji's real engine (`vdp_engine.py` v37)
+
+The installed Printji ships its VDP engine as `%LOCALAPPDATA%\Sunder Impose\engine\vdp_engine.py`; Vprint's native Rust VDP now follows its rules.
+Done: CSV with BOM / `;` `\t` `|` / Windows-1252 / UTF-16, Excel (.xlsx/.xls/.ods, sheet pick), numbering (`{n}` padded, `{num}`, `{seq}`, `{number}`, `{copy}`, `{total}`, last number, negative step), loose `{Column}` matching, `{date}`, `{book:N}`/`{leaf:N}`, `|upper|lower|title|trim|money|inr|fallback`, K-only black + CMYK colours, text rules (keep size, shrink only when too wide, wrap, middle = capital band, 90° reads upward), Hindi/₹/accents (HarfBuzz shaping, TrueType embedded, system font list or font file), photos per record (photo folder, EXIF, cover/contain/stretch, round/circle, dpi), QR + 10 barcode types, duplicate-code check, pre-flight report with samples, reprint range, save/open `.svdp` job, drag/resize/snap/arrow-key fields on the design.
+New beyond Printji: random unique coupon codes (seeded), many records per sheet (labels/cards, crop marks, mirrored back), record pick list (`1-50, 75`), "next lot" numbering, Indian `₹ 12,34,567` format.
+Not done: PDF-page-as-photo, per-field Excel-style conditions, progress/cancel for huge jobs.

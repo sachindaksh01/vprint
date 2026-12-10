@@ -255,12 +255,37 @@ fn inspect_pdf(path: String) -> Result<SourceInfoDto, String> {
 struct VdpCols {
     columns: Vec<String>,
     rows: usize,
+    sheets: Vec<String>,
+}
+
+/// Columns, row count and (Excel) sheet names of a data file.
+#[tauri::command]
+fn vdp_columns(path: String, sheet: Option<String>) -> Result<VdpCols, String> {
+    let (columns, rows, sheets) = unikit_pdf::impose::vdp::data_columns(&path, sheet.as_deref().unwrap_or("")).map_err(|e| e.to_string())?;
+    Ok(VdpCols { columns, rows, sheets })
+}
+
+/// Installed font families for the VDP font list.
+#[tauri::command]
+async fn vdp_fonts() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(unikit_pdf::impose::vdp::font_families).await.unwrap_or_default()
+}
+
+/// How many pictures a photo folder holds.
+#[tauri::command]
+fn vdp_photos(dir: String) -> usize {
+    unikit_pdf::impose::vdp::photo_count(&dir)
+}
+
+/// Saves a VDP job file (.svdp — JSON) the next lot opens from.
+#[tauri::command]
+fn vdp_save_job(path: String, json: String) -> Result<(), String> {
+    std::fs::write(&path, json).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn vdp_columns(path: String) -> Result<VdpCols, String> {
-    let (columns, rows) = unikit_pdf::impose::vdp::csv_columns(&path).map_err(|e| e.to_string())?;
-    Ok(VdpCols { columns, rows })
+fn vdp_open_job(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -268,15 +293,19 @@ fn vdp_count(job: unikit_pdf::impose::vdp::Job) -> Result<usize, String> {
     unikit_pdf::impose::vdp::record_count(&job).map_err(|e| e.to_string())
 }
 
-/// One record (front, and back if duplex) as a working PDF for the live preview.
+/// One record (front, and back if duplex; the whole sheet on a sheet job) as a working PDF for the live preview.
 #[tauri::command]
-fn vdp_preview(job: unikit_pdf::impose::vdp::Job, index: usize) -> Result<GangDoc, String> {
-    let (mut doc, _, _) = unikit_pdf::impose::vdp::build(&job, Some(index)).map_err(|e| e.to_string())?;
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-    let out = std::env::temp_dir().join(format!("vprint_vdp_{stamp}.pdf"));
-    doc.save(&out).map_err(|e| e.to_string())?;
-    let src = Source::load(&out).map_err(|e| e.to_string())?;
-    Ok(GangDoc { path: out.to_string_lossy().into_owned(), page_count: src.page_count(), sizes_pt: src.sizes })
+async fn vdp_preview(job: unikit_pdf::impose::vdp::Job, index: usize) -> Result<GangDoc, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (mut doc, _, _) = unikit_pdf::impose::vdp::build(&job, Some(index)).map_err(|e| e.to_string())?;
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let out = std::env::temp_dir().join(format!("vprint_vdp_{stamp}.pdf"));
+        doc.save(&out).map_err(|e| e.to_string())?;
+        let src = Source::load(&out).map_err(|e| e.to_string())?;
+        Ok(GangDoc { path: out.to_string_lossy().into_owned(), page_count: src.page_count(), sizes_pt: src.sizes })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Debug, Serialize)]
@@ -337,15 +366,28 @@ struct VdpOut {
     report: unikit_pdf::impose::vdp::Report,
 }
 
-/// `output_path` empty = only check (no file written).
+/// Writes the finished PDF.
 #[tauri::command]
-fn vdp_export(job: unikit_pdf::impose::vdp::Job, output_path: String) -> Result<VdpOut, String> {
-    let (mut doc, records, report) = unikit_pdf::impose::vdp::build(&job, None).map_err(|e| e.to_string())?;
-    let pages = doc.get_pages().len();
-    if !output_path.is_empty() {
+async fn vdp_export(job: unikit_pdf::impose::vdp::Job, output_path: String) -> Result<VdpOut, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (mut doc, records, report) = unikit_pdf::impose::vdp::build(&job, None).map_err(|e| e.to_string())?;
+        let pages = doc.get_pages().len();
         doc.save(&output_path).map_err(|e| e.to_string())?;
-    }
-    Ok(VdpOut { records, pages, report })
+        Ok(VdpOut { records, pages, report })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Pre-flight over every record, no PDF written.
+#[tauri::command]
+async fn vdp_check(job: unikit_pdf::impose::vdp::Job) -> Result<VdpOut, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (records, report) = unikit_pdf::impose::vdp::check(&job).map_err(|e| e.to_string())?;
+        Ok(VdpOut { records, pages: 0, report })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Side Binding: bind every page of `path` (strip on the binding side) into a working file.
@@ -567,9 +609,14 @@ pub fn run() {
             inspect_pdf,
             gang_merge,
             vdp_columns,
+            vdp_fonts,
+            vdp_photos,
             vdp_count,
             vdp_preview,
+            vdp_save_job,
+            vdp_open_job,
             vdp_export,
+            vdp_check,
             plate_catalog,
             plate_preview,
             plate_export,

@@ -5,7 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Card, Check, Expander, Num, Seg, Switch, clamp, fmt } from '../ui'
 import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Mark } from '../marks'
 import { PresetsDialog } from '../presets'
-import { VdpPanel, VDP_DEFAULT, type VdpJob } from '../VdpPanel'
+import { VdpPanel, VDP_DEFAULT, vdpFindings, type VdpJob, type VdpReport } from '../VdpPanel'
 import { PlatePanel, PLATE_DEFAULT, newPlateDesign, plateJob, type PlateCatalog, type PlateDesign, type PlateState } from '../PlatePanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
 import * as pdfjs from 'pdfjs-dist'
@@ -568,6 +568,11 @@ export default function NUpTool() {
   const [vdpTotal, setVdpTotal] = useState(0)
   const [vdpCols, setVdpCols] = useState<string[]>([])
   const [vdpRows, setVdpRows] = useState(0)
+  const [vdpSheets, setVdpSheets] = useState<string[]>([])
+  const [vdpFonts, setVdpFonts] = useState<string[]>([])
+  const [vdpPhotos, setVdpPhotos] = useState(0)
+  const [vdpSide, setVdpSide] = useState<'front' | 'back'>('front')
+  const [vdpSel, setVdpSel] = useState<number | null>(null)
   const vdpKey = JSON.stringify(vdpJob)
   useEffect(() => {
     if (!a.vdp) { if (src?.name === 'VDP') setSrc(null); return }
@@ -637,17 +642,43 @@ export default function NUpTool() {
     const over = Object.values(plateRes.overflow).reduce((x, y) => x + y, 0)
     return `On the plate:  ${per}\n${how}  ·  waste ${Math.round(plateRes.waste * 100)} %` + (plateSt.auto ? `\nPress run:  ${plateRes.runLength} sheets` : '') + (over > 0 ? `\n${over} piece(s) did not fit — a bigger sheet, fewer copies, or let them turn.` : '')
   })()
+  useEffect(() => {
+    if (a.vdp && vdpFonts.length === 0) invoke<string[]>('vdp_fonts').then(setVdpFonts).catch(() => {})
+  }, [a.vdp, vdpFonts.length])
+  const vdpLoadData = async (path: string, sheet: string) => {
+    const r = await invoke<{ columns: string[]; rows: number; sheets: string[] }>('vdp_columns', { path, sheet })
+    setVdpCols(r.columns)
+    setVdpRows(r.rows)
+    setVdpSheets(r.sheets)
+    return r
+  }
   const vdpPickCsv = async () => {
-    const p = await open({ multiple: false, filters: [{ name: 'CSV', extensions: ['csv', 'txt'] }] })
+    const p = await open({ multiple: false, filters: [{ name: 'Excel / CSV', extensions: ['xlsx', 'xls', 'xlsm', 'ods', 'csv', 'txt', 'tsv'] }] })
     if (typeof p !== 'string') return
     try {
-      const r = await invoke<{ columns: string[]; rows: number }>('vdp_columns', { path: p })
-      setVdpCols(r.columns)
-      setVdpRows(r.rows)
-      setVdpJob((j) => ({ ...j, data: { ...j.data, kind: 'csv', path: p } }))
+      const r = await vdpLoadData(p, '')
+      setVdpJob((j) => ({ ...j, data: { ...j.data, kind: 'csv', path: p, sheet: r.sheets[0] ?? '' } }))
     } catch (e) {
       flash(String(e))
     }
+  }
+  const vdpSetSheet = async (sheet: string) => {
+    try {
+      await vdpLoadData(vdpJob.data.path, sheet)
+      setVdpJob((j) => ({ ...j, data: { ...j.data, sheet } }))
+    } catch (e) {
+      flash(String(e))
+    }
+  }
+  const vdpPickPhotos = async () => {
+    const p = await open({ directory: true, multiple: false })
+    if (typeof p !== 'string') return
+    setVdpPhotos(await invoke<number>('vdp_photos', { dir: p }))
+    setVdpJob((j) => ({ ...j, imageDir: p }))
+  }
+  const vdpFontFile = async () => {
+    const p = await open({ multiple: false, filters: [{ name: 'Font', extensions: ['ttf', 'ttc', 'otf'] }] })
+    return typeof p === 'string' ? p : null
   }
   const vdpPickTemplate = async () => {
     const p = await open({ multiple: false, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
@@ -661,19 +692,103 @@ export default function NUpTool() {
   }
   const vdpCheck = async () => {
     try {
-      const r = await invoke<{ records: number; pages: number; report: { shrunk: number; overflow: number; badCodes: number; empty: Record<string, number>; samples: string[] } }>('vdp_export', { job: vdpJob, outputPath: '' })
-      const rp = r.report
-      const found: string[] = []
-      if (rp.shrunk) found.push(`${rp.shrunk} text(s) were shrunk to fit their box.`)
-      if (rp.overflow) found.push(`${rp.overflow} text(s) don't fit even at the smallest size.`)
-      if (rp.badCodes) found.push(`${rp.badCodes} QR / barcode(s) could not be made.`)
-      for (const [k, v] of Object.entries(rp.empty)) found.push(`“${k}” is empty in ${v} record(s).`)
-      if (found.length === 0) flash(`All ${r.records} record(s) are fine — ${r.pages} page(s).`)
-      else setFindings([...found, ...rp.samples])
+      const r = await invoke<{ records: number; report: VdpReport }>('vdp_check', { job: vdpJob })
+      const found = vdpFindings(r.report)
+      if (found.length === 0) flash(`All ${r.records} record(s) are fine.`)
+      else setFindings(found)
     } catch (e) {
       flash(String(e))
     }
   }
+  const vdpSaveJob = async () => {
+    const p = await save({ defaultPath: 'job.svdp', filters: [{ name: 'VDP job', extensions: ['svdp'] }] })
+    if (!p) return
+    try {
+      const d = vdpJob.data
+      const nextStart = d.start + d.step * (d.end != null ? Math.floor((d.end - d.start) / (d.step || 1)) + 1 : d.count)
+      await invoke('vdp_save_job', { path: p, json: JSON.stringify({ app: 'Vprint', version: 2, nextStart, job: vdpJob }, null, 1) })
+      flash(`Saved the job → ${p}`)
+    } catch (e) {
+      flash(String(e))
+    }
+  }
+  const vdpOpenJob = async () => {
+    const p = await open({ multiple: false, filters: [{ name: 'VDP job', extensions: ['svdp'] }] })
+    if (typeof p !== 'string') return
+    try {
+      const f = JSON.parse(await invoke<string>('vdp_open_job', { path: p })) as { job?: Partial<VdpJob> }
+      if (!f.job) throw new Error('This is not a Vprint VDP job file.')
+      const job: VdpJob = { ...VDP_DEFAULT, ...f.job, data: { ...VDP_DEFAULT.data, ...f.job.data }, sheet: { ...VDP_DEFAULT.sheet, ...f.job.sheet } }
+      const miss: string[] = []
+      if (job.data.kind === 'csv' && job.data.path) {
+        try { await vdpLoadData(job.data.path, job.data.sheet) } catch { miss.push('the data file') }
+      }
+      if (job.imageDir) setVdpPhotos(await invoke<number>('vdp_photos', { dir: job.imageDir }).catch(() => 0))
+      setVdpJob(job)
+      setVdpSel(null)
+      setVdpRec(1)
+      flash(miss.length ? `Job opened — but ${miss.join(' and ')} could not be found. Choose it again.` : `Job opened ← ${p}`)
+    } catch (e) {
+      flash(String(e))
+    }
+  }
+
+  /* VDP: drag / resize / nudge the fields on the design */
+  const vdpDrag = useRef<{ mode: 'move' | 'size'; side: 'front' | 'back'; i: number; sx: number; sy: number; f0: { x: number; y: number; w: number; h: number } } | null>(null)
+  const r1 = (v: number) => Math.round(v * 10) / 10
+  const vdpPatch = (side: 'front' | 'back', i: number, p: Record<string, number | boolean>) =>
+    setVdpJob((j) => ({ ...j, [side]: j[side].map((f, k) => (k === i ? { ...f, ...p } : f)) }))
+  const vdpDown = (e: React.PointerEvent, side: 'front' | 'back', i: number, mode: 'move' | 'size') => {
+    e.stopPropagation()
+    e.preventDefault()
+    setVdpSide(side)
+    setVdpSel(i)
+    const f = vdpJob[side][i]
+    if (f.locked) return
+    vdpDrag.current = { mode, side, i, sx: e.clientX, sy: e.clientY, f0: { x: f.x, y: f.y, w: f.w, h: f.h } }
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  }
+  const vdpMove = (e: React.PointerEvent) => {
+    const d = vdpDrag.current
+    if (!d) return
+    const k = scale * PT_PER_MM
+    const dx = (e.clientX - d.sx) / k
+    const dy = (e.clientY - d.sy) / k
+    if (d.mode === 'size') return vdpPatch(d.side, d.i, { w: r1(Math.max(2, d.f0.w + dx)), h: r1(Math.max(2, d.f0.h + dy)), manualSize: true })
+    let x = d.f0.x + dx
+    let y = d.f0.y + dy
+    if (!e.ctrlKey) {
+      // snap to the page centre / edges and to the other fields (6 px reach)
+      const thr = 6 / k
+      const others = vdpJob[d.side].filter((_, n) => n !== d.i)
+      const tx = [0, vdpJob.pageWMm / 2, vdpJob.pageWMm, ...others.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])]
+      const ty = [0, vdpJob.pageHMm / 2, vdpJob.pageHMm, ...others.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])]
+      const pull = (lo: number, size: number, targets: number[]) => {
+        let best: number | null = null
+        for (const l of [lo, lo + size / 2, lo + size]) for (const t of targets) if (Math.abs(t - l) <= thr && (best == null || Math.abs(t - l) < Math.abs(best))) best = t - l
+        return best ?? 0
+      }
+      x += pull(x, d.f0.w, tx)
+      y += pull(y, d.f0.h, ty)
+    }
+    vdpPatch(d.side, d.i, { x: r1(x), y: r1(y) })
+  }
+  const vdpUp = () => { vdpDrag.current = null }
+  useEffect(() => {
+    if (!a.vdp || vdpSel == null) return
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return
+      const s = e.ctrlKey ? 0.1 : e.shiftKey ? 10 : 1
+      const v: Record<string, [number, number]> = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }
+      const m = v[e.key]
+      if (!m) return
+      e.preventDefault()
+      setVdpJob((j) => ({ ...j, [vdpSide]: j[vdpSide].map((f, k) => (k === vdpSel && !f.locked ? { ...f, x: r1(f.x + m[0]), y: r1(f.y + m[1]) } : f)) }))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [a.vdp, vdpSel, vdpSide])
 
   const flash = (text: string) => {
     setNote({ text, at: Date.now() })
@@ -774,8 +889,9 @@ export default function NUpTool() {
         return
       }
       if (a.vdp) {
-        const r = await invoke<{ records: number; pages: number }>('vdp_export', { job: vdpJob, outputPath: out })
-        flash(`Saved ${r.records} record(s) · ${r.pages} page(s) → ${out}`)
+        const r = await invoke<{ records: number; pages: number; report: VdpReport }>('vdp_export', { job: vdpJob, outputPath: out })
+        const warn = vdpFindings(r.report).filter((x) => !x.startsWith('   ')).length
+        flash(`Saved ${r.records} record(s) · ${r.pages} page(s) → ${out}` + (warn ? `  ·  ${warn} warning(s) — press “Check all records”` : ''))
         return
       }
       if (a.sidebind) {
@@ -901,6 +1017,18 @@ export default function NUpTool() {
             </div>
           )
         })}
+        {a.vdp && !vdpJob.sheet.on && sh.pages[0] && sh.pages[0].rot === 0 && (() => {
+          const p0 = sh.pages[0]
+          const side: 'front' | 'back' = vdpJob.duplex && p0.page % 2 === 0 ? 'back' : 'front'
+          return vdpJob[side].map((f, i) => (
+            <div key={`${side}${i}`} className={`vdpbox${vdpSide === side && vdpSel === i ? ' sel' : ''}${f.locked ? ' locked' : ''}`}
+              title={`${f.name || f.kind}${f.locked ? ' (locked)' : ''}`}
+              style={{ left: (p0.x + f.x * PT_PER_MM) * scale, top: (p0.y + f.y * PT_PER_MM) * scale, width: f.w * PT_PER_MM * scale, height: f.h * PT_PER_MM * scale }}
+              onPointerDown={(e) => vdpDown(e, side, i, 'move')} onPointerMove={vdpMove} onPointerUp={vdpUp}>
+              {vdpSide === side && vdpSel === i && !f.locked && <span className="grip" onPointerDown={(e) => vdpDown(e, side, i, 'size')} onPointerMove={vdpMove} onPointerUp={vdpUp} />}
+            </div>
+          ))
+        })()}
         {sh.marks.length > 0 && (
           <svg style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', overflow: 'visible' }} width={sh.sheetWidthPt * scale} height={sh.sheetHeightPt * scale}>
             <g transform={`translate(${sh.shift[0] * scale} ${sh.shift[1] * scale}) rotate(${sh.shift[2]} ${(sh.sheetWidthPt / 2) * scale} ${(sh.sheetHeightPt / 2) * scale})`}>
@@ -1164,7 +1292,9 @@ export default function NUpTool() {
           {a.vdp && (
             <Card title="VDP — Variable Data Printing" help="One record per page. Numbering or a data file, with live QR, barcode and text.">
               <VdpPanel job={vdpJob} setJob={(f) => setVdpJob(f)} rec={vdpRec} setRec={setVdpRec} total={vdpTotal} cols={vdpCols} csvRows={vdpRows}
-                onCsv={vdpPickCsv} onTemplate={vdpPickTemplate} onCheck={vdpCheck} unit={unit} U={U} M={M} step={step} />
+                sheets={vdpSheets} fonts={vdpFonts} photoCount={vdpPhotos} side={vdpSide} setSide={setVdpSide} sel={vdpSel} setSel={setVdpSel}
+                onCsv={vdpPickCsv} onSheet={vdpSetSheet} onTemplate={vdpPickTemplate} onPhotos={vdpPickPhotos} onFontFile={vdpFontFile}
+                onCheck={vdpCheck} onSave={vdpSaveJob} onOpen={vdpOpenJob} unit={unit} U={U} M={M} step={step} />
             </Card>
           )}
           {a.sidebind && (
