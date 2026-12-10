@@ -471,5 +471,5 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .unwrap_or_else(|e| panic!("error while running UniKit: {e}"));
+        .unwrap_or_else(|e| panic!("error while running Vprint: {e}"));
 }

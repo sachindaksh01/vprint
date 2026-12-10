@@ -1,10 +1,10 @@
-# UniKit
+# Vprint
 
 A fast, offline, open-source desktop suite of everyday tools for **Windows, macOS and Linux**.
 Tools are grouped into **categories**. The **PDF** category comes first (with a focus on print workflows);
 other categories follow later.
 
-> Status: early setup. No tools are implemented yet. "UniKit" is a working name.
+> Status: in development. The final product name is **Vprint** (the Rust crates keep the internal `unikit-*` names).
 
 ## Stack
 Rust core · Tauri v2 desktop shell · React + TypeScript + Tailwind CSS UI ·

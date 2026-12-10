@@ -65,7 +65,7 @@ export function GlobalDialog(props: {
   const f = props.unit === 'cm' ? 10 : props.unit === 'in' ? 25.4 : props.unit === 'pt' ? 25.4 / 72 : 1
   const set = (p: Partial<GlobalCfg>) => props.onCfg({ ...cfg, ...p })
   const chk = (k: keyof Checks, label: string, sub?: string, built = true) => (
-    <Row label={label} sub={built ? sub : 'UniKit can’t check this yet'}>
+    <Row label={label} sub={built ? sub : 'Vprint can’t check this yet'}>
       <Switch on={cfg.checks[k]} onChange={(v) => set({ checks: { ...cfg.checks, [k]: v } })} label={label} />
     </Row>
   )

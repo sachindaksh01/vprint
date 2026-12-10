@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "UniKit",
+  "productName": "Vprint",
   "version": "0.1.0",
-  "identifier": "dev.unikit.app",
+  "identifier": "dev.vprint.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "UniKit",
+        "title": "Vprint",
         "width": 1100,
         "height": 720,
         "resizable": true,

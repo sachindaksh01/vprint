@@ -327,7 +327,7 @@ function Editor(props: { m: Mark; unit: Unit; onChange: (m: Mark) => void }) {
         </>
       )
     default:
-      return <div className="hint" style={{ padding: 12 }}>{kindOf(m.kind).title} aren't built in UniKit yet — this mark is kept in the list but nothing is drawn.</div>
+      return <div className="hint" style={{ padding: 12 }}>{kindOf(m.kind).title} aren't built in Vprint yet — this mark is kept in the list but nothing is drawn.</div>
   }
 }
 
@@ -384,7 +384,7 @@ export function MarksDialog(props: {
                               className="di"
                               onClick={() => {
                                 setMenu(null)
-                                if (!k.built) return props.note(`${k.title} aren't built in UniKit yet.`)
+                                if (!k.built) return props.note(`${k.title} aren't built in Vprint yet.`)
                                 change([...marks, newMark(k.id)])
                                 setSel(marks.length)
                               }}

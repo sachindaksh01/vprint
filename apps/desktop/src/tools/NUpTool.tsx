@@ -248,8 +248,8 @@ const MENUS: Record<string, [string, string, string][]> = {
   File: [['Open PDF…', 'open', 'Ctrl+O'], ['Close file', 'close', 'Ctrl+W'], ['Export PDF…', 'export', 'Ctrl+E'], ['Batch…', 'batch', ''], ['Hot folders…', 'hot', ''], ['Exit', 'exit', '']],
   Edit: [['Preferences…', 'prefs', ''], ['Theme', 'theme', '']],
   Presets: [['Presets…', 'presets', ''], ['Save current settings…', 'presets', '']],
-  About: [['About PrintJi', 'about', ''], ['Check for Updates', 'upd', ''], ['License Information', 'lic', '']],
-  Help: [['How to use PrintJi', 'how', 'F1'], ['Step-by-step guides', 'guides', ''], ['Report a problem…', 'report', '']],
+  About: [['About Vprint', 'about', ''], ['Check for Updates', 'upd', ''], ['License Information', 'lic', '']],
+  Help: [['How to use Vprint', 'how', 'F1'], ['Step-by-step guides', 'guides', ''], ['Report a problem…', 'report', '']],
 }
 const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets'])
 
@@ -274,7 +274,7 @@ const DOCK: [string, string, string][] = [
   ['PDF Tools', 'pdf', 'PDF Tools — merge, backs, repeats, splits'],
   ['Shrink', 'shrink', 'Shrink PDF'],
   ['Editor', 'edit', 'PDF Editor — text, whiteout, boxes, images, watermark'],
-  ['Chat', 'chat', 'PrintJi Chat — message and send files between this shop\'s PCs'],
+  ['Chat', 'chat', 'Vprint Chat — message and send files between this shop\'s PCs'],
 ]
 
 function DockIcon({ k }: { k: string }) {
@@ -783,7 +783,7 @@ export default function NUpTool() {
     <div className="pj">
       <div className="titlebar" data-tauri-drag-region>
         <svg className="logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#f26b1d" /><path d="M7 15c1-5 4-8 9-8-1 5-4 8-9 8z" fill="#fff" /></svg>
-        <span className="brand">PrintJi</span>
+        <span className="brand">Vprint</span>
         {(Object.keys(MENUS) as string[]).map((m) => (
           <div key={m} style={{ position: 'relative' }}>
             <button className={`menu${menu === m ? ' hot' : ''}`} onClick={() => setMenu(menu === m ? null : m)} onMouseEnter={() => menu && setMenu(m)}>{m}</button>
@@ -811,7 +811,7 @@ export default function NUpTool() {
           </div>
         ))}
         <div className="spacer" data-tauri-drag-region />
-        <button className="help" title="How to use PrintJi" style={{ width: 22, height: 22 }}>?</button>
+        <button className="help" title="How to use Vprint" style={{ width: 22, height: 22 }}>?</button>
         <button className="menu" style={{ marginLeft: 10 }} onClick={() => setDialog({ marks: 0 })}>{a.marks.filter((m) => m.on).length > 0 ? `Marks · ${a.marks.filter((m) => m.on).length} on` : 'Marks'} ▾</button>
         <button className="menu" title="Rules for every module — resize pages, page numbers, export names, die-cutter marks" onClick={() => setDialog('global')}>Global settings ▾</button>
         <div className="navyseg" title="Units">
@@ -897,7 +897,7 @@ export default function NUpTool() {
                 else if (k === 'gang') setA((p) => ({ ...p, gang: true, booklet: false, cutStack: false, sidebind: false, dutch: false }))
                 else if (k === 'side') setA((p) => ({ ...p, sidebind: true, gang: false, booklet: false, cutStack: false, dutch: false }))
                 else if (k === 'dutch') setA((p) => ({ ...p, dutch: true, sidebind: false, gang: false, booklet: false, cutStack: false }))
-                else flash(`${label} isn't built in UniKit yet.`)
+                else flash(`${label} isn't built in Vprint yet.`)
               }}
             >
               <DockIcon k={k} />
