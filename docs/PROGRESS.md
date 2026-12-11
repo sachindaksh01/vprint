@@ -22,7 +22,7 @@ binary/source for reference (`docs/recovered-printji/`).
 | 5 | Dutch Cut | ⬜ not started |
 | 6 | Gang Up | ⬜ not started (bin-packing — harder, own module) |
 | 7 | Plate | ⬜ not started |
-| 8 | Press Check | ⬜ not started (Python reference recovered: `press_cli.py`) |
+| 8 | Press Check | ✅ done — `press.rs` reads colour, black, pictures, fonts, bleed, ink weight; repairs: black text → K, mirrored bleed (RGB→CMYK needs the press ICC profile, not built) |
 | 9 | VDP | ⬜ not started |
 | 10 | Dieline | ⬜ not started |
 | 11 | AI Fix | ⬜ not started (Python reference recovered: `aifix_engine.py`) |

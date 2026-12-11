@@ -17,6 +17,25 @@ fn build_registry() -> Registry {
 }
 
 /// Called by the UI to build its category list.
+/// Press Check: reads a PDF the way a RIP would and says what is not press-ready.
+#[tauri::command]
+async fn press_check(path: String, tac: f64) -> Result<unikit_pdf::impose::press::Report, String> {
+    tauri::async_runtime::spawn_blocking(move || unikit_pdf::impose::press::analyse(std::path::Path::new(&path), tac).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Press Check repairs (black text on K, mirrored bleed) — written to a new file, never over the original.
+#[tauri::command]
+async fn press_fix(path: String, output_path: String, opts: unikit_pdf::impose::press::FixOpts) -> Result<unikit_pdf::impose::press::FixOutcome, String> {
+    if path == output_path {
+        return Err("Save the repaired file under a new name — the original is never overwritten.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || unikit_pdf::impose::press::fix(std::path::Path::new(&path), std::path::Path::new(&output_path), &opts).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Opens a GitHub page in the user's browser (used by About › Check for Updates and Help › Report a problem).
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
@@ -665,6 +684,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             list_categories,
+            press_check,
+            press_fix,
             open_url,
             impose_nup,
             inspect_pdf,

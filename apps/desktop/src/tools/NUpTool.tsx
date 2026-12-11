@@ -9,6 +9,7 @@ import { CustomizeDialog, keyLabel, useCommands, useKeyVersion } from '../keys'
 import { AboutDialog, HelpDialog, LicenseDialog, UpdateDialog, autoCheckOn, checkForUpdate, markChecked, openReport } from '../about'
 import { VdpPanel, VDP_DEFAULT, vdpFindings, type VdpJob, type VdpReport } from '../VdpPanel'
 import { PdfToolsView } from '../PdfToolsView'
+import { PressCheckView } from '../PressCheckView'
 import { EditorView } from '../EditorView'
 import { PlatePanel, PLATE_DEFAULT, newPlateDesign, plateJob, type PlateCatalog, type PlateDesign, type PlateState } from '../PlatePanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
@@ -40,6 +41,7 @@ interface Args {
   vdp: boolean
   pdf: boolean
   editor: boolean
+  check: boolean
   plate: boolean
   dutch: boolean
   gangBackRotate: boolean
@@ -116,6 +118,7 @@ const DEFAULTS: Args = {
   vdp: false,
   pdf: false,
   editor: false,
+  check: false,
   plate: false,
   dutch: false,
   gangBackRotate: false,
@@ -277,7 +280,7 @@ const MENUS: Record<string, [string, string, string][]> = {
 }
 const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets', 'customize', 'about', 'upd', 'lic', 'how', 'guides', 'report'])
 const CMD_OF: Record<string, string> = { open: 'file.open', close: 'file.close', export: 'file.export', presets: 'file.presets', customize: 'file.customize', exit: 'file.exit', how: 'help.how' }
-const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor' }
+const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor', check: 'check' }
 const MODES = Object.values(FLAG)
 
 const STEP_KINDS = ['Pages to use', 'Cut size and bleed', 'Scale', 'Same size for every page', 'Turn pages', 'Copies by pattern', 'Common back or front', 'Reorder in groups', 'Cut sheets back into pages']
@@ -1250,7 +1253,8 @@ export default function NUpTool() {
 
       {a.pdf && <PdfToolsView flash={flash} />}
       {a.editor && <EditorView flash={flash} />}
-      <div className="main" style={a.pdf || a.editor ? { display: 'none' } : undefined}>
+      {a.check && <PressCheckView flash={flash} />}
+      <div className="main" style={a.pdf || a.editor || a.check ? { display: 'none' } : undefined}>
         <div className="left">
           {!own && <Card title="Sheet" help="The paper the pages are printed on.">
             <select
