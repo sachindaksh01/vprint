@@ -3,6 +3,7 @@
 // (crates/unikit-diecut); this file only asks for it and draws it.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCommands } from '../keys'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { Card, Check, Num, Seg } from '../ui'
@@ -361,6 +362,23 @@ export function DieCutView(props: { flash: (t: string) => void; unit: Unit }) {
       </div>
     </div>
   )
+
+  const canExport = !busy && !!d && !genErr
+  const exportAs = (f: 'pdf' | 'svg' | 'dxf') => {
+    if (mode === 'gang') { if (!busy && gOut?.plan.placed) void gangExport(f) } else if (mode === 'editor' && canExport) void doExport(f)
+  }
+  useCommands({
+    'die.templates': () => setMode('library'),
+    'die.gangSheet': () => setMode('gang'),
+    'die.exportPdf': () => exportAs('pdf'),
+    'die.exportSvg': () => exportAs('svg'),
+    'die.exportDxf': () => exportAs('dxf'),
+    'die.addGang': () => { if (mode === 'editor' && d && !genErr) addToGang() },
+    'die.view3d': () => { if (mode === 'editor') setView3d((v) => !v) },
+    'die.save': () => { if (mode === 'editor' && d) void saveProject() },
+    'die.open': () => { void openProject() },
+    'die.reset': () => { if (mode === 'editor' && cur) setValues({ ...cur.start }) },
+  }, 1)
 
   if (mode === 'library') {
     return (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCommands } from '../keys'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
@@ -8,7 +9,7 @@ import { Card, Check, Expander, Num, Seg } from '../ui'
 import './curves.css'
 import {
   DEFAULT_OPTIONS, DEFAULT_SPEC, FORMATS, GROUPS, MODES, PROFILES, STATUS_LABEL, STATUS_TONE,
-  type Comparison, type Format, type Options, type PageCompare, type Profile, type Report, type RunOut, type Spec, type Tools,
+  type Comparison, type Format, type Mode, type Options, type PageCompare, type Profile, type Report, type RunOut, type Spec, type Tools,
 } from './types'
 
 /* ───────── pdf.js pages ───────── */
@@ -484,6 +485,16 @@ export function CurvesView(props: { flash: (t: string) => void }) {
   const tabBody: Record<Tab, React.ReactNode> = {
     analysis: analysisTab, font: fontTab, text: textTab, object: objectTab, image: imageTab, color: colorTab, processing: processingTab, export: exportTab,
   }
+
+  const modeKeys: Mode[] = ['preserve', 'outline', 'corel', 'visual']
+  useCommands({
+    'curves.add': () => { void add() },
+    'curves.process': () => { if (jobs.some((j) => j.report) && !running) void runAll(false) },
+    'curves.export': () => { if (jobs.some((j) => j.report) && !running && spec.formats.length && !blocked) void runAll(true) },
+    'curves.cancel': () => { if (running) cancel() },
+    ...Object.fromEntries(modeKeys.map((m, i) => [`curves.mode${i + 1}`, () => setO('mode', m)])),
+    'curves.compare': () => setView(view === 'side' ? 'original' : 'side'),
+  }, 1)
 
   /* ───────── layout ───────── */
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useCommands } from './keys'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { Card, Check, Expander, Num } from './ui'
@@ -80,6 +81,11 @@ export function PressCheckView(props: { flash: (t: string) => void }) {
   }
 
   const worstDpi = (p: Facts) => (p.images.length ? Math.min(...p.images.map((i) => i.dpi)) : 0)
+
+  useCommands({
+    'check.open': () => { void pick() },
+    'check.repair': () => { if (!busy && report && willFix) void repair() },
+  }, 1)
 
   return (
     <div className="main pdftools">

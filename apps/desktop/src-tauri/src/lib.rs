@@ -1,5 +1,6 @@
 mod curves;
 mod editor;
+mod update;
 
 use serde::{Deserialize, Serialize};
 use unikit_core::{Category, Registry};
@@ -123,8 +124,9 @@ fn diecut_project_open(path: String) -> Result<unikit_diecut::project::Project, 
 /// Opens a GitHub page in the user's browser (used by About › Check for Updates and Help › Report a problem).
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
-    if !url.starts_with("https://github.com/") {
-        return Err("Only GitHub links can be opened from here.".into());
+    // only the project's own pages and the homes of the parts it is built on
+    if !["https://github.com/", "https://pdfium.googlesource.com/"].iter().any(|p| url.starts_with(p)) {
+        return Err("That link cannot be opened from here.".into());
     }
     #[cfg(windows)]
     let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
@@ -786,6 +788,8 @@ pub fn run() {
             diecut_project_open,
             diecut_save_png,
             open_url,
+            update::update_download,
+            update::update_install,
             impose_nup,
             inspect_pdf,
             gang_merge,

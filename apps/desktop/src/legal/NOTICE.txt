@@ -1,5 +1,5 @@
-UniKit
-Copyright 2026 The UniKit contributors
+Vprint (source repository: UniKit)
+Copyright 2026 The Vprint contributors
 
 This product is licensed under the Apache License, Version 2.0.
-Third-party components and their licences are listed in THIRD_PARTY_NOTICES.md.
+Third-party components and their licences are listed in THIRD_PARTY_NOTICES.

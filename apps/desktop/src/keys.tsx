@@ -3,13 +3,18 @@ import './keys.css'
 
 /* ───────── commands every module can offer; each has default shortcuts the user can change ───────── */
 
-export interface Cmd { id: string; label: string; cat: string; def: string[]; tip?: string }
+/** `scope` = the tool the command belongs to; commands of different tools may share a key. */
+export interface Cmd { id: string; label: string; cat: string; def: string[]; tip?: string; scope?: string }
 
-const MODULES: [string, string][] = [
-  ['nup', 'N-up'], ['cut', 'Cut stack'], ['book', 'Booklet'], ['side', 'Side Binding'], ['dutch', 'Dutch cut'], ['gang', 'Gang up'], ['plate', 'Plate'],
-  ['check', 'Press Check'], ['vdp', 'VDP'], ['die', 'Die Cut Studio'], ['curves', 'Curves'], ['est', 'Estimate'],
-  ['pdf', 'PDF Tools'], ['edit', 'Editor'],
+/** tool key, name, default "go to" shortcut */
+export const MODULES: [string, string, string][] = [
+  ['nup', 'N-up', 'Alt+N'], ['cut', 'Cut stack', 'Alt+K'], ['book', 'Booklet', 'Alt+B'], ['side', 'Side Binding', 'Alt+I'], ['dutch', 'Dutch cut', 'Alt+D'],
+  ['gang', 'Gang up', 'Alt+G'], ['plate', 'Plate', 'Alt+L'], ['check', 'Press Check', 'Alt+P'], ['vdp', 'VDP', 'Alt+V'], ['die', 'Die Cut Studio', 'Alt+X'],
+  ['curves', 'Curves', 'Alt+C'], ['est', 'Estimate', ''], ['pdf', 'PDF Tools', 'Alt+T'], ['edit', 'Editor', 'Alt+E'],
 ]
+
+const T = (scope: string, cat: string, list: [string, string, string[], string?][]): Cmd[] =>
+  list.map(([id, label, def, tip]) => ({ id, label, cat, def, tip, scope }))
 
 export const CMDS: Cmd[] = [
   { id: 'file.open', label: 'Open PDF…', cat: 'File', def: ['Ctrl+O'] },
@@ -26,39 +31,86 @@ export const CMDS: Cmd[] = [
   { id: 'view.nextPage', label: 'Next page / sheet', cat: 'View', def: ['PageDown'] },
   { id: 'view.prevPage', label: 'Previous page / sheet', cat: 'View', def: ['PageUp'] },
 
-  { id: 'tool.pick', label: 'Pick tool', cat: 'Editor tools', def: ['V'] },
-  { id: 'tool.edit', label: 'Edit text tool', cat: 'Editor tools', def: ['T'] },
-  { id: 'tool.lasso', label: 'Freehand Pick tool', cat: 'Editor tools', def: ['L'] },
-  { id: 'tool.free', label: 'Free Transform tool', cat: 'Editor tools', def: ['F'] },
-  { id: 'tool.hand', label: 'Hand tool', cat: 'Editor tools', def: ['H'] },
-  { id: 'tool.zoom', label: 'Zoom tool', cat: 'Editor tools', def: ['Z'], tip: 'Click the page to zoom in, Shift+click to zoom out.' },
-  { id: 'tool.addText', label: 'Add text', cat: 'Editor tools', def: ['Shift+T'] },
-  { id: 'tool.addImage', label: 'Add image…', cat: 'Editor tools', def: ['Shift+I'] },
-  { id: 'tool.link', label: 'Add link', cat: 'Editor tools', def: [] },
+  { id: 'tool.pick', label: 'Pick tool', cat: 'Editor tools', scope: 'edit', def: ['V'] },
+  { id: 'tool.edit', label: 'Edit text tool', cat: 'Editor tools', scope: 'edit', def: ['T'] },
+  { id: 'tool.lasso', label: 'Freehand Pick tool', cat: 'Editor tools', scope: 'edit', def: ['L'] },
+  { id: 'tool.free', label: 'Free Transform tool', cat: 'Editor tools', scope: 'edit', def: ['F'] },
+  { id: 'tool.hand', label: 'Hand tool', cat: 'Editor tools', scope: 'edit', def: ['H'] },
+  { id: 'tool.zoom', label: 'Zoom tool', cat: 'Editor tools', scope: 'edit', def: ['Z'], tip: 'Click the page to zoom in, Shift+click to zoom out.' },
+  { id: 'tool.addText', label: 'Add text', cat: 'Editor tools', scope: 'edit', def: ['Shift+T'] },
+  { id: 'tool.addImage', label: 'Add image…', cat: 'Editor tools', scope: 'edit', def: ['Shift+I'] },
+  { id: 'tool.link', label: 'Add link', cat: 'Editor tools', scope: 'edit', def: [] },
 
-  { id: 'editor.save', label: 'Save as…', cat: 'Editor', def: ['Ctrl+S'] },
-  { id: 'editor.undo', label: 'Undo', cat: 'Editor', def: ['Ctrl+Z'] },
-  { id: 'editor.redo', label: 'Redo', cat: 'Editor', def: ['Ctrl+Y', 'Ctrl+Shift+Z'] },
-  { id: 'editor.selectAll', label: 'Select all', cat: 'Editor', def: ['Ctrl+A'] },
-  { id: 'editor.deselect', label: 'Deselect', cat: 'Editor', def: [] },
-  { id: 'editor.duplicate', label: 'Duplicate', cat: 'Editor', def: ['Ctrl+D'] },
-  { id: 'editor.copy', label: 'Copy', cat: 'Editor', def: ['Ctrl+C'] },
-  { id: 'editor.paste', label: 'Paste', cat: 'Editor', def: ['Ctrl+V'] },
-  { id: 'editor.delete', label: 'Delete', cat: 'Editor', def: ['Delete', 'Backspace'] },
-  { id: 'editor.flipH', label: 'Flip left–right', cat: 'Editor', def: [] },
-  { id: 'editor.flipV', label: 'Flip top–bottom', cat: 'Editor', def: [] },
-  { id: 'editor.rotate90', label: 'Rotate 90° clockwise', cat: 'Editor', def: ['Ctrl+R'] },
-  { id: 'editor.ungroup', label: 'Ungroup artwork', cat: 'Editor', def: ['Ctrl+U'] },
-  { id: 'editor.organize', label: 'Organize pages', cat: 'Editor', def: [] },
-  { id: 'editor.snap', label: 'Snap to objects on/off', cat: 'Editor', def: ['Alt+Z'] },
-  { id: 'editor.grid', label: 'Snap to grid on/off', cat: 'Editor', def: [] },
-  { id: 'editor.mirrorH', label: 'Mirror copy to the right', cat: 'Editor', def: [] },
-  { id: 'editor.mirrorV', label: 'Mirror copy below', cat: 'Editor', def: [] },
+  { id: 'editor.save', label: 'Save as…', cat: 'Editor', scope: 'edit', def: ['Ctrl+S'] },
+  { id: 'editor.undo', label: 'Undo', cat: 'Editor', scope: 'edit', def: ['Ctrl+Z'] },
+  { id: 'editor.redo', label: 'Redo', cat: 'Editor', scope: 'edit', def: ['Ctrl+Y', 'Ctrl+Shift+Z'] },
+  { id: 'editor.selectAll', label: 'Select all', cat: 'Editor', scope: 'edit', def: ['Ctrl+A'] },
+  { id: 'editor.deselect', label: 'Deselect', cat: 'Editor', scope: 'edit', def: [] },
+  { id: 'editor.duplicate', label: 'Duplicate', cat: 'Editor', scope: 'edit', def: ['Ctrl+D'] },
+  { id: 'editor.copy', label: 'Copy', cat: 'Editor', scope: 'edit', def: ['Ctrl+C'] },
+  { id: 'editor.paste', label: 'Paste', cat: 'Editor', scope: 'edit', def: ['Ctrl+V'] },
+  { id: 'editor.delete', label: 'Delete', cat: 'Editor', scope: 'edit', def: ['Delete', 'Backspace'] },
+  { id: 'editor.flipH', label: 'Flip left–right', cat: 'Editor', scope: 'edit', def: [] },
+  { id: 'editor.flipV', label: 'Flip top–bottom', cat: 'Editor', scope: 'edit', def: [] },
+  { id: 'editor.rotate90', label: 'Rotate 90° clockwise', cat: 'Editor', scope: 'edit', def: ['Ctrl+R'] },
+  { id: 'editor.ungroup', label: 'Ungroup artwork', cat: 'Editor', scope: 'edit', def: ['Ctrl+U'] },
+  { id: 'editor.organize', label: 'Organize pages', cat: 'Editor', scope: 'edit', def: [] },
+  { id: 'editor.snap', label: 'Snap to objects on/off', cat: 'Editor', scope: 'edit', def: ['Alt+Z'] },
+  { id: 'editor.grid', label: 'Snap to grid on/off', cat: 'Editor', scope: 'edit', def: [] },
+  { id: 'editor.mirrorH', label: 'Mirror copy to the right', cat: 'Editor', scope: 'edit', def: [] },
+  { id: 'editor.mirrorV', label: 'Mirror copy below', cat: 'Editor', scope: 'edit', def: [] },
 
-  ...MODULES.map(([k, n]): Cmd => ({ id: `module.${k}`, label: `Go to ${n}`, cat: 'Modules', def: [] })),
+  ...T('nup', 'N-up & layouts', [
+    ['nup.fill', 'Fill sheet — best fit', ['Ctrl+Enter'], 'Fits as many copies on the sheet as possible (N-up, Cut stack, Side Binding, VDP).'],
+    ['nup.viewAll', 'Show all sheets / one sheet', ['Ctrl+Shift+A']],
+    ['nup.addStep', 'Add a page step…', ['Ctrl+Shift+P']],
+    ['nup.addDesign', 'Add design (Gang up)…', ['Ctrl+Shift+O']],
+    ['nup.marks', 'Edit marks…', ['Ctrl+M']],
+    ['nup.global', 'Global settings', ['Ctrl+,']],
+  ]),
+  ...T('pdf', 'PDF Tools', [
+    ['pdf.add', 'Add PDF files…', ['Ctrl+O']],
+    ['pdf.run', 'Make the PDF', ['Ctrl+Enter', 'Ctrl+E']],
+    ['pdf.clear', 'Remove all files', ['Ctrl+Shift+Delete']],
+  ]),
+  ...T('check', 'Press Check', [
+    ['check.open', 'Open PDF to check…', ['Ctrl+O']],
+    ['check.repair', 'Save repaired copy…', ['Ctrl+Enter', 'Ctrl+S']],
+  ]),
+  ...T('die', 'Die Cut Studio', [
+    ['die.templates', 'Templates', ['Ctrl+T']],
+    ['die.gangSheet', 'Gang sheet', ['Ctrl+G']],
+    ['die.exportPdf', 'Export PDF (1:1)', ['Ctrl+E', 'Ctrl+Enter']],
+    ['die.exportSvg', 'Export SVG', ['Ctrl+Shift+E']],
+    ['die.exportDxf', 'Export DXF', ['Ctrl+Shift+D']],
+    ['die.addGang', 'Add to gang sheet', ['Ctrl+Shift+G']],
+    ['die.view3d', '2D dieline / 3D fold', ['Ctrl+3']],
+    ['die.save', 'Save project…', ['Ctrl+S']],
+    ['die.open', 'Open project…', ['Ctrl+O']],
+    ['die.reset', 'Reset sizes', ['Ctrl+Shift+R']],
+  ]),
+  ...T('curves', 'Curves', [
+    ['curves.add', 'Add PDF…', ['Ctrl+O']],
+    ['curves.process', 'Process this file and preview', ['Ctrl+Enter']],
+    ['curves.export', 'Export the chosen formats', ['Ctrl+E']],
+    ['curves.cancel', 'Cancel the running job', ['Ctrl+.']],
+    ['curves.mode1', 'Mode: Preserve original', ['Alt+1']],
+    ['curves.mode2', 'Mode: Outline all text', ['Alt+2']],
+    ['curves.mode3', 'Mode: Corel compatibility', ['Alt+3']],
+    ['curves.mode4', 'Mode: Visual master', ['Alt+4']],
+    ['curves.compare', 'Original / result side by side', ['Ctrl+Shift+C']],
+  ]),
+
+  ...MODULES.map(([k, n, key]): Cmd => ({ id: `module.${k}`, label: `Go to ${n}`, cat: 'Go to tool', def: key ? [key] : [] })),
 
   { id: 'help.how', label: 'How to use Vprint', cat: 'Help', def: ['F1'] },
+  { id: 'help.guide', label: 'Step-by-step guide for this tool', cat: 'Help', def: ['Shift+F1'] },
+  { id: 'help.keys', label: 'Keyboard shortcuts', cat: 'Help', def: ['Ctrl+/'] },
+  { id: 'help.about', label: 'About Vprint', cat: 'Help', def: [] },
+  { id: 'help.updates', label: 'Check for updates', cat: 'Help', def: [] },
 ]
+/** commands of one tool, for the help pages */
+export const cmdsOf = (scope: string) => CMDS.filter((c) => c.scope === scope)
 export const CATS = [...new Set(CMDS.map((c) => c.cat))]
 const byId = new Map(CMDS.map((c) => [c.id, c]))
 
@@ -94,10 +146,15 @@ export function comboOf(e: KeyboardEvent): string | null {
   if (e.shiftKey && (!single || /[A-Z0-9]/.test(k))) m.push('Shift')
   return [...m, k].join('+')
 }
+const overlap = (a?: string, b?: string) => !a || !b || a === b
+/** the command that already uses `combo` where `except` would also be active (another tool's command is no clash) */
 export const owner = (combo: string, except?: string): Cmd | null => {
-  for (const c of CMDS) if (c.id !== except && keysOf(c.id).includes(combo)) return c
+  const sc = except ? byId.get(except)?.scope : undefined
+  for (const c of CMDS) if (c.id !== except && overlap(c.scope, sc) && keysOf(c.id).includes(combo)) return c
   return null
 }
+/** every command using `combo`, tool commands first so they win over the general ones */
+const ownersOf = (combo: string): Cmd[] => CMDS.filter((c) => keysOf(c.id).includes(combo)).sort((a, b) => Number(!a.scope) - Number(!b.scope))
 
 /* ───────── dispatcher: modules register handlers while they are on screen ───────── */
 
@@ -139,9 +196,9 @@ export function installKeys() {
     const t = e.target as HTMLElement | null
     const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
     if (typing && (NATIVE.has(combo) || !/^(Ctrl|Alt|F\d)/.test(combo))) return
-    const c = owner(combo)
-    if (!c) return
-    if (runCommand(c.id)) e.preventDefault()
+    for (const c of ownersOf(combo)) {
+      if (runCommand(c.id)) { e.preventDefault(); return }
+    }
   })
   // Ctrl or Alt + wheel zooms whatever PDF view is under the pointer
   window.addEventListener('wheel', (e) => {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCommands } from './keys'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import * as pdfjs from 'pdfjs-dist'
@@ -195,6 +196,12 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
         ? `${plan.pages} page(s) → ${plan.parts} file(s) of ${n}`
         : `${plan.pages} page(s) in the result`
   const total = files.reduce((a, f) => a + f.pageCount, 0)
+
+  useCommands({
+    'pdf.add': () => { void add() },
+    'pdf.run': () => { if (!busy && files.length && !error && plan) void run() },
+    'pdf.clear': () => { if (!busy) setFiles([]) },
+  }, 1)
 
   return (
     <div className="main pdftools">
