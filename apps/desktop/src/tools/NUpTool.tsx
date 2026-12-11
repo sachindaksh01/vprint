@@ -11,6 +11,7 @@ import { VdpPanel, VDP_DEFAULT, vdpFindings, type VdpJob, type VdpReport } from 
 import { PdfToolsView } from '../PdfToolsView'
 import { PressCheckView } from '../PressCheckView'
 import { DieCutView } from '../diecut/DieCutView'
+import { CurvesView } from '../curves/CurvesView'
 import { EditorView } from '../EditorView'
 import { PlatePanel, PLATE_DEFAULT, newPlateDesign, plateJob, type PlateCatalog, type PlateDesign, type PlateState } from '../PlatePanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
@@ -44,6 +45,7 @@ interface Args {
   editor: boolean
   check: boolean
   diecut: boolean
+  curves: boolean
   plate: boolean
   dutch: boolean
   gangBackRotate: boolean
@@ -122,6 +124,7 @@ const DEFAULTS: Args = {
   editor: false,
   check: false,
   diecut: false,
+  curves: false,
   plate: false,
   dutch: false,
   gangBackRotate: false,
@@ -283,7 +286,7 @@ const MENUS: Record<string, [string, string, string][]> = {
 }
 const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets', 'customize', 'about', 'upd', 'lic', 'how', 'guides', 'report'])
 const CMD_OF: Record<string, string> = { open: 'file.open', close: 'file.close', export: 'file.export', presets: 'file.presets', customize: 'file.customize', exit: 'file.exit', how: 'help.how' }
-const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor', check: 'check', die: 'diecut' }
+const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor', check: 'check', die: 'diecut', curves: 'curves' }
 const MODES = Object.values(FLAG)
 
 const STEP_KINDS = ['Pages to use', 'Cut size and bleed', 'Scale', 'Same size for every page', 'Turn pages', 'Copies by pattern', 'Common back or front', 'Reorder in groups', 'Cut sheets back into pages']
@@ -301,6 +304,7 @@ const DOCK: [string, string, string][] = [
   ['Press Check', 'check', 'Press Check — is the file ready for plates?'],
   ['VDP', 'vdp', 'VDP — variable data & numbering'],
   ['Die Cut', 'die', 'Die Cut Studio — parametric boxes, tags and cards; 1:1 PDF, SVG, DXF'],
+  ['Curves', 'curves', 'Curves — fonts to curves; Corel-safe CDR, PDF, EPS, SVG, PNG'],
   ['AI Fix', 'ai', 'AI Design Fix'],
   ['Border Fit', 'border', 'Border Fit'],
   ['Estimate', 'est', 'Estimate — job pricing'],
@@ -317,6 +321,8 @@ function DockIcon({ k }: { k: string }) {
       return <svg viewBox="0 0 20 20" {...p}><rect x="2.5" y="2.5" width="6" height="6" /><rect x="11.5" y="2.5" width="6" height="6" /><rect x="2.5" y="11.5" width="6" height="6" /><rect x="11.5" y="11.5" width="6" height="6" /></svg>
     case 'cut':
       return <svg viewBox="0 0 20 20" {...p}><rect x="3" y="3" width="14" height="4" /><rect x="3" y="9" width="14" height="4" /><path d="M2 16h16" strokeDasharray="2 2" /></svg>
+    case 'curves':
+      return <svg viewBox="0 0 20 20" {...p}><path d="M4 16V7.5C4 5.5 5.4 4.5 7.2 4.5H8" /><path d="M4 10h4" /><path d="M11.5 16c0-5 1.7-9.5 4.5-11.5" /><circle cx="11.5" cy="16" r="1.1" /><circle cx="16" cy="4.5" r="1.1" /></svg>
     case 'book':
       return <svg viewBox="0 0 20 20" {...p}><path d="M10 5C7 3 4 3 2.5 4v12c1.5-1 4.5-1 7.5 1 3-2 6-2 7.5-1V4C16 3 13 3 10 5z M10 5v12" /></svg>
     default:
@@ -1258,7 +1264,8 @@ export default function NUpTool() {
       {a.editor && <EditorView flash={flash} />}
       {a.check && <PressCheckView flash={flash} />}
       {a.diecut && <DieCutView flash={flash} unit={unit} />}
-      <div className="main" style={a.pdf || a.editor || a.check || a.diecut ? { display: 'none' } : undefined}>
+      {a.curves && <CurvesView flash={flash} />}
+      <div className="main" style={a.pdf || a.editor || a.check || a.diecut || a.curves ? { display: 'none' } : undefined}>
         <div className="left">
           {!own && <Card title="Sheet" help="The paper the pages are printed on.">
             <select

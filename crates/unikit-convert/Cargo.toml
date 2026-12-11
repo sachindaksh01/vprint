@@ -1,0 +1,20 @@
+[package]
+name = "unikit-convert"
+description = "Vprint Curves: PDF analysis, fonts to curves, selective flattening, CDR/PDF/EPS/SVG/PNG export and visual comparison"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+lopdf = "0.42.0"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ttf-parser = "0.25.1"
+image = { version = "0.25.9", default-features = false, features = ["jpeg", "png"] }
+resvg = { version = "0.45", default-features = false, features = ["raster-images"] }
+
+[lints]
+workspace = true

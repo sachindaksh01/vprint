@@ -107,6 +107,17 @@ mode only shows/hides fields.
 
 ## Session log (newest first)
 
+- **2026-12-11**: New tool **Curves** (the PDF Master spec, docs in `PDF_MASTER/`). New crate `unikit-convert`:
+  - deep analysis A–G with statuses;
+  - fonts to curves through Ghostscript; missing fonts are blocked unless the user allows substitutes, and every substitution is reported;
+  - four modes, with selective flattening that cuts only each flagged object's own area from a render;
+  - PDF profiles (original, outlined, Corel, print-ready, PDF/X-1a and X-4 with Vprint's own structural checks);
+  - EPS, SVG through MuPDF/PyMuPDF, PNG;
+  - CDR through CorelDRAW COM: save, reopen, check, export PNG;
+  - comparison engine: strict, shift-tolerant, SSIM, regions, diff and side-by-side images;
+  - ZIP and summary files.
+
+  Tauri commands are in `curves.rs`; the UI is in `src/curves/` (files/queue, pages, 4 views, 8 tabs, progress and messages). The pipeline test ran over the 12-file library and all exports work. Not yet run: CDR (it needs CorelDRAW, which was open with unsaved work) and clicking through the UI's right panel.
 - **2026-12-09**: Rebuilt the N-up tool after the user showed Printji's real
   UI (screenshot) and said ours was "sb option galat" (every field wrong).
   Found two real correctness bugs in the process, not just a UI mismatch:

@@ -1,3 +1,4 @@
+mod curves;
 mod editor;
 
 use serde::{Deserialize, Serialize};
@@ -769,6 +770,12 @@ pub fn run() {
             list_categories,
             press_check,
             press_fix,
+            curves::curves_tools,
+            curves::curves_analyse,
+            curves::curves_run,
+            curves::curves_cancel,
+            curves::curves_compare,
+            curves::curves_reveal,
             diecut_catalog,
             diecut_template,
             diecut_generate,
