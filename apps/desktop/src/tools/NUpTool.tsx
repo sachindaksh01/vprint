@@ -16,6 +16,7 @@ import { EditorView } from '../EditorView'
 import { PlatePanel, PLATE_DEFAULT, newPlateDesign, plateJob, type PlateCatalog, type PlateDesign, type PlateState } from '../PlatePanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
 import * as pdfjs from 'pdfjs-dist'
+import { PDFJS_OPTIONS } from '../pdfjsOptions'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
@@ -304,14 +305,10 @@ const DOCK: [string, string, string][] = [
   ['Press Check', 'check', 'Press Check — is the file ready for plates?'],
   ['VDP', 'vdp', 'VDP — variable data & numbering'],
   ['Die Cut', 'die', 'Die Cut Studio — parametric boxes, tags and cards; 1:1 PDF, SVG, DXF'],
-  ['Curves', 'curves', 'Curves — fonts to curves; Corel-safe CDR, PDF, EPS, SVG, PNG'],
-  ['AI Fix', 'ai', 'AI Design Fix'],
-  ['Border Fit', 'border', 'Border Fit'],
+  ['Curves', 'curves', 'Curves — fonts to curves; Corel-safe CDR, PDF, EPS, PNG'],
   ['Estimate', 'est', 'Estimate — job pricing'],
   ['PDF Tools', 'pdf', 'PDF Tools — merge, backs, repeats, splits'],
-  ['Shrink', 'shrink', 'Shrink PDF'],
   ['Editor', 'edit', 'PDF Editor — text, whiteout, boxes, images, watermark'],
-  ['Chat', 'chat', 'Vprint Chat — message and send files between this shop\'s PCs'],
 ]
 
 function DockIcon({ k }: { k: string }) {
@@ -839,7 +836,7 @@ export default function NUpTool() {
         const bytes = await invoke<ArrayBuffer>('read_pdf_bytes', { path: eff.path })
         if (dead) return
         void pdfRef.current?.cleanup()
-        pdfRef.current = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise
+        pdfRef.current = await pdfjs.getDocument({ data: new Uint8Array(bytes), ...PDFJS_OPTIONS }).promise
         pending.current.clear()
         setThumbs({})
         setDoc(eff)

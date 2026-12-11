@@ -27,36 +27,34 @@ export interface Report {
 }
 
 export type Mode = 'preserve' | 'outline' | 'corel' | 'visual'
-export type Format = 'cdr' | 'pdf' | 'eps' | 'svg' | 'png'
+export type Format = 'cdr' | 'pdf' | 'eps' | 'png'
 export type Profile = 'original' | 'outlined' | 'corel' | 'printready' | 'pdfx1a' | 'pdfx4'
 export interface Options { mode: Mode; allowSubstitution: boolean; dpi: number; rasterColor: 'auto' | 'cmyk' | 'rgb'; corelFlattenAlpha: boolean; fullPageRaster: boolean }
 export interface Spec {
   formats: Format[]
   pdf: { profiles: Profile[]; toCmyk: boolean; embedFonts: boolean; keepSpots: boolean; icc: string; outputCondition: string; images: 'keep' | 'jpeg'; jpegQuality: number; maxDpi: number; flattenDpi: number }
   eps: { textToCurves: boolean; cmyk: boolean; boundingBox: 'page' | 'artwork'; flattenDpi: number }
-  svg: { package: boolean; units: 'mm' | 'pt' | 'px' }
   png: { dpi: number; transparent: boolean }
-  cdr: { version: number; source: 'pdf' | 'eps'; timeoutS: number }
+  cdr: { version: number; timeoutS: number }
   pages: string; compare: boolean; compareDpi: number; comparePages: number; zip: boolean
 }
 
 export interface Flattened { page: number; kinds: string[]; mm: number[]; areaPct: number; dpi: number; color: string }
-export interface ProcessLog { mode: Mode; steps: string[]; substitutedFonts: string[]; gsWarnings: string[]; textLeft: number; fontsLeft: string[]; invisibleGlyphsDropped: number; flatten: { objects: Flattened[]; pagesChanged: number[]; notes: string[] }; fullPageRaster: boolean }
+export interface ProcessLog { mode: Mode; steps: string[]; substitutedFonts: string[]; textLeft: number; fontsLeft: string[]; invisibleGlyphsDropped: number; flatten: { objects: Flattened[]; pagesChanged: number[]; notes: string[] }; fullPageRaster: boolean }
 export interface PageCompare { page: number; sizeMatch: boolean; meanDiff: number; strictPct: number; tolerantPct: number; ssim: number; regions: number[][]; verdict: string; diffPng: string | null; sidePng: string | null; originalPng: string | null; resultPng: string | null }
 export interface Comparison { kind: string; renderer: string; dpi: number; pages: PageCompare[]; note: string }
 export interface OutFile { format: Format; path: string; label: string; bytes: number }
 export interface FormatResult { files: OutFile[]; notes: string[]; problems: string[]; comparisons: Comparison[]; checks: { name: string; pass: boolean; detail: string }[] }
 export interface RunOut { job: string; work: string; processed: string; log: ProcessLog; exports: { format: Format; ok: boolean; error: string; result: FormatResult | null }[]; outDir: string; files: string[]; zip: string | null; summary: string; seconds: number }
-export interface Tools { ghostscript: string | null; ghostscriptPath: string | null; mupdf: string | null; corel: string | null; corelRunning: boolean; problems: string[] }
+export interface Tools { ghostscript: string | null; ghostscriptPath: string | null; pdfium: string | null; corel: string | null; corelRunning: boolean; problems: string[] }
 
 export const DEFAULT_OPTIONS: Options = { mode: 'outline', allowSubstitution: false, dpi: 300, rasterColor: 'auto', corelFlattenAlpha: false, fullPageRaster: false }
 export const DEFAULT_SPEC: Spec = {
   formats: ['pdf'],
   pdf: { profiles: ['outlined'], toCmyk: false, embedFonts: true, keepSpots: true, icc: '', outputCondition: 'Custom CMYK', images: 'keep', jpegQuality: 90, maxDpi: 0, flattenDpi: 300 },
   eps: { textToCurves: true, cmyk: false, boundingBox: 'page', flattenDpi: 300 },
-  svg: { package: false, units: 'mm' },
   png: { dpi: 300, transparent: false },
-  cdr: { version: 0, source: 'pdf', timeoutS: 600 },
+  cdr: { version: 0, timeoutS: 600 },
   pages: '', compare: true, compareDpi: 100, comparePages: 3, zip: false,
 }
 
@@ -69,8 +67,7 @@ export const MODES: [Mode, string, string][] = [
 export const FORMATS: [Format, string, string][] = [
   ['cdr', 'CDR', 'Saved by CorelDRAW itself (needs CorelDRAW on this PC)'],
   ['pdf', 'PDF', 'Original, outlined, Corel, print-ready, PDF/X-1a, PDF/X-4'],
-  ['eps', 'EPS', 'One file per page; transparency flattened first'],
-  ['svg', 'SVG', 'One file per page; text as real paths'],
+  ['eps', 'EPS', 'One file per page; transparency flattened first (needs Ghostscript)'],
   ['png', 'PNG', 'Pictures of the pages at the resolution you choose'],
 ]
 export const PROFILES: [Profile, string][] = [

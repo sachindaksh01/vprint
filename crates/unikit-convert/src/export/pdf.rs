@@ -102,7 +102,7 @@ fn gs_write(
     args.push(src.as_os_str().to_owned());
     let mut dirs = vec![src.parent().unwrap_or(Path::new(".")), ctx.work];
     dirs.extend_from_slice(read);
-    ctx.gs.run(&args, &dirs, ctx.cancel, &mut |_| {})
+    ctx.gs()?.run(&args, &dirs, ctx.cancel, &mut |_| {})
 }
 
 /// Gives every page a TrimBox (CropBox, else MediaBox) when it has neither TrimBox nor ArtBox.
@@ -130,7 +130,7 @@ fn ensure_trim(src: &Path, out: &Path) -> Result<usize> {
 
 fn pdfx_def(ctx: &Ctx, version: u8, o: &PdfOpts) -> Result<(PathBuf, PathBuf)> {
     let icc = if o.icc.trim().is_empty() {
-        ctx.gs
+        ctx.gs()?
             .icc_dir
             .as_ref()
             .map(|d| d.join("default_cmyk.icc"))
@@ -305,10 +305,8 @@ pub fn export(ctx: &Ctx, spec: &Spec) -> Result<FormatResult> {
                 } else {
                     let src = ctx.outlined()?;
                     let rep = flatten::flatten(
-                        ctx.gs,
                         &src,
                         &out,
-                        ctx.work,
                         What {
                             alpha: false,
                             blend: true,
@@ -370,10 +368,8 @@ pub fn export(ctx: &Ctx, spec: &Spec) -> Result<FormatResult> {
                     let src = ctx.outlined()?;
                     let flat = ctx.work.join("x1a-flat.pdf");
                     let rep = flatten::flatten(
-                        ctx.gs,
                         &src,
                         &flat,
-                        ctx.work,
                         What::all(),
                         o.flatten_dpi,
                         crate::flatten::RasterColor::Cmyk,
@@ -446,10 +442,8 @@ pub fn export(ctx: &Ctx, spec: &Spec) -> Result<FormatResult> {
             .enumerate()
         {
             match crate::compare::compare(
-                ctx.gs,
                 ctx.original,
                 crate::compare::Other::Pdf(&f.path),
-                ctx.work,
                 &dir,
                 &format!("{}_pdf{}", ctx.stem, i + 1),
                 spec.compare_dpi,

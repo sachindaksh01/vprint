@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import * as pdfjs from 'pdfjs-dist'
+import { PDFJS_OPTIONS } from './pdfjsOptions'
 import { Card, Num, Seg } from './ui'
 
 interface PFile {
@@ -89,7 +90,7 @@ export function PdfToolsView(props: { flash: (t: string) => void }) {
   const loadDoc = (path: string) => {
     let p = docs.current.get(path)
     if (!p) {
-      p = invoke<ArrayBuffer>('read_pdf_bytes', { path }).then((b) => pdfjs.getDocument({ data: new Uint8Array(b) }).promise)
+      p = invoke<ArrayBuffer>('read_pdf_bytes', { path }).then((b) => pdfjs.getDocument({ data: new Uint8Array(b), ...PDFJS_OPTIONS }).promise)
       docs.current.set(path, p)
     }
     return p

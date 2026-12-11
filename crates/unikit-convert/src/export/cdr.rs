@@ -21,8 +21,6 @@ pub struct CdrOpts {
     /// CorelDRAW file version to save (cdrVersion: 17 = X7, 18 = X8, 19 = 2017, 20 = 2018,
     /// 21 = 2019, 22 = 2020, 23 = 2021, 24 = 2022, 25 = 2023, 26 = 2024). 0 = CorelDRAW's own.
     pub version: u32,
-    /// "pdf" (the processed PDF) or "eps".
-    pub source: String,
     pub timeout_s: u64,
 }
 
@@ -30,7 +28,6 @@ impl Default for CdrOpts {
     fn default() -> Self {
         CdrOpts {
             version: 0,
-            source: "pdf".into(),
             timeout_s: 600,
         }
     }
@@ -146,19 +143,8 @@ pub fn export(ctx: &Ctx, spec: &Spec) -> Result<FormatResult> {
     let o = &spec.cdr;
     let info = find().ok_or_else(|| Error::Msg("CDR needs CorelDRAW installed on this computer (it writes the .cdr itself). CorelDRAW was not found.".into()))?;
     let mut res = FormatResult::default();
-    let src: PathBuf = if o.source == "eps" {
-        let eps = ctx.work.join("corel-src.eps");
-        let mut args = vec![
-            crate::gs::os("-sDEVICE=eps2write"),
-            crate::gs::os("-dNoOutputFonts"),
-            crate::gs::os("-dQUIET"),
-        ];
-        args.push(crate::gs::out_arg(&eps));
-        args.push(ctx.processed.path.as_os_str().to_owned());
-        ctx.gs.run(&args, &[ctx.work], ctx.cancel, &mut |_| {})?;
-        eps
-    } else {
-        // CorelDRAW is handed a copy in the work folder (plain ASCII path)
+    // CorelDRAW is handed a copy in the work folder (plain ASCII path)
+    let src: PathBuf = {
         let p = ctx.work.join("corel-src.pdf");
         std::fs::copy(&ctx.processed.path, &p)?;
         p
@@ -282,10 +268,8 @@ pub fn export(ctx: &Ctx, spec: &Spec) -> Result<FormatResult> {
             .collect();
         let dir = ctx.out_dir.join("compare");
         match crate::compare::compare(
-            ctx.gs,
             ctx.original,
             crate::compare::Other::Png(&list),
-            ctx.work,
             &dir,
             &format!("{}_cdr", ctx.stem),
             spec.compare_dpi,
@@ -294,10 +278,7 @@ pub fn export(ctx: &Ctx, spec: &Spec) -> Result<FormatResult> {
         ) {
             Ok(mut c) => {
                 c.kind = "PDF → CDR (CorelDRAW reopened the CDR and exported it)".into();
-                c.renderer = format!(
-                    "Original by Ghostscript {}, CDR by CorelDRAW {} itself",
-                    ctx.gs.version, r.version
-                );
+                c.renderer = format!("Original by PDFium, CDR by CorelDRAW {} itself", r.version);
                 res.comparisons.push(c);
             }
             Err(e) => res.problems.push(format!("Comparison failed: {e}")),

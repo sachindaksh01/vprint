@@ -6,16 +6,18 @@
 pub mod analysis;
 pub mod compare;
 pub mod content;
+pub mod engine;
 pub mod export;
 pub mod flatten;
 pub mod fonts;
 pub mod gs;
 pub mod images;
 pub mod interp;
-pub mod mupdf;
+pub mod outline;
 pub mod pdf;
 pub mod process;
 pub mod render;
+pub mod type1;
 pub mod zip;
 
 pub use lopdf;

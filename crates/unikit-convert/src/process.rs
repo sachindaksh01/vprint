@@ -2,7 +2,7 @@
 //! `processed.pdf` in the work folder, with a log of every change.
 //!
 //! * **Preserve** — the copy as it is; only the analysis warnings.
-//! * **Outline** — every glyph becomes a vector path (Ghostscript `-dNoOutputFonts`); all else kept.
+//! * **Outline** — every glyph becomes a vector path (Vprint's own outliner); all else kept.
 //! * **Corel** — Outline, then flatten only what CorelDRAW imports badly: blend modes, soft
 //!   masks, mesh shadings, tiling patterns (and constant transparency when asked).
 //! * **Visual** — Outline, then flatten every transparent or complex object at high resolution;
@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::analysis::Report;
 use crate::flatten::{self, FlattenReport, RasterColor, What};
-use crate::gs::{Ghostscript, RunLog, os, out_arg};
+use crate::gs::os;
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
@@ -33,7 +33,7 @@ pub enum Mode {
 #[serde(rename_all = "camelCase", default)]
 pub struct Options {
     pub mode: Mode,
-    /// Let Ghostscript substitute fonts that are not embedded (always reported). Off by default.
+    /// Use installed fonts for fonts that are not embedded (always reported). Off by default.
     pub allow_substitution: bool,
     /// Resolution of flattened regions.
     pub dpi: f64,
@@ -63,7 +63,6 @@ pub struct ProcessLog {
     pub mode: Mode,
     pub steps: Vec<String>,
     pub substituted_fonts: Vec<String>,
-    pub gs_warnings: Vec<String>,
     /// Glyphs still drawn as text after outlining (should be 0), with their fonts.
     pub text_left: usize,
     pub fonts_left: Vec<String>,
@@ -129,23 +128,7 @@ pub fn missing_visible_fonts(r: &Report) -> Vec<String> {
         .collect()
 }
 
-pub fn outline(
-    gs: &Ghostscript,
-    src: &Path,
-    out: &Path,
-    cancel: &AtomicBool,
-    on_page: &mut dyn FnMut(usize),
-) -> Result<RunLog> {
-    let mut args = pdfwrite_keep();
-    args.push(os("-dNoOutputFonts"));
-    args.push(out_arg(out));
-    args.push(src.as_os_str().to_owned());
-    let dir = src.parent().unwrap_or(Path::new("."));
-    gs.run(&args, &[dir], cancel, on_page)
-}
-
 pub fn run(
-    gs: &Ghostscript,
     src: &Path,
     work: &Path,
     analysis: &Report,
@@ -192,22 +175,27 @@ pub fn run(
     progress("Converting text to curves", 0.05);
     let outlined = work.join("outlined.pdf");
     let pages = analysis.page_count.max(1) as f64;
-    let rl = outline(gs, &input, &outlined, cancel, &mut |p| {
+    let t0 = std::time::Instant::now();
+    let ol = crate::outline::outline(&input, &outlined, opts.allow_substitution, cancel, &mut |p, _| {
         progress("Converting text to curves", 0.05 + 0.45 * p as f64 / pages)
     })?;
-    log.substituted_fonts = rl.substituted.clone();
-    log.gs_warnings = rl.warnings.clone();
+    if !ol.missing.is_empty() {
+        return Err(Error::Denied(format!("No glyph shapes for these fonts (not embedded and not installed on this PC): {}. Ask for a PDF with fonts embedded.", ol.missing.join(", "))));
+    }
+    log.substituted_fonts = ol.substituted.clone();
     log.invisible_glyphs_dropped = analysis.text.render_modes[3] + analysis.text.render_modes[7];
-    log.steps.push(format!(
-        "Ghostscript {} converted every glyph to vector paths",
-        gs.version
-    ));
+    log.steps.push(format!("{} glyph(s) in {} font(s) converted to vector paths in {:.1} s", ol.glyphs, ol.fonts, t0.elapsed().as_secs_f64()));
+    if ol.missing_glyphs > 0 {
+        log.steps.push(format!("WARNING: {} glyph(s) were not in their font program and are left out", ol.missing_glyphs));
+    }
+    for n in &ol.notes {
+        log.steps.push(n.clone());
+    }
     if log.invisible_glyphs_dropped > 0 {
         log.steps.push(format!("{} invisible glyph(s) (render mode 3, usually an OCR layer) draw nothing and are not in the output", log.invisible_glyphs_dropped));
     }
-    for s in &rl.substituted {
-        log.steps
-            .push(format!("Font substitution by Ghostscript: {s}"));
+    for s in &ol.substituted {
+        log.steps.push(format!("Font substitution (installed font): {s}"));
     }
     // check: no text left
     if let Ok(after) = crate::analysis::analyse(&outlined) {
@@ -260,10 +248,8 @@ pub fn run(
             let flat = work.join("flattened.pdf");
             progress("Flattening only the objects that need it", 0.55);
             let rep = flatten::flatten(
-                gs,
                 &outlined,
                 &flat,
-                work,
                 what,
                 opts.dpi,
                 opts.raster_color,
@@ -286,18 +272,7 @@ pub fn run(
         Mode::Visual => {
             progress("Rendering whole pages (fully flattened, as chosen)", 0.55);
             let full = work.join("full-raster.pdf");
-            let mut args = vec![
-                os(if opts.raster_color == RasterColor::Rgb {
-                    "-sDEVICE=pdfimage24"
-                } else {
-                    "-sDEVICE=pdfimage32"
-                }),
-                os(format!("-r{}", opts.dpi)),
-                os("-dQUIET"),
-            ];
-            args.push(out_arg(&full));
-            args.push(outlined.as_os_str().to_owned());
-            gs.run(&args, &[work], cancel, &mut |_| {})?;
+            flatten::full_page(&outlined, &full, opts.dpi, opts.raster_color == RasterColor::Cmyk, cancel)?;
             log.full_page_raster = true;
             log.steps.push(format!("Every page is now one picture at {} dpi (fully flattened output was chosen): nothing is editable as vectors", opts.dpi));
             path = full;

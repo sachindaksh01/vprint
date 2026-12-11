@@ -40,25 +40,25 @@ fn tidy() {
 pub struct Tools {
     ghostscript: Option<String>,
     ghostscript_path: Option<String>,
-    mupdf: Option<String>,
+    pdfium: Option<String>,
     corel: Option<String>,
     corel_running: bool,
     problems: Vec<String>,
 }
 
-/// Which engines are installed (Ghostscript, MuPDF, CorelDRAW).
+/// Which engines are available (PDFium built in; Ghostscript and CorelDRAW if installed).
 #[tauri::command]
 pub async fn curves_tools() -> Result<Tools, String> {
     tauri::async_runtime::spawn_blocking(|| {
         tidy();
         let mut problems = Vec::new();
         let gs = unikit_convert::gs::find(None).map_err(|e| problems.push(e.to_string())).ok();
-        let mu = unikit_convert::mupdf::find(None).map_err(|e| problems.push(e.to_string())).ok();
+        let pdfium = unikit_convert::engine::version().map_err(|e| problems.push(e.to_string())).ok();
         let corel = unikit_convert::export::cdr::find();
         Tools {
             ghostscript: gs.as_ref().map(|g| g.version.clone()),
             ghostscript_path: gs.map(|g| g.exe.to_string_lossy().to_string()),
-            mupdf: mu.map(|m| m.version),
+            pdfium,
             corel: corel.as_ref().map(|c| format!("CorelDRAW (version {})", c.version)),
             corel_running: corel.is_some_and(|c| c.running),
             problems,
@@ -171,17 +171,16 @@ pub async fn curves_run(app: tauri::AppHandle, job: String, path: String, option
         };
         emit("Reading the PDF", 0.01);
         let rep = unikit_convert::analysis::analyse(&src).map_err(|e| e.to_string())?;
-        let gs = unikit_convert::gs::find(None).map_err(|e| e.to_string())?;
-        let mu = unikit_convert::mupdf::find(None).ok();
+        let gs = unikit_convert::gs::find(None).ok();
         let safe: String = job2.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
         let work = root().join(&safe);
         let _ = std::fs::remove_dir_all(&work);
         std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-        let pr = process::run(&gs, &src, &work.join("proc"), &rep, &options, &cancel, &mut |s, f| emit(s, f * 0.4)).map_err(|e| e.to_string())?;
+        let pr = process::run(&src, &work.join("proc"), &rep, &options, &cancel, &mut |s, f| emit(s, f * 0.4)).map_err(|e| e.to_string())?;
         let stem = src.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
         let tmp_out = work.join("out");
         std::fs::create_dir_all(&tmp_out).map_err(|e| e.to_string())?;
-        let ctx = Ctx { gs: &gs, mutool: mu.as_ref(), original: &pr.input_copy, analysis: &rep, processed: &pr, work: &work, out_dir: &tmp_out, stem: &stem, cancel: &cancel };
+        let ctx = Ctx { gs: gs.as_ref(), original: &pr.input_copy, analysis: &rep, processed: &pr, work: &work, out_dir: &tmp_out, stem: &stem, cancel: &cancel };
         let results = export::run(&ctx, &spec, &mut |s, f| emit(s, 0.4 + f * 0.55));
         if cancel.load(Ordering::Relaxed) {
             return Err("Cancelled".into());
@@ -241,7 +240,7 @@ pub async fn curves_run(app: tauri::AppHandle, job: String, path: String, option
     r
 }
 
-/// Stops a running job (Ghostscript is stopped; CorelDRAW itself is left open).
+/// Stops a running job (CorelDRAW itself is left open).
 #[tauri::command]
 pub fn curves_cancel(job: String) -> bool {
     jobs().lock().ok().and_then(|j| j.get(&job).map(|c| c.store(true, Ordering::Relaxed))).is_some()
@@ -257,22 +256,10 @@ pub struct DiffOut {
 #[tauri::command]
 pub async fn curves_compare(original: String, processed: String, page: usize, dpi: f64) -> Result<DiffOut, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let gs = unikit_convert::gs::find(None).map_err(|e| e.to_string())?;
         let work = root().join(format!("view-{}", std::process::id()));
         std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-        // ASCII copies for Ghostscript
-        let a = work.join("a.pdf");
-        std::fs::copy(&original, &a).map_err(|e| e.to_string())?;
-        let one = |src: &Path, name: &str| -> Result<PathBuf, String> {
-            let mut doc = lopdf_page(src, page)?;
-            let p = work.join(name);
-            doc.save(&p).map_err(|e| e.to_string())?;
-            Ok(p)
-        };
-        let a1 = one(&a, "a1.pdf")?;
-        let b1 = one(Path::new(&processed), "b1.pdf")?;
         let cancel = AtomicBool::new(false);
-        let mut c = unikit_convert::compare::compare(&gs, &a1, unikit_convert::compare::Other::Pdf(&b1), &work, &work, &format!("p{page}-{}", dpi as u32), dpi, 1, &cancel).map_err(|e| e.to_string())?;
+        let mut c = unikit_convert::compare::compare_from(Path::new(&original), unikit_convert::compare::Other::Pdf(Path::new(&processed)), &work, &format!("p{page}-{}", dpi as u32), dpi, page, 1, &cancel).map_err(|e| e.to_string())?;
         for p in c.pages.iter_mut() {
             p.page = page;
         }
@@ -282,19 +269,6 @@ pub async fn curves_compare(original: String, processed: String, page: usize, dp
     .map_err(|e| e.to_string())?
 }
 
-/// A one-page copy of a PDF (page numbers from 1).
-fn lopdf_page(src: &Path, page: usize) -> Result<lopdf_doc::Document, String> {
-    let mut doc = lopdf_doc::Document::load(src).map_err(|e| e.to_string())?;
-    let n = doc.get_pages().len();
-    if page == 0 || page > n {
-        return Err(format!("page {page} of {n}"));
-    }
-    let drop: Vec<u32> = (1..=n as u32).filter(|p| *p != page as u32).collect();
-    doc.delete_pages(&drop);
-    Ok(doc)
-}
-
-use unikit_convert::lopdf as lopdf_doc;
 
 /// Shows a result file in Explorer (selected), or a folder.
 #[tauri::command]

@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { open } from '@tauri-apps/plugin-dialog'
 import * as pdfjs from 'pdfjs-dist'
+import { PDFJS_OPTIONS } from '../pdfjsOptions'
 import { Card, Check, Expander, Num, Seg } from '../ui'
 import './curves.css'
 import {
@@ -16,7 +17,7 @@ const docs = new Map<string, Promise<pdfjs.PDFDocumentProxy>>()
 function loadDoc(path: string) {
   let p = docs.get(path)
   if (!p) {
-    p = invoke<ArrayBuffer>('read_pdf_bytes', { path }).then((b) => pdfjs.getDocument({ data: new Uint8Array(b) }).promise)
+    p = invoke<ArrayBuffer>('read_pdf_bytes', { path }).then((b) => pdfjs.getDocument({ data: new Uint8Array(b), ...PDFJS_OPTIONS }).promise)
     p.catch(() => docs.delete(path))
     docs.set(path, p)
   }
@@ -91,7 +92,10 @@ function useStored<T>(key: string, init: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => {
     try {
       const s = localStorage.getItem(key)
-      return s ? { ...init, ...JSON.parse(s) } : init
+      const v = s ? { ...init, ...JSON.parse(s) } : init
+      // formats this version no longer has (SVG) are dropped from saved settings
+      if (Array.isArray(v.formats)) v.formats = v.formats.filter((f: string) => ['cdr', 'pdf', 'eps', 'png'].includes(f))
+      return v
     } catch { return init }
   })
   const set = useCallback((x: T) => { setV(x); try { localStorage.setItem(key, JSON.stringify(x)) } catch { /* full */ } }, [key])
@@ -236,7 +240,8 @@ export function CurvesView(props: { flash: (t: string) => void }) {
 
   const warnings = useMemo(() => (report?.items ?? []).filter((i) => i.status === 'Warning' || i.status === 'Unsupported'), [report])
   const needsCorel = spec.formats.includes('cdr')
-  const blocked = !tools?.ghostscript ? 'Ghostscript is not installed — Curves needs it (see Help).' : spec.formats.includes('svg') && !tools?.mupdf ? 'SVG needs MuPDF (or Python with PyMuPDF) — not found.' : needsCorel && !tools?.corel ? 'CDR needs CorelDRAW installed on this PC.' : ''
+  const needsGs = spec.formats.includes('eps') || (spec.formats.includes('pdf') && spec.pdf.profiles.some((p) => p === 'printready' || p === 'pdfx1a' || p === 'pdfx4'))
+  const blocked = tools && !tools.pdfium ? 'PDFium (pdfium.dll) could not be loaded — reinstall Vprint.' : needsGs && !tools?.ghostscript ? 'EPS, print-ready PDF and PDF/X are written by Ghostscript, which is not installed. Untick them, or install Ghostscript.' : needsCorel && !tools?.corel ? 'CDR needs CorelDRAW installed on this PC.' : ''
 
   const setS = <K extends keyof Spec>(k: K, v: Spec[K]) => setSpec({ ...spec, [k]: v })
   const setO = <K extends keyof Options>(k: K, v: Options[K]) => setOptions({ ...options, [k]: v })
@@ -374,7 +379,7 @@ export function CurvesView(props: { flash: (t: string) => void }) {
       )}
       {options.mode === 'corel' && <Check on={options.corelFlattenAlpha} onChange={(v) => setO('corelFlattenAlpha', v)}>Also flatten plain transparency (CorelDRAW keeps it, older versions may not)</Check>}
       {options.mode === 'visual' && <Check on={options.fullPageRaster} onChange={(v) => setO('fullPageRaster', v)}>Whole pages as one picture (nothing stays editable)</Check>}
-      <button className="btn wide" style={{ marginTop: 10 }} disabled={!report || !!running || !!blocked && !tools?.ghostscript} onClick={() => runAll(false)}>Process this file and preview</button>
+      <button className="btn wide" style={{ marginTop: 10 }} disabled={!report || !!running || !tools?.pdfium} onClick={() => runAll(false)}>Process this file and preview</button>
       {log && (
         <div style={{ marginTop: 12 }}>
           <div className="lbl">Last run ({log.mode})</div>
@@ -407,8 +412,6 @@ export function CurvesView(props: { flash: (t: string) => void }) {
           <select className="cv-sel" value={spec.cdr.version} onChange={(e) => setS('cdr', { ...spec.cdr, version: +e.target.value })}>
             {[[0, 'This CorelDRAW'], [17, 'X7'], [18, 'X8'], [19, '2017'], [20, '2018'], [21, '2019'], [22, '2020'], [23, '2021'], [24, '2022'], [25, '2023']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <div className="lbl">CorelDRAW reads</div>
-          <Seg value={spec.cdr.source} options={[['pdf', 'Processed PDF'], ['eps', 'EPS']]} onChange={(v) => setS('cdr', { ...spec.cdr, source: v })} />
         </Card>
       )}
       {spec.formats.includes('pdf') && (
@@ -424,7 +427,7 @@ export function CurvesView(props: { flash: (t: string) => void }) {
             <>
               <div className="lbl">CMYK profile (ICC) for PDF/X</div>
               <div style={{ display: 'flex', gap: 6 }}>
-                <input className="cv-in" value={spec.pdf.icc} placeholder="Ghostscript default CMYK" onChange={(e) => setS('pdf', { ...spec.pdf, icc: e.target.value })} />
+                <input className="cv-in" value={spec.pdf.icc} placeholder="Ghostscript's default CMYK" onChange={(e) => setS('pdf', { ...spec.pdf, icc: e.target.value })} />
                 <button className="btn" onClick={async () => { const p = await open({ filters: [{ name: 'ICC', extensions: ['icc', 'icm'] }] }); if (typeof p === 'string') setS('pdf', { ...spec.pdf, icc: p }) }}>…</button>
               </div>
               <div className="lbl">Output condition</div>
@@ -446,14 +449,6 @@ export function CurvesView(props: { flash: (t: string) => void }) {
           <Seg value={spec.eps.boundingBox} options={[['page', 'Whole page'], ['artwork', 'Artwork only']]} onChange={(v) => setS('eps', { ...spec.eps, boundingBox: v })} />
           <div className="lbl">Flattening resolution (dpi)</div>
           <Num int value={spec.eps.flattenDpi} min={72} max={1200} step={50} onChange={(v) => setS('eps', { ...spec.eps, flattenDpi: v })} />
-        </Card>
-      )}
-      {spec.formats.includes('svg') && (
-        <Card title="SVG" help="One SVG per page, made by MuPDF with every glyph as a real path.">
-          <div className="hint">{tools?.mupdf ? `MuPDF ${tools.mupdf}` : 'MuPDF not found'}</div>
-          <div className="lbl">Size unit</div>
-          <Seg value={spec.svg.units} options={[['mm', 'mm'], ['pt', 'pt'], ['px', 'px']]} onChange={(v) => setS('svg', { ...spec.svg, units: v })} />
-          <Check on={spec.svg.package} onChange={(v) => setS('svg', { ...spec.svg, package: v })}>Also pack the pages into one ZIP</Check>
         </Card>
       )}
       {spec.formats.includes('png') && (
@@ -512,7 +507,7 @@ export function CurvesView(props: { flash: (t: string) => void }) {
         </Card>
         {tools && (
           <div className="hint" style={{ margin: '0 2px 10px' }}>
-            Ghostscript {tools.ghostscript ?? '— not found'} · MuPDF {tools.mupdf ?? '— not found'} · {tools.corel ?? 'CorelDRAW not found'}
+            {tools.pdfium ?? 'PDFium not loaded'} · Ghostscript {tools.ghostscript ?? 'not installed (only for EPS / PDF/X)'} · {tools.corel ?? 'CorelDRAW not found'}
           </div>
         )}
         {job && report && (
@@ -549,7 +544,7 @@ export function CurvesView(props: { flash: (t: string) => void }) {
                     <div className="wtile"><DockCurves /></div>
                     <div>
                       <div className="wt1">Curves — fonts to curves, Corel-safe files</div>
-                      <div className="wt2">Analyse a customer PDF, outline every font, and export CDR, PDF, EPS, SVG or PNG — each compared with the original.</div>
+                      <div className="wt2">Analyse a customer PDF, outline every font, and export CDR, PDF, EPS or PNG — each compared with the original.</div>
                     </div>
                   </div>
                   <div className="wdrop" onClick={add}>
@@ -571,13 +566,13 @@ export function CurvesView(props: { flash: (t: string) => void }) {
                   : <NoProcessed onRun={() => runAll(false)} busy={!!running} />)}
                 {view === 'diff' && (!processed ? <NoProcessed onRun={() => runAll(false)} busy={!!running} /> : (
                   <div className="cv-diff">
-                    {diff?.busy && <div className="hint">Rendering both with Ghostscript and comparing…</div>}
+                    {diff?.busy && <div className="hint">Rendering both and comparing…</div>}
                     {diff?.err && <div className="cv-box err">{diff.err}</div>}
                     {diff?.c && (
                       <div className="cv-metrics">
                         <b>{diff.c.verdict}</b>
                         <span>pixels changed {diff.c.strictPct.toFixed(3)}% · real changes {diff.c.tolerantPct.toFixed(4)}% · SSIM {diff.c.ssim.toFixed(4)} · {diff.c.regions.length} region(s)</span>
-                        <span className="hint">Red: real change · orange: edge smoothing only · both sides rendered by Ghostscript at 110 dpi (PDF → PDF)</span>
+                        <span className="hint">Red: real change · orange: edge smoothing only · both sides rendered by PDFium at 110 dpi (PDF → PDF)</span>
                       </div>
                     )}
                     {diff?.url && <img src={diff.url} style={{ width: pw * scale, height: 'auto' }} alt="difference" />}

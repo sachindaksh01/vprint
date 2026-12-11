@@ -65,10 +65,8 @@ pub fn export(ctx: &Ctx, spec: &Spec) -> Result<FormatResult> {
     };
     let flat = ctx.work.join("eps-flat.pdf");
     let rep = flatten::flatten(
-        ctx.gs,
         &base,
         &flat,
-        ctx.work,
         What::all(),
         o.flatten_dpi,
         crate::flatten::RasterColor::Auto,
@@ -98,7 +96,7 @@ pub fn export(ctx: &Ctx, spec: &Spec) -> Result<FormatResult> {
         }
         args.push(out_arg(&out));
         args.push(flat.as_os_str().to_owned());
-        ctx.gs.run(&args, &[ctx.work], ctx.cancel, &mut |_| {})?;
+        ctx.gs()?.run(&args, &[ctx.work], ctx.cancel, &mut |_| {})?;
         if o.bounding_box == "page" {
             if let Some(p) = ctx.analysis.pages.get(n - 1) {
                 set_bbox(&out, p.width_pt, p.height_pt)?;
@@ -112,10 +110,8 @@ pub fn export(ctx: &Ctx, spec: &Spec) -> Result<FormatResult> {
         let dir = ctx.out_dir.join("compare");
         if spec.pages.trim().is_empty() {
             match crate::compare::compare(
-                ctx.gs,
                 ctx.original,
                 crate::compare::Other::Eps(&list),
-                ctx.work,
                 &dir,
                 &format!("{}_eps", ctx.stem),
                 spec.compare_dpi,

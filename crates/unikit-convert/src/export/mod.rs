@@ -1,12 +1,11 @@
 //! Export engine: one processed document, many outputs. Each format adapts the pipeline to
-//! what it can carry (EPS flattens transparency first, SVG and EPS always get curves, PDF/X
+//! what it can carry (EPS flattens transparency first and always gets curves, PDF/X
 //! converts colour and is checked afterwards) and each output is compared with the original.
 
 pub mod cdr;
 pub mod eps;
 pub mod pdf;
 pub mod png;
-pub mod svg;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -16,7 +15,6 @@ use serde::{Deserialize, Serialize};
 use crate::analysis::Report;
 use crate::compare::Comparison;
 use crate::gs::Ghostscript;
-use crate::mupdf::Mutool;
 use crate::process::Processed;
 use crate::{Error, Result};
 
@@ -26,7 +24,6 @@ pub enum Format {
     Cdr,
     Pdf,
     Eps,
-    Svg,
     Png,
 }
 
@@ -36,7 +33,6 @@ pub struct Spec {
     pub formats: Vec<Format>,
     pub pdf: pdf::PdfOpts,
     pub eps: eps::EpsOpts,
-    pub svg: svg::SvgOpts,
     pub png: png::PngOpts,
     pub cdr: cdr::CdrOpts,
     /// "" = every page, else "1,3-5".
@@ -53,7 +49,6 @@ impl Default for Spec {
             formats: vec![Format::Pdf],
             pdf: Default::default(),
             eps: Default::default(),
-            svg: Default::default(),
             png: Default::default(),
             cdr: Default::default(),
             pages: String::new(),
@@ -94,8 +89,8 @@ pub struct Check {
 }
 
 pub struct Ctx<'a> {
-    pub gs: &'a Ghostscript,
-    pub mutool: Option<&'a Mutool>,
+    /// Only EPS, PDF/X and print-ready PDF use Ghostscript, when it is installed.
+    pub gs: Option<&'a Ghostscript>,
     pub original: &'a Path,
     pub analysis: &'a Report,
     pub processed: &'a Processed,
@@ -106,6 +101,9 @@ pub struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    pub fn gs(&self) -> Result<&Ghostscript> {
+        self.gs.ok_or_else(|| Error::NoGhostscript("this output (EPS, PDF/X or print-ready PDF) is written by Ghostscript".into()))
+    }
     pub fn out(&self, suffix: &str) -> PathBuf {
         self.out_dir.join(format!("{}{suffix}", self.stem))
     }
@@ -123,13 +121,7 @@ impl Ctx<'_> {
                     missing.join("; ")
                 )));
             }
-            crate::process::outline(
-                self.gs,
-                &self.processed.input_copy,
-                &p,
-                self.cancel,
-                &mut |_| {},
-            )?;
+            crate::outline::outline(&self.processed.input_copy, &p, false, self.cancel, &mut |_, _| {})?;
         }
         Ok(p)
     }
@@ -183,7 +175,6 @@ pub fn run(
             Format::Cdr => "Saving CDR through CorelDRAW",
             Format::Pdf => "Writing PDF",
             Format::Eps => "Writing EPS",
-            Format::Svg => "Writing SVG",
             Format::Png => "Writing PNG",
         };
         progress(label, i as f64 / n);
@@ -191,7 +182,6 @@ pub fn run(
             Format::Cdr => cdr::export(ctx, spec),
             Format::Pdf => pdf::export(ctx, spec),
             Format::Eps => eps::export(ctx, spec),
-            Format::Svg => svg::export(ctx, spec),
             Format::Png => png::export(ctx, spec),
         };
         out.push((*f, r.map_err(|e| e.to_string())));

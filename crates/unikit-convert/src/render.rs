@@ -78,6 +78,21 @@ impl Raster {
         )))
     }
 
+    /// RGB to CMYK with plain grey-component replacement (no colour profile).
+    pub fn to_cmyk(&self) -> Raster {
+        if self.n != 3 {
+            return self.clone();
+        }
+        let mut data = Vec::with_capacity(self.data.len() / 3 * 4);
+        for p in self.data.chunks_exact(3) {
+            let (r, g, b) = (p[0] as f64 / 255.0, p[1] as f64 / 255.0, p[2] as f64 / 255.0);
+            let k = 1.0 - r.max(g).max(b);
+            let f = |c: f64| if k >= 0.999 { 0 } else { ((1.0 - c - k) / (1.0 - k) * 255.0).round() as u8 };
+            data.extend_from_slice(&[f(r), f(g), f(b), (k * 255.0).round() as u8]);
+        }
+        Raster { w: self.w, h: self.h, n: 4, data }
+    }
+
     pub fn to_rgba(&self) -> image::RgbaImage {
         let mut img = image::RgbaImage::new(self.w, self.h);
         for (i, p) in img.pixels_mut().enumerate() {

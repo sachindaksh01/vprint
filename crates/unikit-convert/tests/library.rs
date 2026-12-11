@@ -57,13 +57,8 @@ fn pipeline() {
         return;
     };
     let only = std::env::var("VPRINT_ONLY").unwrap_or_default();
-    let gs = unikit_convert::gs::find(None).expect("ghostscript");
-    let mu = unikit_convert::mupdf::find(None).ok();
-    println!(
-        "gs {} · mupdf {:?}",
-        gs.version,
-        mu.as_ref().map(|m| m.version.clone())
-    );
+    let gs = unikit_convert::gs::find(None).ok();
+    println!("gs {:?} · {:?}", gs.as_ref().map(|g| g.version.clone()), unikit_convert::engine::version().ok());
     let out_root = std::path::Path::new(&dir)
         .parent()
         .unwrap()
@@ -93,7 +88,7 @@ fn pipeline() {
                 ..Default::default()
             };
             let t = std::time::Instant::now();
-            let pr = match process::run(&gs, &f, &work, &rep, &opts, &cancel, &mut |_, _| {}) {
+            let pr = match process::run(&f, &work, &rep, &opts, &cancel, &mut |_, _| {}) {
                 Ok(p) => p,
                 Err(e) => {
                     println!("{stem} {mode:?}: PROCESS ERROR {e}");
@@ -113,11 +108,22 @@ fn pipeline() {
                     o.page, o.kinds, o.mm, o.area_pct
                 );
             }
-            if mode != Mode::Corel {
+            for n in &pr.log.flatten.notes {
+                println!("   note {n}");
+            }
+            for st in &pr.log.steps {
+                println!("   step {st}");
+            }
+            if let Ok(c) = unikit_convert::compare::compare(&f, unikit_convert::compare::Other::Pdf(&pr.path), &out.join("cmp"), &stem, 72.0, 3, &cancel) {
+                for p in &c.pages {
+                    println!("   cmp p{} tolerant {:.3}% ssim {:.4}", p.page, p.tolerant_pct, p.ssim);
+                }
+            }
+            if mode != Mode::Corel || std::env::var("VPRINT_NOEXPORT").is_ok() {
                 continue;
             }
             let mut spec = Spec {
-                formats: vec![Format::Pdf, Format::Eps, Format::Svg, Format::Png],
+                formats: vec![Format::Pdf, Format::Eps, Format::Png],
                 compare_pages: 2,
                 ..Default::default()
             };
@@ -130,8 +136,7 @@ fn pipeline() {
             ];
             spec.png.dpi = 150.0;
             let ctx = Ctx {
-                gs: &gs,
-                mutool: mu.as_ref(),
+                gs: gs.as_ref(),
                 original: &f,
                 analysis: &rep,
                 processed: &pr,

@@ -11,8 +11,7 @@ use std::sync::atomic::AtomicBool;
 use image::{Rgba, RgbaImage};
 use serde::Serialize;
 
-use crate::gs::Ghostscript;
-use crate::render::render;
+use crate::engine;
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -304,35 +303,6 @@ pub fn side_by_side(a: &RgbaImage, b: &RgbaImage) -> RgbaImage {
 }
 
 /// Renders an SVG at `dpi` (its width/height in pt, mm or px) onto white.
-pub fn render_svg(path: &Path, dpi: f64) -> Result<RgbaImage> {
-    let data = std::fs::read(path)?;
-    let mut opt = resvg::usvg::Options::default();
-    opt.resources_dir = path.parent().map(|p| p.to_path_buf());
-    let tree = resvg::usvg::Tree::from_data(&data, &opt)
-        .map_err(|e| Error::Msg(format!("SVG could not be read: {e}")))?;
-    // usvg sizes are in CSS px (96 per inch)
-    let s = dpi / 96.0;
-    let size = tree.size();
-    let (w, h) = (
-        (size.width() as f64 * s).round().max(1.0) as u32,
-        (size.height() as f64 * s).round().max(1.0) as u32,
-    );
-    let mut pix = resvg::tiny_skia::Pixmap::new(w, h)
-        .ok_or_else(|| Error::Msg("SVG too large to render".into()))?;
-    pix.fill(resvg::tiny_skia::Color::WHITE);
-    resvg::render(
-        &tree,
-        resvg::tiny_skia::Transform::from_scale(s as f32, s as f32),
-        &mut pix.as_mut(),
-    );
-    let mut img = RgbaImage::new(w, h);
-    for (i, p) in img.pixels_mut().enumerate() {
-        let c = pix.pixels()[i].demultiply();
-        *p = Rgba([c.red(), c.green(), c.blue(), 255]);
-    }
-    Ok(img)
-}
-
 pub fn read_png(path: &Path) -> Result<RgbaImage> {
     let img = image::open(path)
         .map_err(|e| Error::Msg(format!("{}: {e}", path.display())))?
@@ -353,107 +323,60 @@ pub fn read_png(path: &Path) -> Result<RgbaImage> {
 pub enum Other<'a> {
     Pdf(&'a Path),
     Eps(&'a [PathBuf]),
-    Svg(&'a [PathBuf]),
     Png(&'a [PathBuf]),
 }
 
 /// Compares the original PDF with a result. Visual files go to `out_dir` as
 /// `<stem>-p<N>-{original,result,diff,side}.png`.
 pub fn compare(
-    gs: &Ghostscript,
     original: &Path,
     other: Other,
-    work: &Path,
     out_dir: &Path,
     stem: &str,
     dpi: f64,
     max_pages: usize,
     cancel: &AtomicBool,
 ) -> Result<Comparison> {
+    compare_from(original, other, out_dir, stem, dpi, 1, max_pages, cancel)
+}
+
+/// As [`compare`], from page `first` (1-based) of PDFs.
+#[allow(clippy::too_many_arguments)]
+pub fn compare_from(
+    original: &Path,
+    other: Other,
+    out_dir: &Path,
+    stem: &str,
+    dpi: f64,
+    first: usize,
+    max_pages: usize,
+    cancel: &AtomicBool,
+) -> Result<Comparison> {
     std::fs::create_dir_all(out_dir)?;
-    let originals = render(
-        gs,
-        original,
-        work,
-        "cmpA",
-        Some((1, max_pages.max(1))),
-        dpi,
-        false,
-        false,
-        cancel,
-    )?;
+    let pages = Some((first.max(1), first.max(1) + max_pages.max(1) - 1));
+    let originals = engine::render(original, pages, dpi, cancel)?;
     let soft = !matches!(other, Other::Pdf(_));
     let (kind, renderer, results): (&str, String, Vec<RgbaImage>) = match other {
         Other::Pdf(p) => (
             "PDF → PDF",
-            format!("Ghostscript {} on both", gs.version),
-            render(
-                gs,
-                p,
-                work,
-                "cmpB",
-                Some((1, max_pages.max(1))),
-                dpi,
-                false,
-                false,
-                cancel,
-            )?
-            .iter()
-            .map(|r| r.to_rgba())
-            .collect(),
+            "PDFium on both".into(),
+            engine::render(p, pages, dpi, cancel)?.iter().map(|r| r.to_rgba()).collect(),
         ),
-        Other::Eps(list) => {
-            let mut v = Vec::new();
-            for (i, p) in list.iter().take(max_pages).enumerate() {
-                let r = render(
-                    gs,
-                    p,
-                    work,
-                    &format!("cmpE{i}"),
-                    None,
-                    dpi,
-                    false,
-                    true,
-                    cancel,
-                )?;
-                v.push(r[0].to_rgba());
-            }
-            (
-                "PDF → EPS",
-                format!(
-                    "Ghostscript {} on both (EPS read back by Ghostscript, cropped to its bounding box)",
-                    gs.version
-                ),
-                v,
-            )
-        }
-        Other::Svg(list) => {
-            let mut v = Vec::new();
-            for p in list.iter().take(max_pages) {
-                v.push(render_svg(p, dpi)?);
-            }
-            (
-                "PDF → SVG",
-                format!(
-                    "Original by Ghostscript {}, SVG by resvg (a different renderer: small edge differences are expected)",
-                    gs.version
-                ),
-                v,
-            )
+        Other::Eps(_) => {
+            return Ok(Comparison {
+                kind: "PDF → EPS".into(),
+                renderer: "not compared".into(),
+                dpi,
+                note: "EPS is not read back: check it in the program you open it with".into(),
+                ..Default::default()
+            });
         }
         Other::Png(list) => {
             let mut v = Vec::new();
             for p in list.iter().take(max_pages) {
                 v.push(read_png(p)?);
             }
-            (
-                "PDF → PNG",
-                format!(
-                    "Ghostscript {} for the original; the PNG as written",
-                    gs.version
-                ),
-                v,
-            )
+            ("PDF → PNG", "PDFium for the original; the PNG as written".into(), v)
         }
     };
     let mm_per_px = 25.4 / dpi;
@@ -470,8 +393,8 @@ pub fn compare(
         .enumerate()
     {
         let mut m = measure(&a, b, mm_per_px, soft);
-        m.page = i + 1;
-        let f = |s: &str| out_dir.join(format!("{stem}-p{:02}-{s}.png", i + 1));
+        m.page = first.max(1) + i;
+        let f = |s: &str| out_dir.join(format!("{stem}-p{:02}-{s}.png", first.max(1) + i));
         let save = |img: &RgbaImage, p: &PathBuf| img.save(p).ok().map(|_| p.clone());
         m.original_png = save(&a, &f("original"));
         m.result_png = save(b, &f("result"));

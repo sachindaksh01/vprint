@@ -173,7 +173,7 @@ export function PresetsDialog(props: {
                   className="btn"
                   style={{ height: 30 }}
                   onClick={() => {
-                    if (p.kind) return setStatus(`“${p.name}” belongs to ${p.kind === 'border' ? 'Border Fit' : p.kind}, which Vprint doesn't have yet.`)
+                    if (p.kind) return setStatus(`“${p.name}” belongs to ${p.kind}, which Vprint doesn't have yet.`)
                     props.apply(p.data)
                     setStatus(`“${p.name}” applied — the canvas is set up.`)
                   }}
