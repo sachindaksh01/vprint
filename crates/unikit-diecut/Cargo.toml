@@ -1,0 +1,17 @@
+[package]
+name = "unikit-diecut"
+description = "Vprint Die Cut Studio: parametric dielines, fold trees, SVG / PDF / DXF export, gang sheets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+lopdf = "0.42.0"
+
+[lints]
+workspace = true

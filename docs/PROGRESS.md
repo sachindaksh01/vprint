@@ -24,7 +24,7 @@ binary/source for reference (`docs/recovered-printji/`).
 | 7 | Plate | ⬜ not started |
 | 8 | Press Check | ✅ done — `press.rs` reads colour, black, pictures, fonts, bleed, ink weight; repairs: black text → K, mirrored bleed (RGB→CMYK needs the press ICC profile, not built) |
 | 9 | VDP | ⬜ not started |
-| 10 | Dieline | ⬜ not started |
+| 10 | Die Cut Studio | 🟡 core done — `crates/unikit-diecut`: 14 parametric templates (tuck, reverse tuck, glue-end, pillow, open tray, tray + lid, hinged-lid tray, sleeve, RSC, gift-card holder, place card, belly band, gift tag, bookmark), 2D + 3D fold, 1:1 PDF/SVG/DXF, gang sheet, projects; 94 library entries planned (see REVERSE_ENGINEERING/DIE_CUT_STUDIO) |
 | 11 | AI Fix | ⬜ not started (Python reference recovered: `aifix_engine.py`) |
 | 12 | Border Fit | ⬜ not started |
 | 13 | Estimate | ⬜ not started (billing/ledger module, recovered as C#) |

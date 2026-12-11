@@ -4286,7 +4286,18 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-log",
  "unikit-core",
+ "unikit-diecut",
  "unikit-pdf",
+]
+
+[[package]]
+name = "unikit-diecut"
+version = "0.1.0"
+dependencies = [
+ "lopdf",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -10,6 +10,7 @@ import { AboutDialog, HelpDialog, LicenseDialog, UpdateDialog, autoCheckOn, chec
 import { VdpPanel, VDP_DEFAULT, vdpFindings, type VdpJob, type VdpReport } from '../VdpPanel'
 import { PdfToolsView } from '../PdfToolsView'
 import { PressCheckView } from '../PressCheckView'
+import { DieCutView } from '../diecut/DieCutView'
 import { EditorView } from '../EditorView'
 import { PlatePanel, PLATE_DEFAULT, newPlateDesign, plateJob, type PlateCatalog, type PlateDesign, type PlateState } from '../PlatePanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
@@ -42,6 +43,7 @@ interface Args {
   pdf: boolean
   editor: boolean
   check: boolean
+  diecut: boolean
   plate: boolean
   dutch: boolean
   gangBackRotate: boolean
@@ -119,6 +121,7 @@ const DEFAULTS: Args = {
   pdf: false,
   editor: false,
   check: false,
+  diecut: false,
   plate: false,
   dutch: false,
   gangBackRotate: false,
@@ -280,7 +283,7 @@ const MENUS: Record<string, [string, string, string][]> = {
 }
 const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets', 'customize', 'about', 'upd', 'lic', 'how', 'guides', 'report'])
 const CMD_OF: Record<string, string> = { open: 'file.open', close: 'file.close', export: 'file.export', presets: 'file.presets', customize: 'file.customize', exit: 'file.exit', how: 'help.how' }
-const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor', check: 'check' }
+const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor', check: 'check', die: 'diecut' }
 const MODES = Object.values(FLAG)
 
 const STEP_KINDS = ['Pages to use', 'Cut size and bleed', 'Scale', 'Same size for every page', 'Turn pages', 'Copies by pattern', 'Common back or front', 'Reorder in groups', 'Cut sheets back into pages']
@@ -297,7 +300,7 @@ const DOCK: [string, string, string][] = [
   ['Plate', 'plate', 'Plate — offset imposition for CTP'],
   ['Press Check', 'check', 'Press Check — is the file ready for plates?'],
   ['VDP', 'vdp', 'VDP — variable data & numbering'],
-  ['Dieline', 'die', 'Dieline Studio'],
+  ['Die Cut', 'die', 'Die Cut Studio — parametric boxes, tags and cards; 1:1 PDF, SVG, DXF'],
   ['AI Fix', 'ai', 'AI Design Fix'],
   ['Border Fit', 'border', 'Border Fit'],
   ['Estimate', 'est', 'Estimate — job pricing'],
@@ -1254,7 +1257,8 @@ export default function NUpTool() {
       {a.pdf && <PdfToolsView flash={flash} />}
       {a.editor && <EditorView flash={flash} />}
       {a.check && <PressCheckView flash={flash} />}
-      <div className="main" style={a.pdf || a.editor || a.check ? { display: 'none' } : undefined}>
+      {a.diecut && <DieCutView flash={flash} />}
+      <div className="main" style={a.pdf || a.editor || a.check || a.diecut ? { display: 'none' } : undefined}>
         <div className="left">
           {!own && <Card title="Sheet" help="The paper the pages are printed on.">
             <select

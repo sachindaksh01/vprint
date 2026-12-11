@@ -1,0 +1,50 @@
+/* Die Cut Studio */
+.dc .left { width: 318px; }
+.dc-head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.dc-head .seg button { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-head .seg button:disabled { opacity: 0.45; }
+
+.dc-cats { display: flex; flex-direction: column; gap: 2px; }
+.dc-cats button { display: flex; justify-content: space-between; align-items: center; border: 0; background: none; padding: 7px 9px; border-radius: 7px; font-size: 13px; color: var(--t1); text-align: left; }
+.dc-cats button:hover { background: #f4eee5; }
+.dc-cats button.on { background: #fde8dc; color: var(--accent-text); font-weight: 600; }
+.dc-cats i { font-style: normal; font-size: 11.5px; color: var(--t3); background: #f1ece4; border-radius: 9px; padding: 1px 7px; }
+
+.dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 14px; }
+.dc-card { position: relative; background: #fff; border: 1px solid var(--warm-line); border-radius: 12px; padding: 10px; cursor: pointer; transition: box-shadow .12s, transform .12s; }
+.dc-card:hover { box-shadow: 0 6px 18px rgba(27, 42, 74, .12); transform: translateY(-1px); }
+.dc-card.planned { cursor: default; opacity: 0.62; }
+.dc-card.planned:hover { box-shadow: none; transform: none; }
+.dc-thumb { height: 132px; border-radius: 8px; background: #f3f1ed; display: grid; place-items: center; overflow: hidden; }
+.dc-thumb svg { width: 100%; height: 100%; }
+.dc-thumb.empty span { font-size: 11.5px; color: var(--t3); }
+.dc-name { font-weight: 600; margin-top: 8px; font-size: 13px; }
+.dc-tags { font-size: 11.5px; color: var(--t3); margin-top: 2px; }
+.dc-badge { position: absolute; top: 14px; right: 14px; font-size: 10.5px; background: #fff; border: 1px solid #e0d6c8; color: var(--t2); border-radius: 9px; padding: 1px 7px; }
+.dc-del { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-radius: 11px; border: 1px solid #e0d6c8; background: #fff; color: var(--t2); line-height: 18px; }
+.dc-del:hover { color: #b42318; border-color: #b42318; }
+
+.dc-bar { display: flex; align-items: center; gap: 14px; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--warm-line); min-height: 34px; }
+.dc-bar .seg { width: 220px; flex: none; }
+.dc-read { font-size: 12.5px; color: var(--t2); }
+.dc-read b { color: var(--t1); }
+.dc-pager { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.dc-pager button { width: 26px; height: 24px; border-radius: 6px; border: 1px solid #d9cdbc; background: #fff; }
+.dc-warn { padding: 7px 12px; background: #fff7e6; border-bottom: 1px solid #f2dca8; color: #8a5a00; font-size: 12.5px; }
+
+.dc-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--warm-line); border-radius: 9px; padding: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .08); cursor: default; }
+.dc-zoom button { min-width: 28px; height: 26px; border: 0; border-radius: 6px; background: #f4f1ec; font-size: 12.5px; }
+.dc-zoom button:hover { background: #ece6dc; }
+.dc-zoom span { min-width: 44px; text-align: center; font-size: 12px; color: var(--t2); }
+.dc-tip { position: absolute; left: 12px; bottom: 12px; background: rgba(27, 42, 74, .86); color: #fff; padding: 4px 9px; border-radius: 6px; font-size: 12px; pointer-events: none; }
+
+.dc-3dbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--warm-line); border-radius: 10px; padding: 6px 10px; box-shadow: 0 2px 10px rgba(0, 0, 0, .08); cursor: default; white-space: nowrap; }
+.dc-3dbar input[type=range] { width: 160px; accent-color: var(--accent); }
+.dc-sw { display: flex; gap: 4px; }
+.dc-sw button { width: 18px; height: 18px; border-radius: 9px; border: 1px solid rgba(0, 0, 0, .25); padding: 0; }
+.dc-sw button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dc-note { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: #fff; border: 1px solid var(--warm-line); border-radius: 8px; padding: 6px 12px; font-size: 12.5px; color: var(--t2); }
+
+.dc-gitem { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f0ebe3; }
+.dc-x { width: 24px; height: 24px; border-radius: 12px; border: 1px solid #e0d6c8; background: #fff; color: var(--t2); }
+.dc-x:hover { color: #b42318; border-color: #b42318; }

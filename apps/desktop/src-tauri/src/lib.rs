@@ -36,6 +36,89 @@ async fn press_fix(path: String, output_path: String, opts: unikit_pdf::impose::
         .map_err(|e| e.to_string())?
 }
 
+/* ───────── Die Cut Studio ───────── */
+
+/// The template library: every template with its categories and whether Vprint builds it yet.
+#[tauri::command]
+fn diecut_catalog() -> Result<serde_json::Value, String> {
+    serde_json::from_str(unikit_diecut::catalog_json()).map_err(|e| e.to_string())
+}
+
+/// One template's parameters (lengths in mm), defaults and limits.
+#[tauri::command]
+fn diecut_template(id: String) -> Result<unikit_diecut::TemplateInfo, String> {
+    unikit_diecut::template_info(&id).map_err(|e| e.to_string())
+}
+
+/// Builds the dieline for the given values.
+#[tauri::command]
+fn diecut_generate(id: String, values: unikit_diecut::Values) -> Result<unikit_diecut::Generated, String> {
+    unikit_diecut::generate(&id, &values).map_err(|e| e.to_string())
+}
+
+/// Exports one dieline at 1:1 (`format` = svg | pdf | dxf).
+#[tauri::command]
+async fn diecut_export(id: String, values: unikit_diecut::Values, format: String, path: String, opts: unikit_diecut::export::ExportOpts) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let d = unikit_diecut::generate(&id, &values).map_err(|e| e.to_string())?.dieline;
+        unikit_diecut::export::write(&[d], &format, std::path::Path::new(&path), &opts).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+struct GangOut {
+    plan: unikit_diecut::sheet::Plan,
+    sheets: Vec<unikit_diecut::Dieline>,
+}
+
+/// Packs the gang sheet and returns every sheet composed, for the preview.
+#[tauri::command]
+async fn diecut_gang(items: Vec<unikit_diecut::sheet::SheetItem>, opts: unikit_diecut::sheet::SheetOpts) -> Result<GangOut, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (plan, dls) = unikit_diecut::sheet::build(&items, &opts).map_err(|e| e.to_string())?;
+        let sheets = plan.sheets.iter().map(|s| unikit_diecut::sheet::compose(s, &dls, &opts)).collect();
+        Ok(GangOut { plan, sheets })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Exports every sheet of the gang (PDF: one page per sheet).
+#[tauri::command]
+async fn diecut_gang_export(items: Vec<unikit_diecut::sheet::SheetItem>, opts: unikit_diecut::sheet::SheetOpts, format: String, path: String) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (plan, dls) = unikit_diecut::sheet::build(&items, &opts).map_err(|e| e.to_string())?;
+        let sheets: Vec<_> = plan.sheets.iter().map(|s| unikit_diecut::sheet::compose(s, &dls, &opts)).collect();
+        // crop marks are guide lines, which a normal export leaves out
+        let layers = if opts.crop_marks { unikit_diecut::Kind::ALL.to_vec() } else { vec![] };
+        let eo = unikit_diecut::export::ExportOpts { layers, margin: 0.0, dims: false };
+        unikit_diecut::export::write(&sheets, &format, std::path::Path::new(&path), &eo).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Saves the 3D mockup picture (PNG bytes from the preview canvas).
+#[tauri::command]
+fn diecut_save_png(path: String, data: Vec<u8>) -> Result<(), String> {
+    if !path.to_lowercase().ends_with(".png") || !data.starts_with(b"\x89PNG") {
+        return Err("Only a PNG picture can be saved here.".into());
+    }
+    std::fs::write(&path, data).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn diecut_project_save(path: String, project: unikit_diecut::project::Project) -> Result<(), String> {
+    unikit_diecut::project::save(std::path::Path::new(&path), &project).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn diecut_project_open(path: String) -> Result<unikit_diecut::project::Project, String> {
+    unikit_diecut::project::load(std::path::Path::new(&path)).map_err(|e| e.to_string())
+}
+
 /// Opens a GitHub page in the user's browser (used by About › Check for Updates and Help › Report a problem).
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
@@ -686,6 +769,15 @@ pub fn run() {
             list_categories,
             press_check,
             press_fix,
+            diecut_catalog,
+            diecut_template,
+            diecut_generate,
+            diecut_export,
+            diecut_gang,
+            diecut_gang_export,
+            diecut_project_save,
+            diecut_project_open,
+            diecut_save_png,
             open_url,
             impose_nup,
             inspect_pdf,

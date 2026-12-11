@@ -1,0 +1,2474 @@
+[
+ {
+  "id": "hinge-lid-tray",
+  "model": "hinge-lid-tray",
+  "name": "Hinged-Lid Tray",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Tray",
+   "Hinged lid",
+   "Gift"
+  ],
+  "defaultsIn": {
+   "L": 6.0,
+   "W": 4.0,
+   "H": 1.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "tuck-end",
+  "model": "tuck-end",
+  "name": "Straight Tuck End",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Tuck-end",
+   "Cards",
+   "Cosmetics"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 0.6,
+   "H": 5.0
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "tuck-end--on",
+  "model": "tuck-end",
+  "name": "Mini Bottle Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Tuck-end",
+   "Bottle",
+   "New Year"
+  ],
+  "defaultsIn": {
+   "L": 2.6,
+   "W": 2.6,
+   "H": 7.75
+  },
+  "options": {
+   "windowCut": "on"
+  },
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "envelope",
+  "model": "envelope",
+  "name": "Envelope (A-style)",
+  "categories": [
+   "Envelopes & Cards"
+  ],
+  "tags": [
+   "Envelope"
+  ],
+  "defaultsIn": {
+   "L": 5.75,
+   "W": 4.375,
+   "H": 0.0
+  },
+  "options": {
+   "flap": "square"
+  },
+  "geometry": "flat fold",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "drawer-box",
+  "model": "drawer-box",
+  "name": "Drawer Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Drawer",
+   "Two-piece",
+   "Gift"
+  ],
+  "defaultsIn": {
+   "L": 4.5,
+   "W": 3.0,
+   "H": 1.3
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "reverse-tuck-end",
+  "model": "reverse-tuck-end",
+  "name": "Reverse Tuck End",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Tuck-end",
+   "Cosmetics",
+   "Pharma"
+  ],
+  "defaultsIn": {
+   "L": 4.43,
+   "W": 0.98,
+   "H": 7.29
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "gable-box",
+  "model": "gable-box",
+  "name": "Gable Top Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Gable",
+   "Handle"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 2.0,
+   "H": 3.0
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "gable-box--ribbon",
+  "model": "gable-box",
+  "name": "Scalloped Gable Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Gable",
+   "Scallop",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 2.0,
+   "H": 3.0
+  },
+  "options": {
+   "gableTop": "ribbon"
+  },
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "gable-box--starburst",
+  "model": "gable-box",
+  "name": "Bottle Gift Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Gable",
+   "Bottle",
+   "New Year"
+  ],
+  "defaultsIn": {
+   "L": 2.6,
+   "W": 2.7,
+   "H": 6.75
+  },
+  "options": {
+   "gableFront": "starburst"
+  },
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "tray-lid",
+  "model": "tray-lid",
+  "name": "Tray + Lid",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Tray + lid",
+   "Two-piece",
+   "Gift"
+  ],
+  "defaultsIn": {
+   "L": 9.0,
+   "W": 6.0,
+   "H": 2.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "tuck-top-auto-bottom",
+  "model": "tuck-top-auto-bottom",
+  "name": "Tuck-Top Auto-Bottom",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Auto-bottom",
+   "Tuck-end",
+   "Retail"
+  ],
+  "defaultsIn": {
+   "L": 4.5,
+   "W": 2.2,
+   "H": 6.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "auto-bottom",
+  "model": "auto-bottom",
+  "name": "Auto-Bottom Lock",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Auto-bottom",
+   "Retail"
+  ],
+  "defaultsIn": {
+   "L": 4.5,
+   "W": 2.2,
+   "H": 6.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "snap-lock-bottom",
+  "model": "snap-lock-bottom",
+  "name": "Tuck-Top Snap-Lock",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Snap-lock",
+   "Tuck-end",
+   "Retail"
+  ],
+  "defaultsIn": {
+   "L": 4.5,
+   "W": 2.2,
+   "H": 6.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "rsc",
+  "model": "rsc",
+  "name": "Shipping Box (RSC)",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "RSC",
+   "Shipping",
+   "Corrugated"
+  ],
+  "defaultsIn": {
+   "L": 12.0,
+   "W": 9.0,
+   "H": 6.0
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "glue-carton",
+  "model": "glue-carton",
+  "name": "Sealed-End Carton",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Sealed",
+   "Glue carton",
+   "Pharma"
+  ],
+  "defaultsIn": {
+   "L": 2.5,
+   "W": 1.4,
+   "H": 5.0
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "folded-star",
+  "model": "folded-star",
+  "name": "3D Folded Star",
+  "categories": [
+   "Decor"
+  ],
+  "tags": [
+   "Star",
+   "Ornament",
+   "Decor"
+  ],
+  "defaultsIn": {
+   "L": 5.0,
+   "W": 0.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat cut / pop-up",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "pillow-box",
+  "model": "pillow-box",
+  "name": "Pillow Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Pillow",
+   "Gift",
+   "Jewelry"
+  ],
+  "defaultsIn": {
+   "L": 5.5,
+   "W": 3.5,
+   "H": 1.2
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "presentation-folder",
+  "model": "presentation-folder",
+  "name": "Presentation Folder",
+  "categories": [
+   "Envelopes & Cards"
+  ],
+  "tags": [
+   "Folder",
+   "Business",
+   "Stationery"
+  ],
+  "defaultsIn": {
+   "L": 9.0,
+   "W": 12.0,
+   "H": 4.0
+  },
+  "options": {},
+  "geometry": "flat fold",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "gift-tag",
+  "model": "gift-tag",
+  "name": "Gift Tag",
+  "categories": [
+   "Tags & Wraps"
+  ],
+  "tags": [
+   "Tag"
+  ],
+  "defaultsIn": {
+   "L": 2.0,
+   "W": 3.5,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat cut (many-up)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "party-hat",
+  "model": "party-hat",
+  "name": "Party Hat",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Hat",
+   "Party",
+   "Cone"
+  ],
+  "defaultsIn": {
+   "L": 7.0,
+   "W": 9.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "open-tray",
+  "model": "open-tray",
+  "name": "Open Tray",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Tray",
+   "Food",
+   "Gift"
+  ],
+  "defaultsIn": {
+   "L": 8.0,
+   "W": 6.0,
+   "H": 2.0
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "cup-sleeve",
+  "model": "cup-sleeve",
+  "name": "Coffee Cup Sleeve",
+  "categories": [
+   "Tags & Wraps"
+  ],
+  "tags": [
+   "Coffee",
+   "Gift",
+   "Cafe"
+  ],
+  "defaultsIn": {
+   "L": 2.375,
+   "W": 3.5,
+   "H": 4.5
+  },
+  "options": {},
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "heart-box",
+  "model": "heart-box",
+  "name": "Heart Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Heart",
+   "Valentine",
+   "Wedding"
+  ],
+  "defaultsIn": {
+   "L": 5.0,
+   "W": 5.0,
+   "H": 1.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "cupcake-wrapper",
+  "model": "cupcake-wrapper",
+  "name": "Cupcake Wrapper",
+  "categories": [
+   "Tags & Wraps"
+  ],
+  "tags": [
+   "Cupcake",
+   "Party",
+   "Bakery"
+  ],
+  "defaultsIn": {
+   "L": 2.0,
+   "W": 3.0,
+   "H": 1.5
+  },
+  "options": {},
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "slot-tree",
+  "model": "slot-tree",
+  "name": "Classic 3D Tree",
+  "categories": [
+   "Decor"
+  ],
+  "tags": [
+   "Tree",
+   "Christmas",
+   "Decor"
+  ],
+  "defaultsIn": {
+   "L": 3.5,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {
+   "treeShape": "classic"
+  },
+  "geometry": "flat cut / pop-up",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "open-sleeve",
+  "model": "open-sleeve",
+  "name": "Open Sleeve",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Sleeve",
+   "Cosmetics"
+  ],
+  "defaultsIn": {
+   "L": 5.0,
+   "W": 3.0,
+   "H": 1.4
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "hex-box",
+  "model": "hex-box",
+  "name": "Hexagon Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Hexagon",
+   "Decorative",
+   "Gift"
+  ],
+  "defaultsIn": {
+   "L": 5.0,
+   "W": 4.3,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "advent-calendar",
+  "model": "advent-calendar",
+  "name": "Advent Calendar",
+  "categories": [
+   "Calendars"
+  ],
+  "tags": [
+   "Advent",
+   "Christmas",
+   "Calendar"
+  ],
+  "defaultsIn": {
+   "L": 9.05,
+   "W": 6.25,
+   "H": 0.75
+  },
+  "options": {},
+  "geometry": "multi-piece cards / polyhedron",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "belly-band",
+  "model": "belly-band",
+  "name": "Belly Band",
+  "categories": [
+   "Tags & Wraps"
+  ],
+  "tags": [
+   "Band",
+   "Soap",
+   "Wrap"
+  ],
+  "defaultsIn": {
+   "L": 9.0,
+   "W": 2.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat cut (many-up)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "blank-advent-calendar",
+  "model": "blank-advent-calendar",
+  "name": "Blank Advent Calendar",
+  "categories": [
+   "Calendars"
+  ],
+  "tags": [
+   "Advent",
+   "Christmas",
+   "Calendar"
+  ],
+  "defaultsIn": {
+   "L": 9.05,
+   "W": 6.25,
+   "H": 0.75
+  },
+  "options": {},
+  "geometry": "multi-piece cards / polyhedron",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "santa-box",
+  "model": "santa-box",
+  "name": "Santa Treat Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Santa",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "hex-tray-lid",
+  "model": "hex-tray-lid",
+  "name": "Hexagon Box + Lid",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Hexagon",
+   "Two-piece",
+   "Gift"
+  ],
+  "defaultsIn": {
+   "L": 5.0,
+   "W": 4.3,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "earring-card",
+  "model": "earring-card",
+  "name": "Earring Card — Rect",
+  "categories": [
+   "Display Cards"
+  ],
+  "tags": [
+   "Earring",
+   "Display"
+  ],
+  "defaultsIn": {
+   "L": 2.0,
+   "W": 3.0,
+   "H": 0.0
+  },
+  "options": {
+   "cardShape": "rect"
+  },
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "bunny-box",
+  "model": "bunny-box",
+  "name": "Bunny Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Favor",
+   "Kids"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "penguin-whole-box",
+  "model": "penguin-whole-box",
+  "name": "Whole Penguin Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Penguin",
+   "Christmas"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "snowman-tipped-box",
+  "model": "snowman-tipped-box",
+  "name": "Tipped Hat Snowman Treat Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Snowman",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "mouse-box",
+  "model": "mouse-box",
+  "name": "Mouse Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Mouse",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "bear-box",
+  "model": "bear-box",
+  "name": "Bear Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Bear",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "favor-pouch",
+  "model": "favor-pouch",
+  "name": "Pyramid Favor Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Favor",
+   "Pyramid",
+   "Party"
+  ],
+  "defaultsIn": {
+   "L": 2.5,
+   "W": 2.75,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "santa-face-box",
+  "model": "santa-face-box",
+  "name": "Santa Face Treat Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Santa",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "candy-bar-wrapper",
+  "model": "candy-bar-wrapper",
+  "name": "Candy Bar Wrapper",
+  "categories": [
+   "Tags & Wraps"
+  ],
+  "tags": [
+   "Chocolate",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 5.5,
+   "W": 2.25,
+   "H": 0.25
+  },
+  "options": {},
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "snowman-box",
+  "model": "snowman-box",
+  "name": "Snowman Treat Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Snowman",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "panda-box",
+  "model": "panda-box",
+  "name": "Panda Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Panda",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "polar-bear-hat-box",
+  "model": "polar-bear-hat-box",
+  "name": "Knit Hat Polar Bear Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Polar Bear",
+   "Christmas"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "necklace-card",
+  "model": "necklace-card",
+  "name": "Necklace Card — Flat",
+  "categories": [
+   "Display Cards"
+  ],
+  "tags": [
+   "Necklace",
+   "Display"
+  ],
+  "defaultsIn": {
+   "L": 2.5,
+   "W": 3.5,
+   "H": 0.0
+  },
+  "options": {
+   "necklaceStyle": "flat"
+  },
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "paper-lantern",
+  "model": "paper-lantern",
+  "name": "Paper Lantern",
+  "categories": [
+   "Decor"
+  ],
+  "tags": [
+   "Lantern",
+   "Decor",
+   "Party"
+  ],
+  "defaultsIn": {
+   "L": 5.0,
+   "W": 7.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat cut / pop-up",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "jar-label",
+  "model": "jar-label",
+  "name": "Jar / Product Label",
+  "categories": [
+   "Tags & Wraps"
+  ],
+  "tags": [
+   "Label",
+   "Jar",
+   "Many-up"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 2.0,
+   "H": 0.0
+  },
+  "options": {
+   "labelShape": "oval"
+  },
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "shoulder-box",
+  "model": "shoulder-box",
+  "name": "Shoulder Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Candle",
+   "Perfume",
+   "Premium"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 4.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "lion-box",
+  "model": "lion-box",
+  "name": "Lion Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Lion",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "gift-card-holder",
+  "model": "gift-card-holder",
+  "name": "Gift-Card Holder",
+  "categories": [
+   "Envelopes & Cards"
+  ],
+  "tags": [
+   "Gift card",
+   "Holder",
+   "Cards"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 3.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat fold",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "polar-bear-peek-box",
+  "model": "polar-bear-peek-box",
+  "name": "Peeking Polar Bear Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Polar Bear",
+   "Christmas"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "bunting-pennant",
+  "model": "bunting-pennant",
+  "name": "Bunting Pennant",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Bunting",
+   "Banner",
+   "Party"
+  ],
+  "defaultsIn": {
+   "L": 5.0,
+   "W": 7.0,
+   "H": 0.0
+  },
+  "options": {
+   "pennantShape": "triangle"
+  },
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "owl-box",
+  "model": "owl-box",
+  "name": "Owl Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Owl",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "cake-topper",
+  "model": "cake-topper",
+  "name": "Cake Topper",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Cake",
+   "Topper",
+   "Birthday"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 4.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "unicorn-box",
+  "model": "unicorn-box",
+  "name": "Unicorn Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Unicorn",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "penguin-box",
+  "model": "penguin-box",
+  "name": "Penguin Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Penguin",
+   "Christmas"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "elf-whole-box",
+  "model": "elf-whole-box",
+  "name": "Whole Elf Treat Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Elf",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "elf-box",
+  "model": "elf-box",
+  "name": "Elf Treat Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Elf",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "pig-box",
+  "model": "pig-box",
+  "name": "Pig Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Pig",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "snowman-whole-box",
+  "model": "snowman-whole-box",
+  "name": "Whole Snowman Treat Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Snowman",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "paper-flower",
+  "model": "paper-flower",
+  "name": "Layered Paper Flower",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Flower",
+   "Backdrop",
+   "Party"
+  ],
+  "defaultsIn": {
+   "L": 6.0,
+   "W": 0.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "cat-box",
+  "model": "cat-box",
+  "name": "Cat Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Cat",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "napkin-ring",
+  "model": "napkin-ring",
+  "name": "Napkin Ring",
+  "categories": [
+   "Tags & Wraps"
+  ],
+  "tags": [
+   "Napkin",
+   "Table",
+   "Wedding"
+  ],
+  "defaultsIn": {
+   "L": 6.0,
+   "W": 1.75,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "fox-box",
+  "model": "fox-box",
+  "name": "Fox Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Fox",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "hair-bow-card",
+  "model": "hair-bow-card",
+  "name": "Hair-Bow / Clip Card",
+  "categories": [
+   "Display Cards"
+  ],
+  "tags": [
+   "Hair bow",
+   "Clips",
+   "Handmade"
+  ],
+  "defaultsIn": {
+   "L": 2.75,
+   "W": 4.5,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "bookmark",
+  "model": "bookmark",
+  "name": "Bookmark",
+  "categories": [
+   "Tags & Wraps"
+  ],
+  "tags": [
+   "Bookmark",
+   "Tassel",
+   "Many-up"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 6.0,
+   "H": 0.0
+  },
+  "options": {
+   "bookmarkShape": "scallop"
+  },
+  "geometry": "flat cut (many-up)",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "snowflake",
+  "model": "snowflake",
+  "name": "Geometric Snowflake",
+  "categories": [
+   "Decor"
+  ],
+  "tags": [
+   "Snowflake",
+   "Winter",
+   "Decor"
+  ],
+  "defaultsIn": {
+   "L": 6.0,
+   "W": 0.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat cut / pop-up",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "sheep-box",
+  "model": "sheep-box",
+  "name": "Sheep Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Sheep",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "penguin-hat-box",
+  "model": "penguin-hat-box",
+  "name": "Santa Hat Penguin Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Penguin",
+   "Christmas"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "polar-bear-box",
+  "model": "polar-bear-box",
+  "name": "Polar Bear Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Polar Bear",
+   "Christmas"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "elf-ears-box",
+  "model": "elf-ears-box",
+  "name": "Pointy Ear Elf Treat Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Elf",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "place-card",
+  "model": "place-card",
+  "name": "Place Card / Table Tent",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Place card",
+   "Tent",
+   "Wedding"
+  ],
+  "defaultsIn": {
+   "L": 3.5,
+   "W": 2.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "built",
+  "source": "gallery"
+ },
+ {
+  "id": "window-card",
+  "model": "window-card",
+  "name": "Tree Window Card",
+  "categories": [
+   "Envelopes & Cards"
+  ],
+  "tags": [
+   "Card",
+   "Christmas",
+   "Window"
+  ],
+  "defaultsIn": {
+   "L": 4.25,
+   "W": 5.5,
+   "H": 0.0
+  },
+  "options": {
+   "windowShape": "tree"
+  },
+  "geometry": "flat fold",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "santa-suit-box",
+  "model": "santa-suit-box",
+  "name": "Santa Suit Treat Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Santa",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 1.5,
+   "W": 1.5,
+   "H": 1.75
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "bat-box",
+  "model": "bat-box",
+  "name": "Bat Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Bat",
+   "Halloween"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "reindeer-box",
+  "model": "reindeer-box",
+  "name": "Reindeer Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Reindeer",
+   "Christmas"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "twelve-animal-desk-calendar",
+  "model": "twelve-animal-desk-calendar",
+  "name": "Twelve Animals Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Animals"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "dog-box",
+  "model": "dog-box",
+  "name": "Dog Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Dog",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "floss-bobbin",
+  "model": "floss-bobbin",
+  "name": "Floss Bobbin",
+  "categories": [
+   "Display Cards"
+  ],
+  "tags": [
+   "Floss",
+   "Organizer",
+   "Many-up"
+  ],
+  "defaultsIn": {
+   "L": 1.75,
+   "W": 2.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "chick-box",
+  "model": "chick-box",
+  "name": "Chick Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Chick",
+   "Easter"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "frog-box",
+  "model": "frog-box",
+  "name": "Frog Treat Box",
+  "categories": [
+   "Boxes",
+   "Animals"
+  ],
+  "tags": [
+   "Animal",
+   "Frog",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 3.0,
+   "H": 3.5
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "paper-rosette",
+  "model": "paper-rosette",
+  "name": "Paper Rosette / Fan Medallion",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Rosette",
+   "Medallion",
+   "Party"
+  ],
+  "defaultsIn": {
+   "L": 8.0,
+   "W": 0.5,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "gable-carton",
+  "model": "gable-carton",
+  "name": "Gable Carton Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Gable",
+   "Carton",
+   "Handle"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 2.0,
+   "H": 3.0
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "bottle-neck-tag",
+  "model": "bottle-neck-tag",
+  "name": "Bottle Neck Tag",
+  "categories": [
+   "Tags & Wraps"
+  ],
+  "tags": [
+   "Tag",
+   "Bottle",
+   "New Year"
+  ],
+  "defaultsIn": {
+   "L": 2.75,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "flat cut (many-up)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "gingerbread-house",
+  "model": "gingerbread-house",
+  "name": "Gingerbread House Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "House",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 2.25,
+   "W": 1.75,
+   "H": 2.5
+  },
+  "options": {
+   "gingerTheme": "classic"
+  },
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "gingerbread-roof-house",
+  "model": "gingerbread-roof-house",
+  "name": "Gingerbread House with Lift-Off Roof",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "House",
+   "Christmas",
+   "Two-piece"
+  ],
+  "defaultsIn": {
+   "L": 2.25,
+   "W": 1.75,
+   "H": 2.5
+  },
+  "options": {
+   "gingerRoof": "gabled",
+   "gingerTheme": "classic"
+  },
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "triangle-box",
+  "model": "triangle-box",
+  "name": "Triangle Tent Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Triangle",
+   "Favor",
+   "Party"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 2.5,
+   "H": 2.165
+  },
+  "options": {
+   "triDesign": "fan",
+   "triClosure": "tuck"
+  },
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "handbag-box",
+  "model": "handbag-box",
+  "name": "Handbag Favor Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Handbag",
+   "Favor",
+   "Party"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 1.0,
+   "H": 3.0
+  },
+  "options": {
+   "bagShape": "straight",
+   "bagHandle": "arch",
+   "bagEdge": "scallop",
+   "bagCutout": "none"
+  },
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "handbag-box--flared-arch-wave-dots",
+  "model": "handbag-box",
+  "name": "Flared Handbag Favor Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Handbag",
+   "Favor",
+   "Party"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 1.0,
+   "H": 3.0
+  },
+  "options": {
+   "bagShape": "flared",
+   "bagHandle": "arch",
+   "bagEdge": "wave",
+   "bagCutout": "dots"
+  },
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "handbag-box--straight-arch-crown-tree",
+  "model": "handbag-box",
+  "name": "Christmas Tree Handbag Box",
+  "categories": [
+   "Party"
+  ],
+  "tags": [
+   "Handbag",
+   "Christmas",
+   "Favor"
+  ],
+  "defaultsIn": {
+   "L": 3.0,
+   "W": 1.0,
+   "H": 3.0
+  },
+  "options": {
+   "bagShape": "straight",
+   "bagHandle": "arch",
+   "bagEdge": "crown",
+   "bagCutout": "tree"
+  },
+  "geometry": "mixed",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "exploding-box",
+  "model": "exploding-box",
+  "name": "Exploding Box",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Exploding",
+   "Gift",
+   "Pockets"
+  ],
+  "defaultsIn": {
+   "L": 3.75,
+   "W": 3.75,
+   "H": 3.75
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "dodecahedron-calendar",
+  "model": "dodecahedron-calendar",
+  "name": "Dodecahedron Calendar 2027",
+  "categories": [
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Dodecahedron"
+  ],
+  "defaultsIn": {
+   "L": 1.2,
+   "W": 1.2,
+   "H": 1.2
+  },
+  "options": {
+   "dodecaStyle": "seasons"
+  },
+  "geometry": "multi-piece cards / polyhedron",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "animal-tab-calendar",
+  "model": "animal-tab-calendar",
+  "name": "Animal Tab Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "2027",
+   "New Year"
+  ],
+  "defaultsIn": {
+   "L": 3.75,
+   "W": 3.85,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "cat-desk-calendar",
+  "model": "cat-desk-calendar",
+  "name": "Cat Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Cat"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "dog-desk-calendar",
+  "model": "dog-desk-calendar",
+  "name": "Dog Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Dog"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "bunny-desk-calendar",
+  "model": "bunny-desk-calendar",
+  "name": "Bunny Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Bunny"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "bear-desk-calendar",
+  "model": "bear-desk-calendar",
+  "name": "Bear Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Bear"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "panda-desk-calendar",
+  "model": "panda-desk-calendar",
+  "name": "Panda Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Panda"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "fox-desk-calendar",
+  "model": "fox-desk-calendar",
+  "name": "Fox Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Fox"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "pig-desk-calendar",
+  "model": "pig-desk-calendar",
+  "name": "Pig Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Pig"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "mouse-desk-calendar",
+  "model": "mouse-desk-calendar",
+  "name": "Mouse Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Mouse"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "lion-desk-calendar",
+  "model": "lion-desk-calendar",
+  "name": "Lion Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Lion"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "sheep-desk-calendar",
+  "model": "sheep-desk-calendar",
+  "name": "Sheep Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Sheep"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "frog-desk-calendar",
+  "model": "frog-desk-calendar",
+  "name": "Frog Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Frog"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "owl-desk-calendar",
+  "model": "owl-desk-calendar",
+  "name": "Owl Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Owl"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "chick-desk-calendar",
+  "model": "chick-desk-calendar",
+  "name": "Chick Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Chick"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "unicorn-desk-calendar",
+  "model": "unicorn-desk-calendar",
+  "name": "Unicorn Desk Calendar 2027",
+  "categories": [
+   "Animals",
+   "Calendars"
+  ],
+  "tags": [
+   "Calendar",
+   "New Year",
+   "Unicorn"
+  ],
+  "defaultsIn": {
+   "L": 4.0,
+   "W": 5.0,
+   "H": 0.0
+  },
+  "options": {},
+  "geometry": "folding carton + face art",
+  "status": "planned",
+  "source": "gallery"
+ },
+ {
+  "id": "roll-end-mailer",
+  "model": "roll-end-mailer",
+  "name": "Roll-End Mailer",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Mailer",
+   "E-commerce"
+  ],
+  "defaultsIn": {
+   "L": 8.0,
+   "W": 6.0,
+   "H": 2.0
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "docs page only"
+ },
+ {
+  "id": "flip-top-mailer",
+  "model": "flip-top-mailer",
+  "name": "Flip-Top Mailer",
+  "categories": [
+   "Boxes"
+  ],
+  "tags": [
+   "Mailer",
+   "E-commerce"
+  ],
+  "defaultsIn": {
+   "L": 8.0,
+   "W": 6.0,
+   "H": 2.0
+  },
+  "options": {},
+  "geometry": "folding carton (fold tree)",
+  "status": "planned",
+  "source": "docs page only"
+ }
+]

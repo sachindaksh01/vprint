@@ -7,7 +7,7 @@ export interface Cmd { id: string; label: string; cat: string; def: string[]; ti
 
 const MODULES: [string, string][] = [
   ['nup', 'N-up'], ['cut', 'Cut stack'], ['book', 'Booklet'], ['side', 'Side Binding'], ['dutch', 'Dutch cut'], ['gang', 'Gang up'], ['plate', 'Plate'],
-  ['check', 'Press Check'], ['vdp', 'VDP'], ['die', 'Dieline Studio'], ['ai', 'AI Design Fix'], ['border', 'Border Fit'], ['est', 'Estimate'],
+  ['check', 'Press Check'], ['vdp', 'VDP'], ['die', 'Die Cut Studio'], ['ai', 'AI Design Fix'], ['border', 'Border Fit'], ['est', 'Estimate'],
   ['pdf', 'PDF Tools'], ['shrink', 'Shrink PDF'], ['edit', 'Editor'], ['chat', 'Chat'],
 ]
 
