@@ -47,8 +47,13 @@ export interface Entry {
 /** A design saved by the user ("My templates"), kept in localStorage. */
 export interface Mine { name: string; template: string; values: Values; unit: Unit; saved: string }
 
-export type Unit = 'in' | 'mm'
+/** The app-wide unit from the top bar (mm · cm · inch · pt). */
+export type Unit = 'mm' | 'cm' | 'in' | 'pt'
 export const IN = 25.4
+const PER: Record<Unit, number> = { mm: 1, cm: 10, in: IN, pt: IN / 72 }
+/** decimals shown and the arrow-key step for each unit */
+export const digits = (u: Unit) => ({ mm: 1, cm: 2, in: 2, pt: 1 })[u]
+export const stepOf = (u: Unit) => ({ mm: 0.5, cm: 0.05, in: 0.0625, pt: 1 })[u]
 
 export const KIND_STYLE: Record<Kind, { colour: string; label: string; dash?: number[] }> = {
   bleed: { colour: '#1f9d55', label: 'Bleed' },
@@ -77,9 +82,9 @@ export const SHEETS: [string, string, number, number][] = [
   ['sra2', 'SRA2 450 × 640 mm', 450, 640],
 ]
 
-export const toUnit = (mm: number, u: Unit) => (u === 'in' ? mm / IN : mm)
-export const fromUnit = (v: number, u: Unit) => (u === 'in' ? v * IN : v)
-export const show = (mm: number, u: Unit) => (u === 'in' ? `${(mm / IN).toFixed(2)} in` : `${mm.toFixed(1)} mm`)
+export const toUnit = (mm: number, u: Unit) => mm / PER[u]
+export const fromUnit = (v: number, u: Unit) => v * PER[u]
+export const show = (mm: number, u: Unit) => `${toUnit(mm, u).toFixed(digits(u))} ${u}`
 
 /** Values for a library entry: the reference's default L × W × H (inches) plus its option preset. */
 export function entryValues(e: Entry, info: TemplateInfo): Values {

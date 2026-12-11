@@ -1,6 +1,6 @@
 # 16 · Testing
 
-`cargo test -p unikit-diecut`: **30 tests pass**. Clippy is clean.
+`cargo test -p unikit-diecut`: **38 tests pass**. Clippy is clean.
 - geometry: arcs true to radius, sagitta direction, offset, rounded-rect area, transforms;
 - model: hinge → crease, outline → cut, T-junction split, slits;
 - params: clamping and problems;
@@ -9,6 +9,9 @@
 - tuck crease length; reverse-tuck lid placement; tongue refusal;
 - tray lid clearance and hinged lid parent; RSC flat size;
 - cards: slits, fold, refusal, tag ring, every shape, belly-band glue and tuck;
+- every built catalog entry generates at its library size and options with no problems and no overlapping panels;
+- character head on the front panel only; desk calendar cuts twelve cards; advent 24 perforated doors;
+- dodecahedron: 12 faces, 19 edge pairs, 19 glue tabs; gable handle strips meet when folded;
 - exports (SVG / PDF / multi-page PDF / DXF); gang packing; project round trip.
 
 UI: `tsc -b` is clean. Browser run on 2026-12-11 against the real engine, through a temporary HTTP bridge since removed:
@@ -20,5 +23,7 @@ UI: `tsc -b` is clean. Browser run on 2026-12-11 against the real engine, throug
 - project save and reopen; My templates save and open;
 - PNG mockup; 3D fold of tuck box and hinged-lid tray;
 - no console errors.
+
+Second pass (2026-12-11): library 109 built cards with thumbnails; sizes follow the global unit (checked in cm); the Die Cut in/mm toggle is gone; gable box 2D and 3D checked.
 
 Not yet run inside the real Tauri window.

@@ -37,3 +37,22 @@ L, W and H are outside sizes; inside sizes first add 2t. Tolerances in tests are
 - Gift tag: luggage / ticket / scallop / rounded, hole, separate reinforcing ring.
 - Bookmark: rounded / pointed / scallop, tassel hole.
 - Proportions (chamfers, scallop pitch, hole positions) are Vprint's own. **UNVERIFIED**.
+
+## Second pass (94 entries)
+
+Shared kit (`templates/kit.rs`): every folding carton is a run of four body panels (L, W, L, W) plus a glue flap; ends choose tuck / auto (crash-lock) / 1-2-3 snap / glued / open.
+
+- **Tuck-top auto-bottom, auto-bottom, snap-lock**: the body above, with a crash-lock or 1-2-3 snap bottom. Crash-lock hooks are W/2 deep with a 45° glue triangle. **UNVERIFIED** (hook depth and glue triangle are Vprint's own).
+- **Character treat boxes (31)**: a tuck-end body; the front panel carries a head silhouette (ears, horns, hats) cut above the top crease, scaled by `headSize`. Silhouettes are Vprint's own drawings, not traced. **UNVERIFIED**.
+- **Desk calendars (16)**: a triangular tent (two faces + base + glue), with one card, twelve cards or tabbed cards cut beside it.
+- **Gable box / carton**: roof pitch 50°; the gusset is a centre triangle and two side triangles that fold by −(180 − acos(sin²α)); two handle strips meet back to back above the roof (checked by test: they land within 2 mm). Window: none / starburst / heart / circle. **UNVERIFIED**: pitch and handle slot size.
+- **Drawer box**: tray of L × W × H inside a sleeve 2 card thicknesses larger, thumb notch on the sleeve.
+- **Heart box, hex box, hex tray + lid, triangle (pyramid) box**: prism walls on an n-gon base, lid scaled by the clearance. Hex needs 0.5·L ≤ W ≤ 1.2·L; pyramid needs W > 0.55·L; outside that the template refuses with a message.
+- **Shoulder box, exploding box, handbag box, favor pouch, gingerbread houses**: Vprint's own layouts. **UNVERIFIED**.
+- **Roll-end mailer, flip-top mailer**: tray with double-wall front, dust-flap ears and a tuck lid; refuses when H > 0.9 W.
+- **Advent calendars**: box tray + lid tray; 24 doors are perforated on three sides with a crease hinge.
+- **Dodecahedron calendar**: 12 regular pentagons; the net is searched for one that closes without overlap, then the 19 free edge pairs (matched by their folded 3D ends) get glue tabs. Fold angle 63.435° (180° − dihedral 116.565°).
+- **Envelope, presentation folder, window card, jewellery cards, hair-bow card, floss bobbin, jar label, bottle-neck tag, napkin ring, candy-bar wrapper**: flat cuts with creases; proportions **UNVERIFIED**.
+- **Cup sleeve, cupcake wrapper**: true frustum development: outer radius R₂ = r₂·s/(r₂ − r₁), sweep θ = 2π(r₂ − r₁)/s, where s is the slant; above 330° the template refuses.
+- **Party hat**: cone sector, θ = 360°·(L/2)/√((L/2)² + H²).
+- **Bunting, cake topper, paper flower, rosette, folded star, slot-together tree, paper lantern, snowflake**: flat decor; proportions **UNVERIFIED**.

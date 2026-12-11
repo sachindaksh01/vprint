@@ -10,11 +10,10 @@ import { DielineCanvas } from './DielineCanvas'
 import { Fold3DView } from './Fold3DView'
 import './diecut.css'
 import {
-  IN, KIND_STYLE, SHEETS, defaults, entryValues, fitCount, fromUnit, polyLength, show, toUnit,
+  IN, KIND_STYLE, SHEETS, defaults, digits, entryValues, fitCount, fromUnit, polyLength, show, stepOf, toUnit,
   type Dieline, type Entry, type Generated, type Kind, type Mine, type Spec, type TemplateInfo, type Unit, type Values,
 } from './types'
 
-const LS_UNIT = 'unikit.diecut.unit'
 const LS_MINE = 'unikit.diecut.mine'
 const LS_GANG = 'unikit.diecut.gang'
 const KINDS: Kind[] = ['bleed', 'glue', 'crease', 'perf', 'cut', 'guide']
@@ -84,13 +83,13 @@ function Field(props: { spec: Spec; value: Values[string] | undefined; unit: Uni
       </div>
     )
   }
-  const step = unit === 'in' ? 0.0625 : 0.5
+  const step = stepOf(unit)
   return (
     <div style={{ marginTop: 8 }}>
       {label}
       <Num value={toUnit(mm, unit)} min={toUnit(s.min, unit)} max={toUnit(s.max, unit)} step={step} onChange={(v) => onChange(fromUnit(v, unit))} />
       <div className="hint" style={{ marginTop: 3 }}>
-        {toUnit(s.min, unit).toFixed(unit === 'in' ? 2 : 1)} – {toUnit(s.max, unit).toFixed(unit === 'in' ? 2 : 1)} {unit}{s.help ? ` · ${s.help}` : ''}
+        {toUnit(s.min, unit).toFixed(digits(unit))} – {toUnit(s.max, unit).toFixed(digits(unit))} {unit}{s.help ? ` · ${s.help}` : ''}
       </div>
     </div>
   )
@@ -98,8 +97,9 @@ function Field(props: { spec: Spec; value: Values[string] | undefined; unit: Uni
 
 /* ───────── main view ───────── */
 
-export function DieCutView(props: { flash: (t: string) => void }) {
-  const { flash } = props
+/** `unit` is the app-wide unit chosen in the top bar. */
+export function DieCutView(props: { flash: (t: string) => void; unit: Unit }) {
+  const { flash, unit } = props
   const [catalog, setCatalog] = useState<Entry[]>([])
   const [infos, setInfos] = useState<Record<string, TemplateInfo>>({})
   const [thumbs, setThumbs] = useState<Record<string, Dieline>>({})
@@ -108,11 +108,6 @@ export function DieCutView(props: { flash: (t: string) => void }) {
   const [cat, setCat] = useState('All')
   const [status, setStatus] = useState<'all' | 'built' | 'planned'>('all')
   const [query, setQuery] = useState('')
-  const [unit, setUnitState] = useState<Unit>(() => (localStorage.getItem(LS_UNIT) === 'mm' ? 'mm' : 'in'))
-  const setUnit = (u: Unit) => {
-    setUnitState(u)
-    localStorage.setItem(LS_UNIT, u)
-  }
   const [mine, setMine] = useState<Mine[]>(() => readJson<Mine[]>(LS_MINE, []))
   const [gang, setGang] = useState<GangItem[]>(() => readJson<GangItem[]>(LS_GANG, []))
   useEffect(() => localStorage.setItem(LS_MINE, JSON.stringify(mine)), [mine])
@@ -280,7 +275,6 @@ export function DieCutView(props: { flash: (t: string) => void }) {
     if (typeof p !== 'string') return
     try {
       const pr = await invoke<{ name: string; template: string; values: Values; unit: Unit }>('diecut_project_open', { path: p })
-      if (pr.unit === 'in' || pr.unit === 'mm') setUnit(pr.unit)
       await openEditor(pr.template, pr.name, pr.template, pr.values)
       flash(`Opened ${baseName(p)}`)
     } catch (e) {
@@ -290,7 +284,7 @@ export function DieCutView(props: { flash: (t: string) => void }) {
 
   const saveMine = () => {
     if (!cur) return
-    const name = myName.trim() || `${cur.name} ${toUnit(Number(values.L ?? 0), unit).toFixed(2)}×${toUnit(Number(values.W ?? 0), unit).toFixed(2)}`
+    const name = myName.trim() || `${cur.name} ${toUnit(Number(values.L ?? 0), unit).toFixed(digits(unit))}×${toUnit(Number(values.W ?? 0), unit).toFixed(digits(unit))} ${unit}`
     setMine((m) => [...m.filter((x) => x.name !== name), { name, template: cur.info.id, values: { ...(gen?.values ?? values) }, unit, saved: new Date().toISOString() }])
     setMyName('')
     flash(`“${name}” saved to My templates`)
@@ -365,7 +359,6 @@ export function DieCutView(props: { flash: (t: string) => void }) {
         <button className={mode === 'editor' ? 'on' : ''} disabled={!cur} onClick={() => setMode('editor')}>{cur ? cur.name : 'Editor'}</button>
         <button className={mode === 'gang' ? 'on' : ''} onClick={() => setMode('gang')}>Gang sheet{gang.length ? ` (${gang.reduce((s, g) => s + g.copies, 0)})` : ''}</button>
       </div>
-      <Seg value={unit} options={[['in', 'in'], ['mm', 'mm']]} onChange={setUnit} />
     </div>
   )
 
@@ -444,7 +437,7 @@ export function DieCutView(props: { flash: (t: string) => void }) {
                         <div className="dc-name">{e.name}</div>
                         <div className="dc-tags">
                           {e.categories.join(' · ')}
-                          {e.defaultsIn.L ? ` · ${e.defaultsIn.L}×${e.defaultsIn.W ?? '–'}${e.defaultsIn.H ? `×${e.defaultsIn.H}` : ''} in` : ''}
+                          {e.defaultsIn.L ? ` · ${['L', 'W', 'H'].filter((k) => e.defaultsIn[k]).map((k) => toUnit(e.defaultsIn[k] * IN, unit).toFixed(digits(unit))).join('×')} ${unit}` : ''}
                         </div>
                         {!ready && <span className="dc-badge">Planned</span>}
                       </div>
@@ -472,13 +465,13 @@ export function DieCutView(props: { flash: (t: string) => void }) {
             </select>
             {gSheet === 'custom' && (
               <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                <div style={{ flex: 1 }}><div className="lbl">Width ({unit})</div><Num value={toUnit(gCustom[0], unit)} min={toUnit(50, unit)} max={toUnit(2000, unit)} step={unit === 'in' ? 0.25 : 1} onChange={(v) => setGCustom([fromUnit(v, unit), gCustom[1]])} /></div>
-                <div style={{ flex: 1 }}><div className="lbl">Height ({unit})</div><Num value={toUnit(gCustom[1], unit)} min={toUnit(50, unit)} max={toUnit(2000, unit)} step={unit === 'in' ? 0.25 : 1} onChange={(v) => setGCustom([gCustom[0], fromUnit(v, unit)])} /></div>
+                <div style={{ flex: 1 }}><div className="lbl">Width ({unit})</div><Num value={toUnit(gCustom[0], unit)} min={toUnit(50, unit)} max={toUnit(2000, unit)} step={stepOf(unit)} onChange={(v) => setGCustom([fromUnit(v, unit), gCustom[1]])} /></div>
+                <div style={{ flex: 1 }}><div className="lbl">Height ({unit})</div><Num value={toUnit(gCustom[1], unit)} min={toUnit(50, unit)} max={toUnit(2000, unit)} step={stepOf(unit)} onChange={(v) => setGCustom([gCustom[0], fromUnit(v, unit)])} /></div>
               </div>
             )}
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <div style={{ flex: 1 }}><div className="lbl">Gap ({unit})</div><Num value={toUnit(gGap, unit)} min={0} max={toUnit(25, unit)} step={unit === 'in' ? 0.05 : 0.5} onChange={(v) => setGGap(fromUnit(v, unit))} /></div>
-              <div style={{ flex: 1 }}><div className="lbl">Margin ({unit})</div><Num value={toUnit(gMargin, unit)} min={0} max={toUnit(50, unit)} step={unit === 'in' ? 0.05 : 0.5} onChange={(v) => setGMargin(fromUnit(v, unit))} /></div>
+              <div style={{ flex: 1 }}><div className="lbl">Gap ({unit})</div><Num value={toUnit(gGap, unit)} min={0} max={toUnit(25, unit)} step={stepOf(unit)} onChange={(v) => setGGap(fromUnit(v, unit))} /></div>
+              <div style={{ flex: 1 }}><div className="lbl">Margin ({unit})</div><Num value={toUnit(gMargin, unit)} min={0} max={toUnit(50, unit)} step={stepOf(unit)} onChange={(v) => setGMargin(fromUnit(v, unit))} /></div>
             </div>
             <Check on={gRotate} onChange={setGRotate}>Allow turning 90°</Check>
             <Check on={gCrop} onChange={setGCrop}>Crop marks</Check>
@@ -571,7 +564,7 @@ export function DieCutView(props: { flash: (t: string) => void }) {
             {SHEETS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           <div className="lbl" style={{ marginTop: 8 }}>Gutter ({unit})</div>
-          <Num value={toUnit(gutter, unit)} min={0} max={toUnit(25, unit)} step={unit === 'in' ? 0.05 : 0.5} onChange={(v) => setGutter(fromUnit(v, unit))} />
+          <Num value={toUnit(gutter, unit)} min={0} max={toUnit(25, unit)} step={stepOf(unit)} onChange={(v) => setGutter(fromUnit(v, unit))} />
           <div style={{ marginTop: 8, fontWeight: 600 }}>{d ? (fitN ? `${fitN} up on this sheet` : 'Does not fit on this sheet') : '…'}</div>
         </Card>
         <Card title="Export (exact 1:1)" help="PDF has a layer per line type and the cut in the CutContour spot colour; DXF is R12 in millimetres.">

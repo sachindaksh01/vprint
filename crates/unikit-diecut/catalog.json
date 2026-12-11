@@ -86,7 +86,7 @@
    "flap": "square"
   },
   "geometry": "flat fold",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -108,7 +108,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -151,7 +151,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -175,7 +175,7 @@
    "gableTop": "ribbon"
   },
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -199,7 +199,7 @@
    "gableFront": "starburst"
   },
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -243,7 +243,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -264,7 +264,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -286,7 +286,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -352,7 +352,7 @@
   },
   "options": {},
   "geometry": "flat cut / pop-up",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -396,7 +396,7 @@
   },
   "options": {},
   "geometry": "flat fold",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -438,7 +438,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -482,7 +482,7 @@
   },
   "options": {},
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -504,7 +504,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -526,7 +526,7 @@
   },
   "options": {},
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -550,7 +550,7 @@
    "treeShape": "classic"
   },
   "geometry": "flat cut / pop-up",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -593,7 +593,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -615,7 +615,7 @@
   },
   "options": {},
   "geometry": "multi-piece cards / polyhedron",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -659,7 +659,7 @@
   },
   "options": {},
   "geometry": "multi-piece cards / polyhedron",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -681,7 +681,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -703,7 +703,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -726,7 +726,7 @@
    "cardShape": "rect"
   },
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -749,7 +749,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -772,7 +772,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -794,7 +794,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -817,7 +817,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -840,7 +840,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -862,7 +862,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -884,7 +884,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -906,7 +906,7 @@
   },
   "options": {},
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -928,7 +928,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -951,7 +951,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -974,7 +974,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -997,7 +997,7 @@
    "necklaceStyle": "flat"
   },
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1019,7 +1019,7 @@
   },
   "options": {},
   "geometry": "flat cut / pop-up",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1043,7 +1043,7 @@
    "labelShape": "oval"
   },
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1065,7 +1065,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1088,7 +1088,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1133,7 +1133,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1157,7 +1157,7 @@
    "pennantShape": "triangle"
   },
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1180,7 +1180,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1202,7 +1202,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1225,7 +1225,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1248,7 +1248,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1270,7 +1270,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1292,7 +1292,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1315,7 +1315,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1337,7 +1337,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1359,7 +1359,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1382,7 +1382,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1404,7 +1404,7 @@
   },
   "options": {},
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1427,7 +1427,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1449,7 +1449,7 @@
   },
   "options": {},
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1495,7 +1495,7 @@
   },
   "options": {},
   "geometry": "flat cut / pop-up",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1518,7 +1518,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1541,7 +1541,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1564,7 +1564,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1586,7 +1586,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1632,7 +1632,7 @@
    "windowShape": "tree"
   },
   "geometry": "flat fold",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1654,7 +1654,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1677,7 +1677,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1700,7 +1700,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1723,7 +1723,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1746,7 +1746,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1768,7 +1768,7 @@
   },
   "options": {},
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1791,7 +1791,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1814,7 +1814,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1836,7 +1836,7 @@
   },
   "options": {},
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1858,7 +1858,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1880,7 +1880,7 @@
   },
   "options": {},
   "geometry": "flat cut (many-up)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1904,7 +1904,7 @@
    "gingerTheme": "classic"
   },
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1929,7 +1929,7 @@
    "gingerTheme": "classic"
   },
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1954,7 +1954,7 @@
    "triClosure": "tuck"
   },
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -1981,7 +1981,7 @@
    "bagCutout": "none"
   },
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2008,7 +2008,7 @@
    "bagCutout": "dots"
   },
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2035,7 +2035,7 @@
    "bagCutout": "tree"
   },
   "geometry": "mixed",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2057,7 +2057,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2081,7 +2081,7 @@
    "dodecaStyle": "seasons"
   },
   "geometry": "multi-piece cards / polyhedron",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2104,7 +2104,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2127,7 +2127,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2150,7 +2150,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2173,7 +2173,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2196,7 +2196,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2219,7 +2219,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2242,7 +2242,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2265,7 +2265,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2288,7 +2288,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2311,7 +2311,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2334,7 +2334,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2357,7 +2357,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2380,7 +2380,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2403,7 +2403,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2426,7 +2426,7 @@
   },
   "options": {},
   "geometry": "folding carton + face art",
-  "status": "planned",
+  "status": "built",
   "source": "gallery"
  },
  {
@@ -2447,7 +2447,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "docs page only"
  },
  {
@@ -2468,7 +2468,7 @@
   },
   "options": {},
   "geometry": "folding carton (fold tree)",
-  "status": "planned",
+  "status": "built",
   "source": "docs page only"
  }
 ]

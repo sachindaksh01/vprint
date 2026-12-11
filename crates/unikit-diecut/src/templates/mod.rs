@@ -5,8 +5,15 @@ use crate::geom::{self, P};
 use crate::model::Draft;
 use crate::params::{ParamSpec, Params};
 
+mod boxes;
+mod calendar;
 mod cards;
 mod carton;
+mod charbox;
+mod flat;
+mod heads;
+pub(crate) mod kit;
+mod party;
 mod pillow;
 mod rsc;
 mod sleeve;
@@ -19,6 +26,33 @@ pub trait Template: Sync + Send {
     /// template parameters; the common material + bleed parameters are added by the registry
     fn params(&self) -> Vec<ParamSpec>;
     fn build(&self, p: &Params, d: &mut Draft) -> Result<(), String>;
+}
+
+/// A template written as two plain functions, for the many small templates.
+pub struct Fx {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub summary: &'static str,
+    pub params: fn() -> Vec<ParamSpec>,
+    pub build: fn(&Params, &mut Draft) -> Result<(), String>,
+}
+
+impl Template for Fx {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn name(&self) -> &'static str {
+        self.name
+    }
+    fn summary(&self) -> &'static str {
+        self.summary
+    }
+    fn params(&self) -> Vec<ParamSpec> {
+        (self.params)()
+    }
+    fn build(&self, p: &Params, d: &mut Draft) -> Result<(), String> {
+        (self.build)(p, d)
+    }
 }
 
 static ALL: &[&dyn Template] = &[
@@ -36,6 +70,96 @@ static ALL: &[&dyn Template] = &[
     &cards::BellyBand,
     &cards::GiftTag,
     &cards::Bookmark,
+    &charbox::BUNNY,
+    &charbox::MOUSE,
+    &charbox::BEAR,
+    &charbox::PANDA,
+    &charbox::LION,
+    &charbox::OWL,
+    &charbox::UNICORN,
+    &charbox::PIG,
+    &charbox::CAT,
+    &charbox::FOX,
+    &charbox::SHEEP,
+    &charbox::BAT,
+    &charbox::REINDEER,
+    &charbox::DOG,
+    &charbox::CHICK,
+    &charbox::FROG,
+    &charbox::PENGUIN,
+    &charbox::PENGUIN_WHOLE,
+    &charbox::PENGUIN_HAT,
+    &charbox::POLAR_BEAR,
+    &charbox::POLAR_BEAR_HAT,
+    &charbox::POLAR_BEAR_PEEK,
+    &charbox::SANTA,
+    &charbox::SANTA_FACE,
+    &charbox::SANTA_SUIT,
+    &charbox::SNOWMAN,
+    &charbox::SNOWMAN_TIPPED,
+    &charbox::SNOWMAN_WHOLE,
+    &charbox::ELF,
+    &charbox::ELF_WHOLE,
+    &charbox::ELF_EARS,
+    &charbox::CAL_CAT,
+    &charbox::CAL_DOG,
+    &charbox::CAL_BUNNY,
+    &charbox::CAL_BEAR,
+    &charbox::CAL_PANDA,
+    &charbox::CAL_FOX,
+    &charbox::CAL_PIG,
+    &charbox::CAL_MOUSE,
+    &charbox::CAL_LION,
+    &charbox::CAL_SHEEP,
+    &charbox::CAL_FROG,
+    &charbox::CAL_OWL,
+    &charbox::CAL_CHICK,
+    &charbox::CAL_UNICORN,
+    &charbox::CAL_TWELVE,
+    &charbox::CAL_TABS,
+    &boxes::TUCK_TOP_AUTO_BOTTOM,
+    &boxes::AUTO_BOTTOM,
+    &boxes::SNAP_LOCK_BOTTOM,
+    &boxes::GABLE_BOX,
+    &boxes::GABLE_CARTON,
+    &boxes::DRAWER_BOX,
+    &boxes::HEART_BOX,
+    &boxes::HEX_BOX,
+    &boxes::HEX_TRAY_LID,
+    &boxes::SHOULDER_BOX,
+    &boxes::EXPLODING_BOX,
+    &boxes::ROLL_END_MAILER,
+    &boxes::FLIP_TOP_MAILER,
+    &boxes::TRIANGLE_BOX,
+    &boxes::HANDBAG_BOX,
+    &boxes::FAVOR_POUCH,
+    &boxes::GINGERBREAD_HOUSE,
+    &boxes::GINGERBREAD_ROOF_HOUSE,
+    &calendar::ADVENT,
+    &calendar::BLANK_ADVENT,
+    &calendar::DODECAHEDRON,
+    &flat::ENVELOPE,
+    &flat::PRESENTATION_FOLDER,
+    &flat::WINDOW_CARD,
+    &flat::EARRING_CARD,
+    &flat::NECKLACE_CARD,
+    &flat::HAIR_BOW_CARD,
+    &flat::FLOSS_BOBBIN,
+    &flat::JAR_LABEL,
+    &flat::BOTTLE_NECK_TAG,
+    &flat::NAPKIN_RING,
+    &flat::CUP_SLEEVE,
+    &flat::CUPCAKE_WRAPPER,
+    &flat::CANDY_BAR_WRAPPER,
+    &party::PARTY_HAT,
+    &party::BUNTING,
+    &party::CAKE_TOPPER,
+    &party::PAPER_FLOWER,
+    &party::PAPER_ROSETTE,
+    &party::FOLDED_STAR,
+    &party::SLOT_TREE,
+    &party::PAPER_LANTERN,
+    &party::SNOWFLAKE,
 ];
 
 pub fn all() -> &'static [&'static dyn Template] {
@@ -109,6 +233,58 @@ mod tests {
     use super::*;
     use crate::params::Values;
 
+    /// No panel may lie on top of another in the flat: a corner of one strictly inside another
+    /// (away from its edges) means two pieces of card in the same place.
+    fn assert_no_overlap(d: &crate::model::Dieline, what: &str) {
+        let ps = &d.panels;
+        let boxes: Vec<[f64; 4]> = ps.iter().map(|p| geom::bbox(p.poly.iter().copied()).unwrap_or([0.0; 4])).collect();
+        for i in 0..ps.len() {
+            for j in 0..ps.len() {
+                if i == j {
+                    continue;
+                }
+                let (a, b) = (boxes[i], boxes[j]);
+                if a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1] {
+                    continue;
+                }
+                let poly = &ps[j].poly;
+                let n = poly.len();
+                for &q in ps[i].poly.iter().chain(std::iter::once(&geom::centroid(&ps[i].poly))) {
+                    let near_edge = (0..n).any(|k| geom::seg_dist(q, poly[k], poly[(k + 1) % n]).0 < 0.05);
+                    assert!(near_edge || !geom::point_in_poly(q, poly), "{what}: {} overlaps {}", ps[i].name, ps[j].name);
+                }
+            }
+        }
+    }
+
+    /// Every library entry the app marks as built opens with its own sizes and options, with no complaint.
+    #[test]
+    fn every_built_catalog_entry_generates_cleanly() {
+        let cat: Vec<serde_json::Value> = serde_json::from_str(crate::catalog_json()).unwrap();
+        for e in cat.iter().filter(|e| e["status"] == "built") {
+            let model = e["model"].as_str().unwrap();
+            let t = find(model).unwrap_or_else(|| panic!("{model} is marked built but has no template"));
+            let specs = specs(t);
+            let mut v = Values::new();
+            for (k, x) in e["defaultsIn"].as_object().unwrap() {
+                if specs.iter().any(|s| &s.key == k) && x.as_f64().unwrap_or(0.0) > 0.0 {
+                    v.insert(k.clone(), serde_json::json!(x.as_f64().unwrap() * crate::params::IN));
+                }
+            }
+            for (k, x) in e["options"].as_object().unwrap() {
+                let s = specs.iter().find(|s| &s.key == k).unwrap_or_else(|| panic!("{}: option {k} is not a parameter", e["id"]));
+                let val = match s.kind {
+                    crate::params::ParamKind::Flag { .. } => serde_json::json!(x == "on" || x == "true"),
+                    _ => x.clone(),
+                };
+                v.insert(k.clone(), val);
+            }
+            let g = crate::generate(model, &v).unwrap_or_else(|err| panic!("{}: {err}", e["id"]));
+            assert!(g.problems.is_empty(), "{}: {:?}", e["id"], g.problems);
+            assert_no_overlap(&g.dieline, e["id"].as_str().unwrap());
+        }
+    }
+
     /// Every template builds at its defaults, at its smallest and at its largest sizes, and
     /// the result is a closed, non-crossing outline with creases inside it.
     #[test]
@@ -147,6 +323,7 @@ mod tests {
                 for o in &outlines {
                     assert!(!geom::self_intersects(&o.pts), "{} {pick}: outline crosses itself", t.id());
                 }
+                assert_no_overlap(d, &format!("{} {pick}", t.id()));
             }
         }
     }

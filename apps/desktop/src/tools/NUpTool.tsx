@@ -1257,7 +1257,7 @@ export default function NUpTool() {
       {a.pdf && <PdfToolsView flash={flash} />}
       {a.editor && <EditorView flash={flash} />}
       {a.check && <PressCheckView flash={flash} />}
-      {a.diecut && <DieCutView flash={flash} />}
+      {a.diecut && <DieCutView flash={flash} unit={unit} />}
       <div className="main" style={a.pdf || a.editor || a.check || a.diecut ? { display: 'none' } : undefined}>
         <div className="left">
           {!own && <Card title="Sheet" help="The paper the pages are printed on.">

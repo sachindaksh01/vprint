@@ -135,6 +135,7 @@ pub struct Draft {
     piece_names: Vec<String>,
     warnings: Vec<String>,
     no_3d: bool,
+    joins: Vec<[P; 2]>,
 }
 
 impl Draft {
@@ -180,6 +181,12 @@ impl Draft {
         self.no_3d = true;
     }
 
+    /// Marks the edge a–b that two panels share, but that is not a hinge of the fold tree, as a
+    /// crease too (a closed loop of folds, e.g. a gable gusset).
+    pub fn fold_line(&mut self, a: P, b: P) {
+        self.joins.push([a, b]);
+    }
+
     pub fn glue(&mut self, panel: usize) {
         if let Some(p) = self.panels.get_mut(panel) {
             p.glue = true;
@@ -206,7 +213,7 @@ impl Draft {
     }
 
     pub fn finish(self, bleed: f64) -> Dieline {
-        let Draft { panels, extra, dims, piece_names, warnings, no_3d } = self;
+        let Draft { panels, extra, dims, piece_names, warnings, no_3d, joins } = self;
         let q = |v: f64| (v * 1e6).round() as i64;
         let key = |p: P| (q(p[0]), q(p[1]));
 
@@ -242,7 +249,7 @@ impl Draft {
                 }
             }
         }
-        let mut hinges: Vec<[P; 2]> = Vec::new();
+        let mut hinges: Vec<[P; 2]> = joins;
         for p in &panels {
             if p.hinge_path.len() >= 2 {
                 hinges.extend(p.hinge_path.windows(2).map(|w| [w[0], w[1]]));
