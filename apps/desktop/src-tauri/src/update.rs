@@ -34,10 +34,10 @@ struct Progress {
 }
 
 fn get(url: &str) -> Result<ureq::http::Response<ureq::Body>, String> {
-    ureq::get(url)
-        .header("User-Agent", "Vprint-updater")
-        .call()
-        .map_err(|e| format!("Download failed: {e}"))
+    ureq::get(url).header("User-Agent", "Vprint-updater").call().map_err(|e| match e {
+        ureq::Error::StatusCode(404) => "This version is still being published on GitHub. Try again in a few minutes.".to_string(),
+        e => format!("Download failed: {e}"),
+    })
 }
 
 fn fetch_sha(url: &str) -> Result<String, String> {

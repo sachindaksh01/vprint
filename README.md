@@ -67,7 +67,7 @@ Make the Windows setup (written to `Builds\v<version>\`, which git ignores):
 powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
 ```
 
-Publishing a release: set the new version in `apps/desktop/src-tauri/tauri.conf.json` (and `apps/desktop/package.json`), push, then push a tag `v<version>`. The *Release* workflow builds the setup and publishes it with its `.sha256`, which is what the installer and the in-app updater read.
+Publishing a release: add the version's notes to `changelog.json` (the in-app *Updates* window and the GitHub release notes both come from it), set the new version in `apps/desktop/src-tauri/tauri.conf.json` (and `apps/desktop/package.json`), push, then push a tag `v<version>`. The *Release* workflow builds the setup and publishes it with its `.sha256`, which is what the installer and the in-app updater read.
 
 The Editor uses the PdfCraft engine as a helper program; `scripts\build-pdfcraft.ps1` builds it from its pinned commit. Page rendering uses PDFium (`pdfium.dll`, shipped in `apps/desktop/src-tauri/binaries`).
 

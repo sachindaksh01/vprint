@@ -24,6 +24,13 @@ jobs:
         run: |
           $v = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           if ("v$v" -ne "${{ github.ref_name }}") { throw "tauri.conf.json says $v but the tag is ${{ github.ref_name }}" }
+      - name: Release notes from changelog.json
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          $r = (Get-Content changelog.json -Raw | ConvertFrom-Json).releases | Where-Object { $_.version -eq $v }
+          if (-not $r) { throw "changelog.json has no entry for version $v - add it before tagging" }
+          ("## What's new`n`n" + (($r.notes | ForEach-Object { "- $_" }) -join "`n")) | Set-Content -Encoding utf8 release-notes.md
       - name: Build the setup
         working-directory: apps/desktop
         run: |
@@ -41,4 +48,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" "$env:SETUP" "$env:SETUP.sha256" --title "Vprint ${{ github.ref_name }}" --generate-notes
+          gh release create "${{ github.ref_name }}" "$env:SETUP" "$env:SETUP.sha256" --title "Vprint ${{ github.ref_name }}" --notes-file release-notes.md

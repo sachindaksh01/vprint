@@ -1,0 +1,47 @@
+{
+  "releases": [
+    {
+      "version": "0.2.3",
+      "date": "2026-12-12",
+      "notes": [
+        "Check for updates is now instant: one click shows whether you are up to date or a new version is waiting.",
+        "The Updates window lists what changed in every version, newest first, with your own version marked.",
+        "If a new version is still being published, the download says so instead of failing."
+      ]
+    },
+    {
+      "version": "0.2.2",
+      "date": "2026-12-12",
+      "notes": [
+        "One-line install for a new PC: open PowerShell and run  irm https://raw.githubusercontent.com/sachindaksh01/vprint/main/install.ps1 | iex",
+        "The bar under the sheet (Single / All sheets, zoom, sheet buttons) stays on one line.",
+        "New README and documentation on GitHub."
+      ]
+    },
+    {
+      "version": "0.2.1",
+      "date": "2026-12-12",
+      "notes": [
+        "Check for updates no longer fails with “GitHub is limiting requests”."
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "date": "2026-12-12",
+      "notes": [
+        "New marks, in every sheet tool: Gap crop marks, Perforation marks, Folding marks, QR code / barcode, and Picture or PDF (logo, stamp).",
+        "The Editor now works right after installing — its engine is part of the setup."
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-11",
+      "notes": [
+        "First release: N-up, Cut stack, Booklet, Side Binding, Dutch cut, Gang up, Plate, VDP, Press Check, Die Cut Studio (109 templates), Curves, PDF Tools and the Editor.",
+        "Curves: fonts to curves in Rust, fast page rendering with PDFium, CDR / PDF / EPS / PNG export, each compared with the original.",
+        "Help center (F1) with a step-by-step guide for every tool, and shortcut keys for each tool.",
+        "About, License information and Check for updates."
+      ]
+    }
+  ]
+}

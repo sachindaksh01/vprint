@@ -36,3 +36,16 @@
 .ab-feat li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #f26b1d; }
 .ab-bar { height: 8px; border-radius: 4px; background: #eee; overflow: hidden; margin: 8px 0 4px; }
 .ab-bar > div { height: 100%; background: #f26b1d; transition: width .2s; }
+.ab-box { border-radius: 8px; padding: 10px 14px; margin: 8px 0; background: #f1f1f4; color: #3a3a40; }
+.ab-box.ok { background: #e7f5ee; color: #1a6b43; }
+.ab-box.new { background: #fff1e5; color: #b4470a; font-weight: 600; }
+.ab-box.bad { background: #fdecea; color: #b42318; }
+.ab-wn { margin: 14px 0 6px; font-size: 13px; }
+.ab-rels { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+.ab-rel { border: 1px solid #e3e3e8; border-radius: 10px; padding: 10px 14px; }
+.ab-relh { display: flex; align-items: center; gap: 6px; }
+.ab-relh span { color: #86868c; font-size: 11.5px; }
+.ab-chip { font-style: normal; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; background: #d9f2e3; color: #1a6b43; }
+.ab-chip.you { background: #e4eaff; color: #2d4bb4; }
+.ab-rel ul { margin: 6px 0 0; padding-left: 18px; }
+.ab-rel li { margin: 3px 0; line-height: 1.45; }

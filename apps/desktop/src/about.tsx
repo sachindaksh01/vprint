@@ -8,7 +8,7 @@ import './help.css'
 
 export const REPO = 'sachindaksh01/vprint'
 const REPO_URL = `https://github.com/${REPO}`
-const FALLBACK_VERSION = '0.2.2'
+const FALLBACK_VERSION = '0.2.3'
 
 export async function appVersion(): Promise<string> {
   try {
@@ -24,9 +24,11 @@ const openUrl = (url: string, tell: (t: string) => void) => invoke('open_url', {
 /* ───────── update check ───────── */
 
 export interface Asset { name: string; url: string; size: number; sha: string | null }
+/** One version's entry of changelog.json */
+export interface Rel { version: string; date: string; notes: string[] }
 export type UpdateResult =
-  | { state: 'new'; current: string; latest: string; notes: string; url: string; date: string; asset: Asset | null }
-  | { state: 'current'; current: string; latest: string; url: string; date: string }
+  | { state: 'new'; current: string; latest: string; releases: Rel[]; url: string; asset: Asset | null }
+  | { state: 'current'; current: string; latest: string; releases: Rel[]; url: string }
   | { state: 'none'; current: string }
   | { state: 'error'; current: string; message: string }
 
@@ -38,37 +40,44 @@ export const isNewer = (latest: string, current: string) => {
   return false
 }
 
-interface GhAsset { name: string; browser_download_url: string; size: number }
-/** the Windows setup of a release, with the checksum file published beside it */
-const pickSetup = (assets: GhAsset[]): Asset | null => {
-  const setup = assets.find((a) => /setup\.exe$/i.test(a.name) && /x64|win/i.test(a.name)) ?? assets.find((a) => /setup\.exe$/i.test(a.name)) ?? assets.find((a) => /\.msi$/i.test(a.name))
-  if (!setup) return null
-  const sha = assets.find((a) => a.name.toLowerCase() === `${setup.name.toLowerCase()}.sha256`)
-  return { name: setup.name, url: setup.browser_download_url, size: setup.size, sha: sha?.browser_download_url ?? null }
+/** The setup of a version has a fixed name; its checksum sits beside it. */
+const assetOf = (version: string): Asset => {
+  const name = `Vprint_${version}_x64-setup.exe`
+  const url = `${REPO_URL}/releases/download/v${version}/${name}`
+  return { name, url, size: 0, sha: `${url}.sha256` }
 }
 
-/** Asks GitHub for the newest published release. Nothing about the user or the files is sent. */
+/** One small file (changelog.json on the main branch): the newest version and the notes of every version. */
+async function fetchChangelog(): Promise<Rel[]> {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), 8000)
+  try {
+    const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/changelog.json?t=${Date.now()}`, { cache: 'no-store', signal: ctl.signal })
+    if (!r.ok) throw new Error(String(r.status))
+    const j = (await r.json()) as { releases?: Rel[] }
+    const list = (j.releases ?? []).filter((x) => x.version && Array.isArray(x.notes))
+    if (!list.length) throw new Error('empty')
+    return list.sort((x, y) => (isNewer(x.version, y.version) ? -1 : isNewer(y.version, x.version) ? 1 : 0))
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Asks GitHub for the newest version. Nothing about the user or the files is sent. */
 export async function checkForUpdate(): Promise<UpdateResult> {
   const current = await appVersion()
-  // the release pages first (no request limit), the REST API only if that fails
+  const url = `${REPO_URL}/releases/latest`
+  try {
+    const releases = await fetchChangelog()
+    const latest = releases[0].version
+    return isNewer(latest, current) ? { state: 'new', current, latest, releases, url, asset: assetOf(latest) } : { state: 'current', current, latest, releases, url }
+  } catch { /* the release pages instead */ }
   try {
     const l = await invoke<{ tag: string; date: string; notes: string; url: string; asset: Asset | null } | null>('update_latest')
     if (!l) return { state: 'none', current }
     const latest = l.tag.replace(/^v/i, '')
-    const date = l.date ? new Date(l.date).toLocaleDateString() : ''
-    if (isNewer(latest, current)) return { state: 'new', current, latest, notes: l.notes, url: l.url, date, asset: l.asset }
-    return { state: 'current', current, latest, url: l.url, date }
-  } catch { /* fall through to the API */ }
-  try {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } })
-    if (r.status === 404) return { state: 'none', current }
-    if (!r.ok) return { state: 'error', current, message: r.status === 403 ? 'GitHub is limiting requests right now — try again in a few minutes.' : `GitHub answered ${r.status}.` }
-    const j = (await r.json()) as { tag_name?: string; body?: string; html_url?: string; published_at?: string; assets?: GhAsset[] }
-    const latest = (j.tag_name ?? '').replace(/^v/i, '')
-    const date = j.published_at ? new Date(j.published_at).toLocaleDateString() : ''
-    const url = j.html_url ?? `${REPO_URL}/releases`
-    if (latest && isNewer(latest, current)) return { state: 'new', current, latest, notes: (j.body ?? '').trim(), url, date, asset: pickSetup(j.assets ?? []) }
-    return { state: 'current', current, latest: latest || current, url, date }
+    const releases = [{ version: latest, date: l.date.slice(0, 10), notes: l.notes.split('\n').map((x) => x.replace(/^•\s*/, '')).filter(Boolean) }]
+    return isNewer(latest, current) ? { state: 'new', current, latest, releases, url: l.url, asset: l.asset } : { state: 'current', current, latest, releases, url: l.url }
   } catch {
     return { state: 'error', current, message: 'Could not reach GitHub. Check the internet connection and try again.' }
   }
@@ -166,7 +175,6 @@ export function UpdateDialog(props: { onClose: () => void; tell: (t: string) => 
   const [dl, setDl] = useState<{ done: number; total: number; path: string | null; err: string } | null>(null)
   const run = async () => {
     setBusy(true)
-    setRes(null)
     setDl(null)
     const r = await checkForUpdate()
     if (r.state !== 'error') markChecked()
@@ -191,56 +199,52 @@ export function UpdateDialog(props: { onClose: () => void; tell: (t: string) => 
   const last = lastChecked()
   const asset = res?.state === 'new' ? res.asset : null
   const pct = dl && dl.total ? Math.min(100, Math.round((dl.done / dl.total) * 100)) : 0
+  const releases = res && (res.state === 'new' || res.state === 'current') ? res.releases : []
   return (
-    <Shell title="Check for updates" onClose={props.onClose} width={540}
+    <Shell title="Updates" onClose={props.onClose} width={560}
       foot={<>
-        <button className="kz-btn" disabled={busy || (!!dl && !dl.path && !dl.err)} onClick={() => void run()}>Check again</button>
+        <span className="ab-small" style={{ alignSelf: 'center' }}>{busy ? 'Checking…' : last ? `Last checked ${new Date(last).toLocaleString()}.` : ''}</span>
         <span style={{ flex: 1 }} />
+        <button className="kz-btn" disabled={busy || (!!dl && !dl.path && !dl.err)} onClick={() => void run()}>Check again</button>
         {res?.state === 'new' && !asset && <button className="kz-btn primary" onClick={() => void openUrl(res.url, props.tell)}>Open the release page</button>}
         {asset && !dl && <button className="kz-btn primary" onClick={() => void download(asset)}>Download and install</button>}
         {dl?.path && <button className="kz-btn primary" onClick={() => void install(dl.path!)}>Install now and restart</button>}
         {dl?.err && asset && <button className="kz-btn primary" onClick={() => void download(asset)}>Try again</button>}
         <button className="kz-btn" onClick={props.onClose}>{dl?.path ? 'Later' : 'Close'}</button>
       </>}>
-      {busy && <div className="ab-status">Checking for the newest version…</div>}
-      {res?.state === 'new' && (
+      <div className="ab-small" style={{ marginTop: -6 }}>You are on version {res?.current ?? '…'}</div>
+      {busy && !res && <div className="ab-box">Checking for the newest version…</div>}
+      {res?.state === 'new' && <div className="ab-box new">Version {res.latest} is available.</div>}
+      {(res?.state === 'current' || res?.state === 'none') && <div className="ab-box ok">You’re up to date (version {res.current}).</div>}
+      {res?.state === 'error' && <div className="ab-box bad">Could not check — {res.message}</div>}
+      {dl && !dl.path && !dl.err && (
         <>
-          <div className="ab-status good">A new version is available</div>
-          <p>You have <b>{res.current}</b> — the newest is <b>{res.latest}</b>{res.date ? ` (${res.date})` : ''}.</p>
-          {res.notes && <pre className="ab-notes">{res.notes}</pre>}
-          {asset && !dl && <p className="ab-small">Setup file {asset.name}, {mb(asset.size)}.{asset.sha ? ' It is checked against the published SHA-256 before it is used.' : ''}</p>}
-          {dl && !dl.path && !dl.err && (
-            <>
-              <div className="ab-bar"><div style={{ width: `${pct}%` }} /></div>
-              <p className="ab-small">Downloading… {mb(dl.done)}{dl.total ? ` of ${mb(dl.total)} (${pct} %)` : ''}</p>
-            </>
-          )}
-          {dl?.path && <p><b>Ready to install.</b> Vprint will close and the setup will start; your presets, shortcuts and settings stay. Save open work first.</p>}
-          {dl?.err && <p className="ab-status bad" style={{ fontSize: 13 }}>{dl.err}</p>}
-          {!asset && <p className="ab-small">This release has no Windows setup file attached. The release page has the download.</p>}
+          <div className="ab-bar"><div style={{ width: `${pct}%` }} /></div>
+          <p className="ab-small">Downloading… {mb(dl.done)}{dl.total ? ` of ${mb(dl.total)} (${pct} %)` : ''}</p>
         </>
       )}
-      {res?.state === 'current' && (
+      {dl?.path && <p><b>Ready to install.</b> Vprint will close and the setup will start; your presets, shortcuts and settings stay. Save open work first.</p>}
+      {dl?.err && <p className="ab-status bad" style={{ fontSize: 13 }}>{dl.err}</p>}
+      {releases.length > 0 && (
         <>
-          <div className="ab-status good">You are up to date</div>
-          <p>Vprint <b>{res.current}</b> is the newest version{res.date ? ` (published ${res.date})` : ''}.</p>
-        </>
-      )}
-      {res?.state === 'none' && (
-        <>
-          <div className="ab-status good">You are up to date</div>
-          <p>Vprint <b>{res.current}</b> — no newer release has been published yet.</p>
-        </>
-      )}
-      {res?.state === 'error' && (
-        <>
-          <div className="ab-status bad">Could not check</div>
-          <p>{res.message}</p>
+          <h5 className="ab-wn">What’s new</h5>
+          <div className="ab-rels">
+            {releases.map((r, i) => (
+              <div className="ab-rel" key={r.version}>
+                <div className="ab-relh">
+                  <b>Version {r.version}</b><span>· {r.date}</span>
+                  {i === 0 && <em className="ab-chip">latest</em>}
+                  {r.version === res?.current && <em className="ab-chip you">installed</em>}
+                </div>
+                <ul>{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+              </div>
+            ))}
+          </div>
         </>
       )}
       <hr className="ab-hr" />
       <label className="kz-chk"><input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoCheck(e.target.checked) }} />Check for updates when Vprint starts (once a day)</label>
-      <p className="ab-small">The check only asks GitHub for the newest release. No files, names or settings are sent.{last ? ` Last checked: ${new Date(last).toLocaleString()}.` : ''}</p>
+      <p className="ab-small">The check only reads the list of versions from GitHub. No files, names or settings are sent.</p>
     </Shell>
   )
 }
