@@ -50,6 +50,15 @@ const pickSetup = (assets: GhAsset[]): Asset | null => {
 /** Asks GitHub for the newest published release. Nothing about the user or the files is sent. */
 export async function checkForUpdate(): Promise<UpdateResult> {
   const current = await appVersion()
+  // the release pages first (no request limit), the REST API only if that fails
+  try {
+    const l = await invoke<{ tag: string; date: string; notes: string; url: string; asset: Asset | null } | null>('update_latest')
+    if (!l) return { state: 'none', current }
+    const latest = l.tag.replace(/^v/i, '')
+    const date = l.date ? new Date(l.date).toLocaleDateString() : ''
+    if (isNewer(latest, current)) return { state: 'new', current, latest, notes: l.notes, url: l.url, date, asset: l.asset }
+    return { state: 'current', current, latest, url: l.url, date }
+  } catch { /* fall through to the API */ }
   try {
     const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } })
     if (r.status === 404) return { state: 'none', current }

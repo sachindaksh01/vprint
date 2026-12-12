@@ -796,6 +796,7 @@ pub fn run() {
             diecut_save_png,
             open_url,
             mark_pic_info,
+            update::update_latest,
             update::update_download,
             update::update_install,
             impose_nup,
