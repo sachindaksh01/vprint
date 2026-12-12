@@ -8,7 +8,7 @@ import './help.css'
 
 export const REPO = 'sachindaksh01/vprint'
 const REPO_URL = `https://github.com/${REPO}`
-const FALLBACK_VERSION = '0.2.0'
+const FALLBACK_VERSION = '0.2.1'
 
 export async function appVersion(): Promise<string> {
   try {
