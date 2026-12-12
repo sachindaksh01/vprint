@@ -8,7 +8,7 @@ import './help.css'
 
 export const REPO = 'sachindaksh01/vprint'
 const REPO_URL = `https://github.com/${REPO}`
-const FALLBACK_VERSION = '0.2.3'
+const FALLBACK_VERSION = '0.2.4'
 
 export async function appVersion(): Promise<string> {
   try {
@@ -172,7 +172,7 @@ export function UpdateDialog(props: { onClose: () => void; tell: (t: string) => 
   const [res, setRes] = useState<UpdateResult | null>(null)
   const [auto, setAuto] = useState(autoCheckOn())
   const [busy, setBusy] = useState(false)
-  const [dl, setDl] = useState<{ done: number; total: number; path: string | null; err: string } | null>(null)
+  const [dl, setDl] = useState<{ done: number; total: number; path: string | null; err: string; installing: boolean } | null>(null)
   const run = async () => {
     setBusy(true)
     setDl(null)
@@ -182,22 +182,34 @@ export function UpdateDialog(props: { onClose: () => void; tell: (t: string) => 
     setBusy(false)
   }
   useEffect(() => { void run() }, [])
-  const download = async (a: Asset) => {
-    setDl({ done: 0, total: a.size, path: null, err: '' })
-    const { listen } = await import('@tauri-apps/api/event')
-    const off = await listen<{ done: number; total: number }>('update-progress', (e) => setDl((d) => (d ? { ...d, done: e.payload.done, total: e.payload.total || d.total } : d)))
+  /** The setup runs without any window and Vprint starts again by itself (update_install closes this app). */
+  const install = async (path: string) => {
+    setDl((d) => (d ? { ...d, path, err: '', installing: true } : d))
     try {
-      const path = await invoke<string>('update_download', { url: a.url, shaUrl: a.sha, name: a.name })
-      setDl((d) => ({ done: d?.total ?? a.size, total: d?.total ?? a.size, path, err: '' }))
+      await invoke('update_install', { path })
     } catch (e) {
-      setDl((d) => ({ done: d?.done ?? 0, total: d?.total ?? a.size, path: null, err: String(e) }))
-    } finally {
-      off()
+      setDl((d) => (d ? { ...d, err: String(e), installing: false } : d))
     }
   }
-  const install = (path: string) => invoke('update_install', { path }).catch((e) => setDl((d) => (d ? { ...d, err: String(e) } : d)))
+  /** One click: download, check the checksum, install, restart. */
+  const update = async (a: Asset) => {
+    setDl({ done: 0, total: a.size, path: null, err: '', installing: false })
+    const { listen } = await import('@tauri-apps/api/event')
+    const off = await listen<{ done: number; total: number }>('update-progress', (e) => setDl((d) => (d ? { ...d, done: e.payload.done, total: e.payload.total || d.total } : d)))
+    let path: string
+    try {
+      path = await invoke<string>('update_download', { url: a.url, shaUrl: a.sha, name: a.name })
+    } catch (e) {
+      off()
+      setDl((d) => ({ done: d?.done ?? 0, total: d?.total ?? a.size, path: null, err: String(e), installing: false }))
+      return
+    }
+    off()
+    await install(path)
+  }
   const last = lastChecked()
   const asset = res?.state === 'new' ? res.asset : null
+  const working = !!dl && !dl.err
   const pct = dl && dl.total ? Math.min(100, Math.round((dl.done / dl.total) * 100)) : 0
   const releases = res && (res.state === 'new' || res.state === 'current') ? res.releases : []
   return (
@@ -205,25 +217,25 @@ export function UpdateDialog(props: { onClose: () => void; tell: (t: string) => 
       foot={<>
         <span className="ab-small" style={{ alignSelf: 'center' }}>{busy ? 'Checking…' : last ? `Last checked ${new Date(last).toLocaleString()}.` : ''}</span>
         <span style={{ flex: 1 }} />
-        <button className="kz-btn" disabled={busy || (!!dl && !dl.path && !dl.err)} onClick={() => void run()}>Check again</button>
+        <button className="kz-btn" disabled={busy || working} onClick={() => void run()}>Check again</button>
         {res?.state === 'new' && !asset && <button className="kz-btn primary" onClick={() => void openUrl(res.url, props.tell)}>Open the release page</button>}
-        {asset && !dl && <button className="kz-btn primary" onClick={() => void download(asset)}>Download and install</button>}
-        {dl?.path && <button className="kz-btn primary" onClick={() => void install(dl.path!)}>Install now and restart</button>}
-        {dl?.err && asset && <button className="kz-btn primary" onClick={() => void download(asset)}>Try again</button>}
-        <button className="kz-btn" onClick={props.onClose}>{dl?.path ? 'Later' : 'Close'}</button>
+        {asset && !dl && <button className="kz-btn primary" onClick={() => void update(asset)}>Update now</button>}
+        {dl?.err && asset && <button className="kz-btn primary" onClick={() => void (dl.path ? install(dl.path) : update(asset))}>Try again</button>}
+        <button className="kz-btn" disabled={working} onClick={props.onClose}>Close</button>
       </>}>
       <div className="ab-small" style={{ marginTop: -6 }}>You are on version {res?.current ?? '…'}</div>
       {busy && !res && <div className="ab-box">Checking for the newest version…</div>}
       {res?.state === 'new' && <div className="ab-box new">Version {res.latest} is available.</div>}
+      {res?.state === 'new' && !dl && asset && <div className="ab-small">“Update now” downloads it and installs it by itself — Vprint closes and opens again in a moment. Save any open work first.</div>}
       {(res?.state === 'current' || res?.state === 'none') && <div className="ab-box ok">You’re up to date (version {res.current}).</div>}
       {res?.state === 'error' && <div className="ab-box bad">Could not check — {res.message}</div>}
-      {dl && !dl.path && !dl.err && (
+      {dl && !dl.installing && !dl.err && (
         <>
           <div className="ab-bar"><div style={{ width: `${pct}%` }} /></div>
           <p className="ab-small">Downloading… {mb(dl.done)}{dl.total ? ` of ${mb(dl.total)} (${pct} %)` : ''}</p>
         </>
       )}
-      {dl?.path && <p><b>Ready to install.</b> Vprint will close and the setup will start; your presets, shortcuts and settings stay. Save open work first.</p>}
+      {dl?.installing && <div className="ab-box new">Installing version {res?.state === 'new' ? res.latest : ''} — Vprint will open again by itself in a few seconds…</div>}
       {dl?.err && <p className="ab-status bad" style={{ fontSize: 13 }}>{dl.err}</p>}
       {releases.length > 0 && (
         <>

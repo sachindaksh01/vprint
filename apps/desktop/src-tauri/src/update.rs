@@ -64,7 +64,7 @@ fn download(app: &AppHandle, url: &str, sha_url: Option<&str>, name: &str) -> Re
         .map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '_' })
         .collect();
     let lower = safe.to_ascii_lowercase();
-    if !(lower.ends_with(".exe") || lower.ends_with(".msi")) {
+    if !lower.ends_with(".exe") {
         return Err("The update is not a Windows setup file.".into());
     }
     let expected = sha_url.map(fetch_sha).transpose()?;
@@ -222,7 +222,9 @@ pub async fn update_download(app: AppHandle, url: String, sha_url: Option<String
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-/// Starts the downloaded setup and closes Vprint so the files can be replaced.
+/// Runs the downloaded setup with no window (`/S`), as an update of the installed copy
+/// (`/UPDATE`: keeps settings and shortcuts, no "uninstall first" page) and starts the new
+/// Vprint when it is done (`/R`). The setup closes this app if it is still running.
 #[tauri::command]
 pub fn update_install(app: AppHandle, path: String) -> Result<(), String> {
     let p = Path::new(&path);
@@ -230,25 +232,7 @@ pub fn update_install(app: AppHandle, path: String) -> Result<(), String> {
     if p.parent() != Some(dir.as_path()) || !p.is_file() {
         return Err("That is not a downloaded Vprint update.".into());
     }
-    let msi = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("msi"));
-    let started = if msi {
-        std::process::Command::new("msiexec").arg("/i").arg(p).spawn()
-    } else {
-        std::process::Command::new(p).spawn()
-    };
-    started.map_err(|e| format!("Could not start the setup: {e}"))?;
+    std::process::Command::new(p).args(["/S", "/UPDATE", "/R"]).spawn().map_err(|e| format!("Could not start the setup: {e}"))?;
     app.exit(0);
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "asks GitHub"]
-    fn finds_the_newest_release_without_the_api() {
-        let l = super::latest().unwrap().expect("a release exists");
-        println!("{} {} | {:?} | {}", l.tag, l.date, l.asset.as_ref().map(|a| (&a.name, a.size, a.sha.is_some())), l.notes.lines().take(4).collect::<Vec<_>>().join(" / "));
-        assert!(l.tag.starts_with('v'));
-        assert!(l.asset.is_some_and(|a| a.size > 1_000_000 && a.sha.is_some()));
-    }
 }
