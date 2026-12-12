@@ -1,6 +1,6 @@
 [package]
 name = "unikit-pdf"
-description = "UniKit PDF category: PDF tools and the layout/imposition engine"
+description = "Vprint PDF engine: imposition, marks, VDP, PDF tools, press check"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,6 +1,6 @@
-# UniKit (working name) — Overview
+# Vprint (working name then: UniKit) — Overview
 
-> Status: **DRAFT for discussion**. Nothing is built yet. Every decision here can change.
+> Status: **early design draft** (December 2026), kept for the reasoning behind the decisions. The product is now called **Vprint** and is built — see the [README](../README.md) and [PROGRESS.md](PROGRESS.md) for what exists today.
 
 ## 1. What we are building
 A fast, offline, **open-source** desktop **multi-tool suite** for **Windows, macOS and Linux**. It is organised as **categories** (PDF first; later image, text/data, audio/video, files and others), and each category contains independent **tools** (one tool = one feature). PDF is only the first category, not the whole product.

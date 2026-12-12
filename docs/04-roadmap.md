@@ -1,6 +1,6 @@
 # Roadmap, Testing, Performance Targets
 
-> Status: DRAFT. Durations are rough and depend on team size (assumed: 1–2 developers).
+> Status: early plan (December 2026) — see [PROGRESS.md](PROGRESS.md) for what has actually been built. Durations are rough and depend on team size (assumed: 1–2 developers).
 
 ## 1. Milestones
 | # | Milestone | Content | Done when |

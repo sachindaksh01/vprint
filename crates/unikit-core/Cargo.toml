@@ -1,6 +1,6 @@
 [package]
 name = "unikit-core"
-description = "Shared foundation of UniKit: units, errors, tool and category registry"
+description = "Vprint core: units, errors, tool and category registry"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

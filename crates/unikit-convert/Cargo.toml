@@ -1,6 +1,6 @@
 [package]
 name = "unikit-convert"
-description = "Vprint Curves: PDF analysis, fonts to curves, selective flattening, CDR/PDF/EPS/SVG/PNG export and visual comparison"
+description = "Vprint Curves: PDF analysis, fonts to curves, selective flattening, CDR/PDF/EPS/PNG export and visual comparison"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

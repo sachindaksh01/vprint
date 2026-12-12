@@ -1,37 +1,38 @@
-# UniKit — Progress Log
+# Vprint — Progress Log
 
 One line per change. Newest on top. This file is the running record of what
 is done and what is pending — update it every session, don't just rely on
 chat history.
 
 ## Overall goal
-Rebuild Printji (our own, lost, Apache-2.0) as **UniKit**: open-source,
-offline, multi-category desktop suite (Rust core + Tauri/React UI). PDF/print
-tools first. Same tool set as Printji, but **fixing its flaws this time**,
-not copying its code — only its *behaviour* is studied from the recovered
-binary/source for reference (`docs/recovered-printji/`).
+Rebuild Printji (our own, lost, Apache-2.0) as **Vprint**: an offline desktop
+suite for print shops (Rust core + Tauri/React UI). Same tool set as Printji,
+but **fixing its flaws this time**, not copying its code — only its
+*behaviour* is studied from the recovered binary/source for reference
+(`docs/recovered-printji/`). The repository is `sachindaksh01/vprint`; the Rust
+crates keep their internal `unikit-*` names.
 
-## Printji's 17 tools — status in UniKit
+## Tools — status in Vprint (2026-12-12, version 0.2.x)
 
-| # | Tool | Status |
-|---|---|---|
-| 1 | N-up | ✅ done + UI-tested live in the real app window |
-| 2 | Cut & Stack | ⬜ not started (shares engine with N-up — same `LayoutMode`) |
-| 3 | Booklet (saddle-stitch) | ⬜ not started |
-| 4 | Side Bind | ⬜ not started |
-| 5 | Dutch Cut | ⬜ not started |
-| 6 | Gang Up | ⬜ not started (bin-packing — harder, own module) |
-| 7 | Plate | ⬜ not started |
-| 8 | Press Check | ✅ done — `press.rs` reads colour, black, pictures, fonts, bleed, ink weight; repairs: black text → K, mirrored bleed (RGB→CMYK needs the press ICC profile, not built) |
-| 9 | VDP | ⬜ not started |
-| 10 | Die Cut Studio | ✅ `crates/unikit-diecut`: all 109 library templates built (boxes, character treat boxes, desk / advent / dodecahedron calendars, envelopes, cards, tags, wrappers, party and decor), 2D + 3D fold, 1:1 PDF/SVG/DXF, gang sheet, projects; sizes follow the global unit (see REVERSE_ENGINEERING/DIE_CUT_STUDIO) |
-| 11 | AI Fix | ⬜ not started (Python reference recovered: `aifix_engine.py`) |
-| 12 | Border Fit | ⬜ not started |
-| 13 | Estimate | ⬜ not started (billing/ledger module, recovered as C#) |
-| 14 | PDF Tools | ⬜ not started |
-| 15 | Shrink | ⬜ not started |
-| 16 | Editor | ⬜ not started (WebView2 + Three.js 3D viewer in Printji) |
-| 17 | Chat | ⬜ not started (LAN chat between shop PCs, no server) |
+| Tool | Status |
+|---|---|
+| N-up | ✅ done |
+| Cut stack | ✅ done (same engine as N-up) |
+| Booklet | ✅ done (saddle-stitch and perfect-bound, 4–64 pages a sheet) |
+| Side Binding | ✅ done |
+| Dutch cut | ✅ done |
+| Gang up | ✅ done (bin packing, quantity per design) |
+| Plate | ✅ done (CTP imposition, work & turn / tumble) |
+| Press Check | ✅ done — colour, black, pictures, fonts, bleed, ink weight; repairs: black text → K, mirrored bleed |
+| VDP | ✅ done — Excel/CSV, text, QR and barcodes, photos, front and back |
+| Die Cut Studio | ✅ `crates/unikit-diecut`: all 109 library templates, 2D + 3D fold, 1:1 PDF/SVG/DXF, gang sheet, projects |
+| Curves | ✅ `crates/unikit-convert`: PDFium rendering, own Rust fonts-to-curves (TrueType, OpenType/CFF, Type 1, Type 3), selective flatten, CDR/PDF/EPS/PNG export, visual comparison |
+| PDF Tools | ✅ merge, common back, repeat, odd/even, reorder, delete, blanks, rotate, split |
+| Editor | ✅ on the PdfCraft engine (MIT/Apache-2.0) |
+| Marks (every sheet tool) | ✅ crop, gap crop, trim line, perforation, folding, registration targets, angle mark, colour bar, text, QR/barcode, picture/PDF |
+| Estimate | ⬜ planned (job pricing; shown in the tool bar but not built) |
+
+Dropped from the product: AI Fix, Border Fit, Chat, Shrink.
 
 Legend: ⬜ not started · 🟡 in progress · ✅ done (Rust, tested, wired to UI)
 
@@ -107,6 +108,15 @@ mode only shows/hides fields.
 
 ## Session log (newest first)
 
+- **2026-12-12**: v0.2.0 / v0.2.1 released on GitHub. New marks (gap crop,
+  perforation, folding, QR/barcode, picture/PDF). Repository renamed to
+  `sachindaksh01/vprint` and made public. In-app updater reads the public
+  release pages (the REST API's anonymous limit broke it). `install.ps1`
+  one-line installer. Docs and READMEs rewritten.
+- **2026-12-11**: Curves engine rebuilt on PDFium + a Rust outliner; Ghostscript
+  and Python MuPDF removed from everything except EPS, PDF/X and print-ready
+  PDF. Help center, per-tool shortcuts, About / License / Update pages.
+  Release build script `scripts/build-release.ps1` (output in `Builds/`).
 - **2026-12-11**: New tool **Curves** (the PDF Master spec, docs in `PDF_MASTER/`). New crate `unikit-convert`:
   - deep analysis A–G with statuses;
   - fonts to curves through Ghostscript; missing fonts are blocked unless the user allows substitutes, and every substitution is reported;

@@ -1,6 +1,6 @@
 # Tech Stack — Choices, Reasons, Risks
 
-> Status: DRAFT. "Proposed" = your table; "Notes / Risks" = points to discuss before we lock it.
+> Status: early draft (December 2026) — kept for the reasoning; see [PROGRESS.md](PROGRESS.md) for what exists today. "Proposed" = your table; "Notes / Risks" = points to discuss before we lock it.
 
 ## 1. Summary
 | Component | Proposed | Verdict | Notes |
