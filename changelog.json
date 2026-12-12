@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.2.4",
+      "date": "2026-12-12",
+      "notes": [
+        "Estimate is now built: work out what a printing job costs. Sheet layout, paper, printing, plates, cutting, finishing, packaging and other expenses are costed on a digital and an offset press, and the cheaper suitable press is recommended with the reason.",
+        "Pricing: multiplier, markup, target margin, fixed price or price per set, with GST and shipping; profit, markup and margin are shown separately. Save quotations, copy one for WhatsApp, or print it / save it as PDF — the customer never sees costs or profit.",
+        "Rates & papers: every rate is yours to edit. About 600 papers from Lalshah are included with their prices (art card, white/grey back, uncoated, digital, stickers); check the prices and GST against your own.",
+        "Batch (File › Batch…): drop many PDFs or a folder, pick a preset, and every file is imposed with it — page steps and marks included. Name pattern, one folder or next to each file, a check before each file, and a note for files with problems. You can keep working while it runs.",
+        "Hot folders (File › Hot folders…): a watched folder imposes every PDF copied into it by itself, puts the sheets in Ready, moves the original to Done and any file that fails to Failed with a note.",
+        "Update is one click: Vprint downloads the new version, installs it by itself and opens again — no setup window, no uninstall step, your settings stay. This starts with 0.2.4; updating from an older version still shows the setup window once.",
+        "The top bar stays on one line when the window is narrow."
+      ]
+    },
+    {
       "version": "0.2.3",
       "date": "2026-12-12",
       "notes": [
