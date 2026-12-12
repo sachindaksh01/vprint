@@ -235,3 +235,21 @@ textarea.field { width: 100%; resize: vertical; font: inherit; }
 .vdpbox.sel { border: 2px solid #1e6b45; background: rgba(30, 107, 69, .09); }
 .vdpbox.locked { cursor: default; border-color: rgba(0, 0, 0, .35); }
 .vdpbox .grip { position: absolute; right: -6px; bottom: -6px; width: 11px; height: 11px; background: #1e6b45; border: 1px solid #fff; border-radius: 2px; cursor: nwse-resize; }
+
+/* title bar: one line at any width — buttons never wrap, and it tightens as the window narrows */
+.titlebar > *, .titlebar .navyseg button, .titlebar .pill, .titlebar .menu { white-space: nowrap; flex: none; }
+.titlebar .spacer { flex: 1 1 0; min-width: 0; }
+@media (max-width: 1180px) {
+  .brand { margin-right: 6px; }
+  .menu { padding: 5px 6px; }
+  .navyseg { margin-left: 4px; }
+  .navyseg button { padding: 5px 6px; }
+  .pill { padding: 0 9px; margin-left: 4px; }
+  .winctl { margin-left: 4px; }
+  .winctl button { width: 38px; }
+}
+@media (max-width: 1000px) {
+  .titlebar { padding: 0 4px 0 8px; }
+  .titlebar .menu[title^="Rules"] { font-size: 0; }
+  .titlebar .menu[title^="Rules"]::after { content: "Global ▾"; font-size: 12.5px; }
+}
