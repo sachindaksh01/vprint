@@ -6,7 +6,7 @@ members = ["crates/unikit-core", "crates/unikit-pdf", "crates/unikit-diecut", "c
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
-repository = "https://github.com/sachindaksh01/unikit"
+repository = "https://github.com/sachindaksh01/vprint"
 rust-version = "1.85"
 
 [workspace.dependencies]

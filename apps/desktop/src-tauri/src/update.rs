@@ -9,14 +9,18 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter};
 
-const RELEASES: &str = "https://github.com/sachindaksh01/unikit/releases/download/";
+/// The project's release downloads; the old repository name (unikit) still forwards here.
+const RELEASES: [&str; 2] = [
+    "https://github.com/sachindaksh01/vprint/releases/download/",
+    "https://github.com/sachindaksh01/unikit/releases/download/",
+];
 
 fn folder() -> PathBuf {
     std::env::temp_dir().join("vprint-update")
 }
 
 fn allowed(url: &str) -> Result<(), String> {
-    if url.starts_with(RELEASES) && !url.contains("..") {
+    if RELEASES.iter().any(|r| url.starts_with(r)) && !url.contains("..") {
         Ok(())
     } else {
         Err("Updates are only downloaded from Vprint's own GitHub releases.".into())

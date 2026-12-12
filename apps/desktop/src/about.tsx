@@ -6,7 +6,7 @@ import thirdPartyText from './legal/THIRD_PARTY_NOTICES.txt?raw'
 import pdfiumText from '../src-tauri/binaries/PDFIUM-LICENSE.txt?raw'
 import './help.css'
 
-export const REPO = 'sachindaksh01/unikit'
+export const REPO = 'sachindaksh01/vprint'
 const REPO_URL = `https://github.com/${REPO}`
 const FALLBACK_VERSION = '0.2.0'
 
