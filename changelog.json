@@ -1,16 +1,6 @@
 {
   "releases": [
     {
-      "version": "0.2.4",
-      "date": "2026-12-12",
-      "notes": [
-        "Batch (File › Batch…): drop many PDFs or a folder, pick a preset, and every file is imposed with it — page steps and marks included. Name pattern, one folder or next to each file, a check before each file, and a note for files with problems. You can keep working while it runs.",
-        "Hot folders (File › Hot folders…): a watched folder imposes every PDF copied into it by itself, puts the sheets in Ready, moves the original to Done and any file that fails to Failed with a note.",
-        "Update is one click: Vprint downloads the new version, installs it by itself and opens again — no setup window, no uninstall step, your settings stay.",
-        "This one-click update starts with 0.2.4 — updating from an older version still shows the setup window once."
-      ]
-    },
-    {
       "version": "0.2.3",
       "date": "2026-12-12",
       "notes": [
