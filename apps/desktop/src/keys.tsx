@@ -21,6 +21,8 @@ export const CMDS: Cmd[] = [
   { id: 'file.close', label: 'Close file', cat: 'File', def: ['Ctrl+W'] },
   { id: 'file.export', label: 'Export PDF…', cat: 'File', def: ['Ctrl+E'] },
   { id: 'file.presets', label: 'Presets…', cat: 'File', def: [] },
+  { id: 'file.batch', label: 'Batch…', cat: 'File', def: ['Ctrl+Shift+B'], tip: 'Many PDF files, one preset.' },
+  { id: 'file.hot', label: 'Hot folders…', cat: 'File', def: ['Ctrl+Shift+H'], tip: 'A folder that imposes every PDF copied into it.' },
   { id: 'file.customize', label: 'Customize…', cat: 'File', def: [] },
   { id: 'file.exit', label: 'Exit', cat: 'File', def: [] },
 

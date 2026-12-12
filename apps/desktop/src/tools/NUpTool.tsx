@@ -3,11 +3,13 @@ import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Card, Check, Expander, Num, Seg, Switch, clamp, fmt } from '../ui'
-import { MarksDialog, MarkIcon, loadDefaultMarks, markName, markSummary, type Mark } from '../marks'
+import { DEFAULTS, type Args, type Summary } from '../args'
+import { MarksDialog, MarkIcon, markName, markSummary } from '../marks'
 import { PresetsDialog } from '../presets'
 import { CustomizeDialog, keyLabel, useCommands, useKeyVersion } from '../keys'
 import { AboutDialog, LicenseDialog, UpdateDialog, autoCheckOn, checkForUpdate, dueForCheck, markChecked, openReport } from '../about'
 import { HelpCenter } from '../help'
+import { BatchDialog, HotFoldersDialog, batchTookDrop, setBatchNotifier, startHotFolders } from '../batch'
 import { VdpPanel, VDP_DEFAULT, vdpFindings, type VdpJob, type VdpReport } from '../VdpPanel'
 import { PdfToolsView } from '../PdfToolsView'
 import { PressCheckView } from '../PressCheckView'
@@ -40,178 +42,8 @@ const SHEETS: [string, number, number][] = [
   ['20 × 30 in', 508, 762],
 ]
 
-interface Args {
-  cutStack: boolean
-  vdp: boolean
-  pdf: boolean
-  editor: boolean
-  check: boolean
-  diecut: boolean
-  curves: boolean
-  plate: boolean
-  dutch: boolean
-  gangBackRotate: boolean
-  sidebind: boolean
-  sbDuplex: boolean
-  sbEdge: string
-  sbStripMm: number
-  sbFill: string
-  sbColor: string
-  sbPinMarks: boolean
-  sbPins: number
-  sbPinInsetMm: number
-  gang: boolean
-  gangQty: number[]
-  gangAuto: boolean
-  booklet: boolean
-  bookletUp: number
-  perfectBound: boolean
-  sheetsPerSignature: number
-  evenSignatures: boolean
-  collatingMarks: boolean
-  bookletPrintAs: number
-  rightToLeft: boolean
-  blanksInMiddle: boolean
-  creepMode: number
-  creepMm: number
-  creepTotalMm: number
-  bookPageMode: number
-  bookPageWMm: number
-  bookPageHMm: number
-  bookKeepRatio: boolean
-  cutFlow: string
-  cutRightToLeft: boolean
-  cutBottomToTop: boolean
-  sheetWidthMm: number
-  sheetHeightMm: number
-  landscape: boolean
-  rows: number
-  columns: number
-  gapMm: number
-  gapYMm: number | null
-  marginMm: number
-  sideMargins: boolean
-  marginTopMm: number
-  marginBottomMm: number
-  marginLeftMm: number
-  marginRightMm: number
-  rotatePages: boolean
-  copies: number
-  duplex: boolean
-  tumbleBack: boolean
-  sheetOrder: number
-  placement: number
-  blockTurn: number
-  gapList: string
-  flipRule: string
-  shuffleRule: string
-  layoutCopiesX: number
-  layoutCopiesY: number
-  pressXMm: number
-  pressYMm: number
-  pressRotDeg: number
-  pressTarget: number
-  marks: Mark[]
-  jobName: string
-  jobDate: string
-  jobTime: string
-  resizeMm: [number, number] | null
-  dieMarks: boolean
-}
 
-const DEFAULTS: Args = {
-  cutStack: false,
-  vdp: false,
-  pdf: false,
-  editor: false,
-  check: false,
-  diecut: false,
-  curves: false,
-  plate: false,
-  dutch: false,
-  gangBackRotate: false,
-  sidebind: false,
-  sbDuplex: false,
-  sbEdge: 'left',
-  sbStripMm: 10,
-  sbFill: 'match',
-  sbColor: '',
-  sbPinMarks: false,
-  sbPins: 2,
-  sbPinInsetMm: 5,
-  gang: false,
-  gangQty: [],
-  gangAuto: false,
-  booklet: false,
-  bookletUp: 2,
-  perfectBound: false,
-  sheetsPerSignature: 1,
-  evenSignatures: true,
-  collatingMarks: true,
-  bookletPrintAs: 0,
-  rightToLeft: false,
-  blanksInMiddle: false,
-  creepMode: 0,
-  creepMm: 0,
-  creepTotalMm: 0,
-  bookPageMode: 0,
-  bookPageWMm: 0,
-  bookPageHMm: 0,
-  bookKeepRatio: true,
-  cutFlow: 'DRW',
-  cutRightToLeft: false,
-  cutBottomToTop: false,
-  sheetWidthMm: 330.2,
-  sheetHeightMm: 482.6,
-  landscape: false,
-  rows: 1,
-  columns: 1,
-  gapMm: 0,
-  gapYMm: null,
-  marginMm: 0,
-  sideMargins: false,
-  marginTopMm: 0,
-  marginBottomMm: 0,
-  marginLeftMm: 0,
-  marginRightMm: 0,
-  rotatePages: false,
-  copies: 1,
-  duplex: false,
-  tumbleBack: false,
-  sheetOrder: 0,
-  placement: 0,
-  blockTurn: 0,
-  gapList: '',
-  flipRule: '',
-  shuffleRule: '',
-  layoutCopiesX: 1,
-  layoutCopiesY: 1,
-  pressXMm: 0,
-  pressYMm: 0,
-  pressRotDeg: 0,
-  pressTarget: 0,
-  marks: loadDefaultMarks(),
-  jobName: '',
-  jobDate: new Date().toLocaleDateString('en-CA'),
-  jobTime: new Date().toTimeString().slice(0, 5),
-  resizeMm: null,
-  dieMarks: false,
-}
 
-interface Summary {
-  sheetCount: number
-  perSheet: number
-  percentUsed: number | null
-  sheetWidthPt: number
-  sheetHeightPt: number
-  error: string | null
-  booklet: { padded: number; blanks: number; physical: number; signatures: number; sigSheets: number; perSheet: number; folds: string; plates: number } | null
-  bookletWarning: string | null
-  bookFitMm: [number, number] | null
-  bookFitTurnedMm: [number, number] | null
-  dutchCapacity: number | null
-  gang: { placed: number; wanted: number; counts: [number, number][]; runLength: number; percentUsed: number } | null
-}
 interface Step {
   kind: string
   on: boolean
@@ -320,14 +152,14 @@ function MarkShape({ m, k }: { m: MarkOp; k: number }) {
 /* ───────── menus ───────── */
 
 const MENUS: Record<string, [string, string, string][]> = {
-  File: [['Open PDF…', 'open', 'Ctrl+O'], ['Close file', 'close', 'Ctrl+W'], ['Export PDF…', 'export', 'Ctrl+E'], ['Batch…', 'batch', ''], ['Hot folders…', 'hot', ''], ['Exit', 'exit', '']],
+  File: [['Open PDF…', 'open', 'Ctrl+O'], ['Close file', 'close', 'Ctrl+W'], ['Export PDF…', 'export', 'Ctrl+E'], ['Batch…', 'batch', 'Ctrl+Shift+B'], ['Hot folders…', 'hot', 'Ctrl+Shift+H'], ['Exit', 'exit', '']],
   Edit: [['Customize…', 'customize', ''], ['Preferences…', 'prefs', '']],
   Presets: [['Presets…', 'presets', ''], ['Save current settings…', 'presets', '']],
   About: [['About Vprint', 'about', ''], ['Check for Updates', 'upd', ''], ['License Information', 'lic', '']],
   Help: [['How to use Vprint', 'how', 'F1'], ['Step-by-step guide for this tool', 'guides', 'Shift+F1'], ['Keyboard shortcuts', 'keys', 'Ctrl+/'], ['Report a problem…', 'report', '']],
 }
-const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets', 'customize', 'about', 'upd', 'lic', 'how', 'guides', 'keys', 'report'])
-const CMD_OF: Record<string, string> = { open: 'file.open', close: 'file.close', export: 'file.export', presets: 'file.presets', customize: 'file.customize', exit: 'file.exit', how: 'help.how', guides: 'help.guide', keys: 'help.keys', about: 'help.about', upd: 'help.updates' }
+const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets', 'customize', 'about', 'upd', 'lic', 'how', 'guides', 'keys', 'report', 'batch', 'hot'])
+const CMD_OF: Record<string, string> = { open: 'file.open', close: 'file.close', export: 'file.export', presets: 'file.presets', customize: 'file.customize', exit: 'file.exit', batch: 'file.batch', hot: 'file.hot', how: 'help.how', guides: 'help.guide', keys: 'help.keys', about: 'help.about', upd: 'help.updates' }
 const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor', check: 'check', die: 'diecut', curves: 'curves' }
 const MODES = Object.values(FLAG)
 
@@ -513,7 +345,7 @@ export default function NUpTool() {
   const [stepMenu, setStepMenu] = useState(false)
   const [thumbs, setThumbs] = useState<Record<number, string>>({})
   const [busy, setBusy] = useState(false)
-  const [dialog, setDialog] = useState<null | 'presets' | 'global' | 'customize' | 'about' | 'updates' | 'license' | { help: string } | { marks: number; add?: boolean }>(null)
+  const [dialog, setDialog] = useState<null | 'presets' | 'global' | 'customize' | 'about' | 'updates' | 'license' | 'batch' | 'hot' | { help: string } | { marks: number; add?: boolean }>(null)
   const [g, setG] = useState<GlobalCfg>(loadGlobal())
   const [findings, setFindings] = useState<string[] | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -921,6 +753,7 @@ export default function NUpTool() {
         else if (p.type === 'leave') setDragOver(false)
         else if (p.type === 'drop') {
           setDragOver(false)
+          if (batchTookDrop(p.paths)) return
           const f = p.paths.find((x) => /\.pdf$/i.test(x))
           if (f) loadPath(f)
           else flash('Drop a .pdf file.')
@@ -1139,6 +972,9 @@ export default function NUpTool() {
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const tool = a.pdf ? 'pdf' : a.editor ? 'edit' : a.check ? 'check' : a.diecut ? 'die' : a.curves ? 'curves' : a.plate ? 'plate' : a.vdp ? 'vdp' : a.gang ? 'gang' : a.dutch ? 'dutch' : a.sidebind ? 'side' : a.booklet ? 'book' : a.cutStack ? 'cut' : 'nup'
+  // hot folders watch from the start; a finished batch reports in the status line
+  useEffect(() => { startHotFolders() }, [])
+  useEffect(() => { setBatchNotifier(flash); return () => setBatchNotifier(null) })
   const goModule = (k: string, label: string) => {
     if (k === 'nup' || FLAG[k]) setA((p) => ({ ...p, ...Object.fromEntries(MODES.map((m) => [m, k !== 'nup' && m === FLAG[k]])) }))
     else flash(`${label} isn't built in Vprint yet.`)
@@ -1167,6 +1003,8 @@ export default function NUpTool() {
     'file.open': () => { void openPdf() },
     'file.presets': () => setDialog('presets'),
     'file.customize': () => setDialog('customize'),
+    'file.batch': () => setDialog('batch'),
+    'file.hot': () => setDialog('hot'),
     'help.how': () => setDialog({ help: 'start' }),
     'help.guide': () => setDialog({ help: tool }),
     'help.keys': () => setDialog({ help: 'keys' }),
@@ -1204,6 +1042,8 @@ export default function NUpTool() {
                       else if (key === 'close') { setSrc(null); setDoc(null); setSummary(null) }
                       else if (key === 'presets') setDialog('presets')
                       else if (key === 'customize') setDialog('customize')
+                      else if (key === 'batch') setDialog('batch')
+                      else if (key === 'hot') setDialog('hot')
                       else if (key === 'about') setDialog('about')
                       else if (key === 'upd') setDialog('updates')
                       else if (key === 'lic') setDialog('license')
@@ -1254,8 +1094,10 @@ export default function NUpTool() {
       {dialog === 'customize' && <CustomizeDialog onClose={() => setDialog(null)} />}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} onUpdates={() => setDialog('updates')} onLicense={() => setDialog('license')} tell={flash} />}
       {dialog === 'updates' && <UpdateDialog onClose={() => setDialog(null)} tell={flash} />}
+      {dialog === 'batch' && <BatchDialog onClose={() => setDialog(null)} note={flash} />}
+      {dialog === 'hot' && <HotFoldersDialog onClose={() => setDialog(null)} note={flash} />}
       {dialog === 'license' && <LicenseDialog onClose={() => setDialog(null)} tell={flash} />}
-      {dialog && typeof dialog === 'object' && 'help' in dialog && <HelpCenter start={dialog.help} onClose={() => setDialog(null)} onCustomize={() => setDialog('customize')} onAbout={() => setDialog('about')} onUpdates={() => setDialog('updates')} onLicense={() => setDialog('license')} onReport={() => openReport(flash)} onGo={(k: string) => { const m = DOCK.find((d) => d[1] === k); if (m) goModule(k, m[0]) }} />}
+      {dialog && typeof dialog === 'object' && 'help' in dialog && <HelpCenter start={dialog.help} onClose={() => setDialog(null)} onCustomize={() => setDialog('customize')} onAbout={() => setDialog('about')} onUpdates={() => setDialog('updates')} onLicense={() => setDialog('license')} onReport={() => openReport(flash)} onGo={(k: string) => { if (k === 'batch' || k === 'hot') setDialog(k); else { const m = DOCK.find((d) => d[1] === k); if (m) goModule(k, m[0]) } }} />}
       {findings && (
         <>
           <div className="scrim" onClick={() => setFindings(null)} />

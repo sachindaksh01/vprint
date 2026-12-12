@@ -1,3 +1,4 @@
+mod batch;
 mod curves;
 mod editor;
 mod update;
@@ -797,6 +798,11 @@ pub fn run() {
             open_url,
             mark_pic_info,
             update::update_latest,
+            batch::batch_run_file,
+            batch::batch_list_pdfs,
+            batch::hot_scan,
+            batch::batch_move,
+            batch::batch_delete,
             update::update_download,
             update::update_install,
             impose_nup,

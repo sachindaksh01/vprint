@@ -40,6 +40,8 @@ It downloads the newest setup from [Releases](https://github.com/sachindaksh01/v
 | **PDF Tools** | Merge, common backs, repeats, odd / even, reorder, delete, blanks, rotate, split |
 | **Editor** | Change text, add text and pictures, links, header, footer, watermark |
 
+**Batch** runs many PDFs through one preset (File › Batch…), and **Hot folders** impose every PDF copied into a watched folder by themselves (File › Hot folders…).
+
 **Marks** on every sheet tool: crop marks, gap crop marks, trim line, perforation, folding, registration targets, angle mark, colour bar, job text, QR code / barcode, and your own logo (picture or PDF).
 
 Help is built in: press **F1** for the guide, **Shift+F1** for the step-by-step guide of the tool you are in, **Ctrl+/** for the shortcut keys. Every shortcut can be changed under *Edit → Customize*.

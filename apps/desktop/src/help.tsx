@@ -15,6 +15,8 @@ interface Guide {
   tips?: string[]
   /** command scope whose shortcuts are listed on the page */
   scope?: string
+  /** extra commands listed on the page */
+  cmds?: string[]
 }
 
 const LAYOUT_TIPS = [
@@ -168,6 +170,44 @@ export const GUIDES: Guide[] = [
       'Page ranges: 5,1-3,9-end — or 10-1 for backwards.',
       'Common back: the last file is the back; one page goes behind every front, several pages cycle.',
       'Odd pages first, then even pages, for duplex by hand.',
+    ],
+  },
+  {
+    key: 'batch', name: 'Batch', cmds: ['file.batch'],
+    what: 'Many PDF files, one preset: each file is imposed on its own with the preset’s layout, page steps and marks.',
+    when: 'A folder of customer cards, a day’s worth of jobs, a hundred files that all need the same sheet.',
+    steps: [
+      'Open File › Batch… (Ctrl+Shift+B).',
+      'Pick the preset (save one first under Presets if you have none). Batch works with the layout tools: N-up, Cut stack, Booklet and Dutch cut.',
+      'Drop PDFs or a whole folder onto the window, or use Add files… / Add a folder….',
+      'Choose where the files go: next to each file, or one folder.',
+      'Set the file name: {name}_{preset} by default; {date}, {pages} and {sheets} are also available.',
+      'Tick “Check every file first” to find mixed page sizes and pages off the sheet (switch the checks on in Global settings). Choose to skip a file with a problem, or make it and add a note.',
+      'Press Run. You can close the window and keep working — the end of the batch is reported in the status line. Stop ends it after the file in hand.',
+    ],
+    tips: [
+      'Your PDFs are only read; a name that is already taken gets a number, nothing is replaced.',
+      'A batch that found problems writes “Batch notes <date>.txt” next to the sheets.',
+      'Show opens a finished file in its folder.',
+    ],
+  },
+  {
+    key: 'hot', name: 'Hot folders', cmds: ['file.hot'],
+    what: 'A watched folder that imposes every PDF copied into it, all by itself.',
+    when: 'A shared folder on the network where the front desk or designers drop finished files.',
+    steps: [
+      'Open File › Hot folders… (Ctrl+Shift+H) and press + Add a folder.',
+      'Pick the preset for that folder and where the made files go (empty = a Ready folder inside it).',
+      'Choose what happens to the original: stays, moves to Done, or is deleted.',
+      'Copy a PDF into the folder. When it has stayed unchanged for the waiting time (5 seconds by default) it is imposed — a file that is still being copied is never touched.',
+      'A file that cannot be made goes to Failed together with a note that says why. Fix it and copy it in again.',
+      'The log at the bottom shows every file; Show opens the result.',
+    ],
+    tips: [
+      'Hot folders work while Vprint is open (it may be minimised). Files that arrived while it was closed are made the next time it starts.',
+      'A file is made only once, even when the original stays in the folder.',
+      'Folders named Ready, Done and Failed inside a watched folder are never watched.',
+      'The Mask (default *.pdf) can be changed, for example job_*.pdf.',
     ],
   },
   {
@@ -347,13 +387,13 @@ function Keys(props: { id: string }) {
 function GuidePage(props: { g: Guide; onGo: () => void }) {
   const { g } = props
   const mod = MODULES.find((m) => m[0] === g.key)
-  const tool = g.scope ? cmdsOf(g.scope) : []
+  const tool = g.scope ? cmdsOf(g.scope) : (g.cmds ?? []).map((id) => CMDS.find((c) => c.id === id)!).filter(Boolean)
   const general = ['file.open', 'file.export', 'view.fit', 'view.nextPage', 'help.guide']
   return (
     <>
       <div className="hp-title">
         <h3>{g.name}</h3>
-        <button className="kz-btn primary" onClick={props.onGo}>Open {g.name}{mod?.[2] ? ` (${mod[2]})` : ''}</button>
+        <button className="kz-btn primary" onClick={props.onGo}>Open {g.name}{mod?.[2] ? ` (${mod[2]})` : g.cmds?.[0] ? ` (${keysOf(g.cmds[0])[0] ?? ''})` : ''}</button>
       </div>
       <p className="hp-lead">{g.what}</p>
       {g.when && <p><b>Use it for:</b> {g.when}</p>}
