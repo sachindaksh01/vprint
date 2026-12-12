@@ -1,15 +1,6 @@
 {
   "releases": [
     {
-      "version": "0.2.4",
-      "date": "2026-12-12",
-      "notes": [
-        "Update is one click: Vprint downloads the new version, installs it by itself and opens again — no setup window, no uninstall step, your settings stay.",
-        "Download and install are checked against the published checksum before anything is replaced.",
-        "This starts with 0.2.4 — updating from an older version still shows the setup window once."
-      ]
-    },
-    {
       "version": "0.2.3",
       "date": "2026-12-12",
       "notes": [
