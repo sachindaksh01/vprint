@@ -10,7 +10,7 @@ export interface Cmd { id: string; label: string; cat: string; def: string[]; ti
 export const MODULES: [string, string, string][] = [
   ['nup', 'N-up', 'Alt+N'], ['cut', 'Cut stack', 'Alt+K'], ['book', 'Booklet', 'Alt+B'], ['side', 'Side Binding', 'Alt+I'], ['dutch', 'Dutch cut', 'Alt+D'],
   ['gang', 'Gang up', 'Alt+G'], ['plate', 'Plate', 'Alt+L'], ['check', 'Press Check', 'Alt+P'], ['vdp', 'VDP', 'Alt+V'], ['die', 'Die Cut Studio', 'Alt+X'],
-  ['curves', 'Curves', 'Alt+C'], ['est', 'Estimate', ''], ['pdf', 'PDF Tools', 'Alt+T'], ['edit', 'Editor', 'Alt+E'],
+  ['curves', 'Curves', 'Alt+C'], ['est', 'Estimate', 'Alt+M'], ['pdf', 'PDF Tools', 'Alt+T'], ['edit', 'Editor', 'Alt+E'],
 ]
 
 const T = (scope: string, cat: string, list: [string, string, string[], string?][]): Cmd[] =>
@@ -90,6 +90,15 @@ export const CMDS: Cmd[] = [
     ['die.save', 'Save project…', ['Ctrl+S']],
     ['die.open', 'Open project…', ['Ctrl+O']],
     ['die.reset', 'Reset sizes', ['Ctrl+Shift+R']],
+  ]),
+  ...T('est', 'Estimate', [
+    ['est.save', 'Save the quotation', ['Ctrl+S']],
+    ['est.copy', 'Copy the quotation for WhatsApp', ['Ctrl+Shift+W']],
+    ['est.print', 'Print / save the quotation as PDF', ['Ctrl+P']],
+    ['est.new', 'New calculation', ['Ctrl+N']],
+    ['est.tab1', 'Calculator', ['Alt+1']],
+    ['est.tab2', 'Quotations', ['Alt+2']],
+    ['est.tab3', 'Rates & papers', ['Alt+3']],
   ]),
   ...T('curves', 'Curves', [
     ['curves.add', 'Add PDF…', ['Ctrl+O']],

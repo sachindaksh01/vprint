@@ -1,5 +1,6 @@
 mod batch;
 mod curves;
+mod estimate;
 mod editor;
 mod update;
 
@@ -798,6 +799,8 @@ pub fn run() {
             open_url,
             mark_pic_info,
             update::update_latest,
+            estimate::estimate_calc,
+            estimate::estimate_layout,
             batch::batch_run_file,
             batch::batch_list_pdfs,
             batch::hot_scan,

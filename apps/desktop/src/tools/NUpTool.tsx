@@ -15,6 +15,7 @@ import { PdfToolsView } from '../PdfToolsView'
 import { PressCheckView } from '../PressCheckView'
 import { DieCutView } from '../diecut/DieCutView'
 import { CurvesView } from '../curves/CurvesView'
+import EstimateView from '../estimate/EstimateView'
 import { EditorView } from '../EditorView'
 import { PlatePanel, PLATE_DEFAULT, newPlateDesign, plateJob, type PlateCatalog, type PlateDesign, type PlateState } from '../PlatePanel'
 import { GlobalDialog, exportName, loadGlobal, saveGlobal, type GlobalCfg } from '../global'
@@ -160,7 +161,7 @@ const MENUS: Record<string, [string, string, string][]> = {
 }
 const MENU_ACTIONS = new Set(['open', 'close', 'export', 'exit', 'presets', 'customize', 'about', 'upd', 'lic', 'how', 'guides', 'keys', 'report', 'batch', 'hot'])
 const CMD_OF: Record<string, string> = { open: 'file.open', close: 'file.close', export: 'file.export', presets: 'file.presets', customize: 'file.customize', exit: 'file.exit', batch: 'file.batch', hot: 'file.hot', how: 'help.how', guides: 'help.guide', keys: 'help.keys', about: 'help.about', upd: 'help.updates' }
-const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor', check: 'check', die: 'diecut', curves: 'curves' }
+const FLAG: Record<string, keyof Args> = { cut: 'cutStack', book: 'booklet', gang: 'gang', side: 'sidebind', dutch: 'dutch', vdp: 'vdp', plate: 'plate', pdf: 'pdf', edit: 'editor', check: 'check', die: 'diecut', curves: 'curves', est: 'estimate' }
 const MODES = Object.values(FLAG)
 
 const STEP_KINDS = ['Pages to use', 'Cut size and bleed', 'Scale', 'Same size for every page', 'Turn pages', 'Copies by pattern', 'Common back or front', 'Reorder in groups', 'Cut sheets back into pages']
@@ -193,6 +194,8 @@ function DockIcon({ k }: { k: string }) {
       return <svg viewBox="0 0 20 20" {...p}><rect x="3" y="3" width="14" height="4" /><rect x="3" y="9" width="14" height="4" /><path d="M2 16h16" strokeDasharray="2 2" /></svg>
     case 'curves':
       return <svg viewBox="0 0 20 20" {...p}><path d="M4 16V7.5C4 5.5 5.4 4.5 7.2 4.5H8" /><path d="M4 10h4" /><path d="M11.5 16c0-5 1.7-9.5 4.5-11.5" /><circle cx="11.5" cy="16" r="1.1" /><circle cx="16" cy="4.5" r="1.1" /></svg>
+    case 'est':
+      return <svg viewBox="0 0 20 20" {...p}><rect x="3.5" y="2.5" width="13" height="15" rx="1.5" /><path d="M7 6.5h6M7 6.5c3 0 3 3 0 3h-.2l3.4 3.5M7 9.5h5.5" /></svg>
     case 'book':
       return <svg viewBox="0 0 20 20" {...p}><path d="M10 5C7 3 4 3 2.5 4v12c1.5-1 4.5-1 7.5 1 3-2 6-2 7.5-1V4C16 3 13 3 10 5z M10 5v12" /></svg>
     default:
@@ -971,7 +974,7 @@ export default function NUpTool() {
       if (u.state === 'new') { flash(`Vprint ${u.latest} is available.`); setDialog('updates') }
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const tool = a.pdf ? 'pdf' : a.editor ? 'edit' : a.check ? 'check' : a.diecut ? 'die' : a.curves ? 'curves' : a.plate ? 'plate' : a.vdp ? 'vdp' : a.gang ? 'gang' : a.dutch ? 'dutch' : a.sidebind ? 'side' : a.booklet ? 'book' : a.cutStack ? 'cut' : 'nup'
+  const tool = a.pdf ? 'pdf' : a.editor ? 'edit' : a.check ? 'check' : a.diecut ? 'die' : a.curves ? 'curves' : a.estimate ? 'est' : a.plate ? 'plate' : a.vdp ? 'vdp' : a.gang ? 'gang' : a.dutch ? 'dutch' : a.sidebind ? 'side' : a.booklet ? 'book' : a.cutStack ? 'cut' : 'nup'
   // hot folders watch from the start; a finished batch reports in the status line
   useEffect(() => { startHotFolders() }, [])
   useEffect(() => { setBatchNotifier(flash); return () => setBatchNotifier(null) })
@@ -988,7 +991,7 @@ export default function NUpTool() {
     el.__wz = (f) => zoomRef.current(f)
   })
   // the layout tools (N-up … Plate) live in this view; the others have their own screens and commands
-  const layout = !(a.pdf || a.editor || a.check || a.diecut || a.curves)
+  const layout = !(a.pdf || a.editor || a.check || a.diecut || a.curves || a.estimate)
   useCommands({
     ...(layout ? {
       'file.close': () => { if (doc) { setSrc(null); setDoc(null); setSummary(null) } },
@@ -1162,7 +1165,8 @@ export default function NUpTool() {
       {a.check && <PressCheckView flash={flash} />}
       {a.diecut && <DieCutView flash={flash} unit={unit} />}
       {a.curves && <CurvesView flash={flash} />}
-      <div className="main" style={a.pdf || a.editor || a.check || a.diecut || a.curves ? { display: 'none' } : undefined}>
+      {a.estimate && <EstimateView flash={flash} />}
+      <div className="main" style={a.pdf || a.editor || a.check || a.diecut || a.curves || a.estimate ? { display: 'none' } : undefined}>
         <div className="left">
           {!own && <Card title="Sheet" help="The paper the pages are printed on.">
             <select

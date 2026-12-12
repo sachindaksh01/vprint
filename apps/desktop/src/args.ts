@@ -9,6 +9,7 @@ export interface Args {
   check: boolean
   diecut: boolean
   curves: boolean
+  estimate: boolean
   plate: boolean
   dutch: boolean
   gangBackRotate: boolean
@@ -88,6 +89,7 @@ export const DEFAULTS: Args = {
   check: false,
   diecut: false,
   curves: false,
+  estimate: false,
   plate: false,
   dutch: false,
   gangBackRotate: false,

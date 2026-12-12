@@ -9,6 +9,7 @@
   "check": false,
   "diecut": false,
   "curves": false,
+  "estimate": false,
   "plate": false,
   "dutch": false,
   "gangBackRotate": false,

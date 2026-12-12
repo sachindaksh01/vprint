@@ -9,7 +9,7 @@ import './batch.css'
 
 /* ───────── what can run: layout presets (N-up, Cut stack, Booklet, Dutch cut) ───────── */
 
-const NOT_LAYOUT = ['vdp', 'plate', 'sidebind', 'gang', 'pdf', 'editor', 'check', 'diecut', 'curves'] as const
+const NOT_LAYOUT = ['vdp', 'plate', 'sidebind', 'gang', 'pdf', 'editor', 'check', 'diecut', 'curves', 'estimate'] as const
 
 export function layoutPresets(): Preset[] {
   return loadPresets().filter((p) => !p.kind && !NOT_LAYOUT.some((k) => (p.data as Partial<Args> | undefined)?.[k]))

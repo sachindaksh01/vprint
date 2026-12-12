@@ -30,7 +30,7 @@ crates keep their internal `unikit-*` names.
 | PDF Tools | ✅ merge, common back, repeat, odd/even, reorder, delete, blanks, rotate, split |
 | Editor | ✅ on the PdfCraft engine (MIT/Apache-2.0) |
 | Marks (every sheet tool) | ✅ crop, gap crop, trim line, perforation, folding, registration targets, angle mark, colour bar, text, QR/barcode, picture/PDF |
-| Estimate | ⬜ planned (job pricing; shown in the tool bar but not built) |
+| Estimate | ✅ job costing: sheet layout, digital vs offset, finishing, packaging, pricing, quotations (WhatsApp / PDF); Lalshah paper list |
 
 Dropped from the product: AI Fix, Border Fit, Chat, Shrink.
 

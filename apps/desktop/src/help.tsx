@@ -159,6 +159,26 @@ export const GUIDES: Guide[] = [
     ],
   },
   {
+    key: 'est', name: 'Estimate', scope: 'est',
+    what: 'Works out what a job costs, whether digital or offset is cheaper, what to charge, and writes the customer quotation.',
+    when: 'A customer asks for a price: cards, flyers, letterheads, stickers, booklets, boxes — anything printed.',
+    steps: [
+      'Open Rates & papers first (Alt+3) and enter your paper prices, press rates, finishing and packaging. Nothing is built in; a rate left at 0 is shown as a warning.',
+      'On Calculator (Alt+1) pick the product, quantity and size. The sheet layout and number of sheets are worked out for you; type pieces per sheet to override.',
+      'Choose paper GSM, sides and colours, tick finishing and packaging, add other expenses.',
+      'Read Digital vs Offset: the recommended press, its reason and how much it saves. Click a column to quote on the other press.',
+      'Set the price: multiplier, markup, target margin, fixed price or a price per set. Profit, markup and margin are shown separately.',
+      'Save quotation (Ctrl+S), Copy for WhatsApp (Ctrl+Shift+W) or Print / save PDF (Ctrl+P). The customer never sees costs or profit.',
+    ],
+    tips: [
+      'There is no fixed quantity where offset starts: both presses are costed for your quantity and the cheaper suitable one is recommended.',
+      'Variable data (every piece different) can only go on the digital press. Spot colours favour offset.',
+      'A 2.5× multiplier is a 150% markup, which is a 60% profit margin — they are not the same thing.',
+      'Compare quantities costs 100, 500, 1000 … in one go.',
+      'Saved quotations are snapshots: changing a rate later does not change them. Open as new copies one back into the calculator.',
+    ],
+  },
+  {
     key: 'pdf', name: 'PDF Tools', scope: 'pdf',
     what: 'The daily PDF surgery: merge, common backs, repeats, odd/even, page order, delete, blanks, rotate, split.',
     steps: [
