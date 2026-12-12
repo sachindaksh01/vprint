@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Vprint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "dev.vprint.app",
   "build": {
     "frontendDist": "../dist",
@@ -29,7 +29,11 @@
     "targets": "all",
     "resources": {
       "binaries/pdfium.dll": "pdfium.dll",
-      "binaries/PDFIUM-LICENSE.txt": "PDFIUM-LICENSE.txt"
+      "binaries/PDFIUM-LICENSE.txt": "PDFIUM-LICENSE.txt",
+      "binaries/pdfcraft-cli.exe": "pdfcraft-cli.exe",
+      "binaries/PDFCRAFT-LICENSE-APACHE.txt": "PDFCRAFT-LICENSE-APACHE.txt",
+      "binaries/PDFCRAFT-LICENSE-MIT.txt": "PDFCRAFT-LICENSE-MIT.txt",
+      "binaries/PDFCRAFT-NOTICE.txt": "PDFCRAFT-NOTICE.txt"
     },
     "icon": [
       "icons/32x32.png",

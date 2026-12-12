@@ -759,6 +759,13 @@ fn read_text_file(path: String) -> Result<String, String> {
 }
 
 /// Raw bytes of a PDF, for the in-app page thumbnails (pdf.js).
+/// Height / width of the picture or PDF chosen for a "pic" mark.
+#[tauri::command]
+fn mark_pic_info(path: String) -> Result<serde_json::Value, String> {
+    let aspect = unikit_pdf::impose::render::mark_pic_aspect(std::path::Path::new(&path)).ok_or("That picture or PDF could not be read.")?;
+    Ok(serde_json::json!({ "aspect": aspect }))
+}
+
 #[tauri::command]
 fn read_pdf_bytes(path: String) -> Result<tauri::ipc::Response, String> {
     std::fs::read(&path).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
@@ -788,6 +795,7 @@ pub fn run() {
             diecut_project_open,
             diecut_save_png,
             open_url,
+            mark_pic_info,
             update::update_download,
             update::update_install,
             impose_nup,

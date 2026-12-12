@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import { open } from '@tauri-apps/plugin-dialog'
 import { Num, Seg, Switch } from './ui'
 
 /** One entry of the job's marks list (the original's SheetMark). */
@@ -34,6 +36,15 @@ export interface Mark {
   offXMm: number
   offYMm: number
   fromBlock: boolean
+  /** perf / fold: positions from each piece's top (dir 0) or left (dir 1) edge, in mm: "20, 40" */
+  at: string
+  dir: number
+  /** code: qr, code128, code39, ean13, ean8, upca, itf */
+  code: string
+  codeHMm: number
+  /** pic: picture or PDF file and its height / width */
+  file: string
+  aspect: number
 }
 
 type Unit = 'mm' | 'cm' | 'in' | 'pt'
@@ -44,16 +55,16 @@ export const INK_NAMES = ['Reg', 'K', 'C', 'M', 'Y']
 interface KindInfo { id: string; title: string; group: string; color: string; built: boolean }
 export const KINDS: KindInfo[] = [
   { id: 'crop', title: 'Crop marks', group: 'Cutting', color: '#2b2b2e', built: true },
-  { id: 'gap', title: 'Gap crop marks', group: 'Cutting', color: '#3f3f46', built: false },
+  { id: 'gap', title: 'Gap crop marks', group: 'Cutting', color: '#3f3f46', built: true },
   { id: 'trim', title: 'Trim line', group: 'Cutting', color: '#0a8f8f', built: true },
-  { id: 'perf', title: 'Perforation marks', group: 'Cutting', color: '#6b4fd8', built: false },
-  { id: 'fold', title: 'Folding marks', group: 'Cutting', color: '#9a5b00', built: false },
+  { id: 'perf', title: 'Perforation marks', group: 'Cutting', color: '#6b4fd8', built: true },
+  { id: 'fold', title: 'Folding marks', group: 'Cutting', color: '#9a5b00', built: true },
   { id: 'target', title: 'Registration targets', group: 'Press', color: '#d6006f', built: true },
   { id: 'angle', title: 'Angle mark', group: 'Press', color: '#c2410c', built: true },
   { id: 'bar', title: 'Colour bar', group: 'Press', color: '#0a8fb8', built: true },
   { id: 'text', title: 'Text', group: 'Job information', color: '#0a6cff', built: true },
-  { id: 'code', title: 'QR / barcode', group: 'Job information', color: '#2b2b2e', built: false },
-  { id: 'pic', title: 'Picture or PDF', group: 'Job information', color: '#1f9d55', built: false },
+  { id: 'code', title: 'QR / barcode', group: 'Job information', color: '#2b2b2e', built: true },
+  { id: 'pic', title: 'Picture or PDF', group: 'Job information', color: '#1f9d55', built: true },
 ]
 const kindOf = (id: string) => KINDS.find((k) => k.id === id) ?? KINDS[0]
 
@@ -61,7 +72,7 @@ const BASE: Mark = {
   kind: 'crop', name: '', on: true, printOn: 0, ink: 1, where: 2, lengthMm: 4, distanceMm: 2, lineWidthPt: 0.25,
   skipEmpty: true, outsideOnly: true, dashed: false, mirrorBacks: true, style: 0, spots: 0, sizeMm: 8, barInks: 0,
   tints: 1, patchWMm: 6, patchHMm: 4, edge: 0, along: 1, tiled: false, text: '', fontPt: 8, bold: false, pos: 7,
-  turn: 0, offXMm: 0, offYMm: 0, fromBlock: false,
+  turn: 0, offXMm: 0, offYMm: 0, fromBlock: false, at: '', dir: 0, code: 'qr', codeHMm: 10, file: '', aspect: 1,
 }
 
 /** MarkKinds.New */
@@ -74,6 +85,11 @@ export function newMark(kind: string): Mark {
     case 'angle': Object.assign(m, { spots: 2, sizeMm: 12, distanceMm: 8, ink: 1 }); break
     case 'bar': Object.assign(m, { barInks: 0, tints: 1, patchWMm: 6, patchHMm: 4, distanceMm: 2 }); break
     case 'text': Object.assign(m, { text: '{filename} · Sheet {sheet} of {sheets} · {side} · {date}', fontPt: 8, pos: 6, ink: 1, name: 'Job slug' }); break
+    case 'gap': Object.assign(m, { lengthMm: 3, distanceMm: 0.5, lineWidthPt: 0.25, ink: 0 }); break
+    case 'perf': Object.assign(m, { at: '20', dir: 0, lengthMm: 5, distanceMm: 2, lineWidthPt: 0.3, ink: 1, outsideOnly: false }); break
+    case 'fold': Object.assign(m, { at: '', dir: 1, lengthMm: 5, distanceMm: 2, lineWidthPt: 0.3, ink: 1, outsideOnly: true }); break
+    case 'code': Object.assign(m, { code: 'qr', text: '{filename} · {sheet}/{sheets} · {side}', sizeMm: 12, codeHMm: 8, pos: 8, ink: 1, name: 'Job QR code' }); break
+    case 'pic': Object.assign(m, { sizeMm: 25, pos: 2, ink: 1, file: '', aspect: 1, name: 'Logo' }); break
   }
   return m
 }
@@ -116,6 +132,9 @@ function starter(which: number): Mark[] {
 }
 
 const n2 = (v: number) => String(Math.round(v * 100) / 100)
+const fileName = (f: string) => f.split(/[\\/]/).pop() ?? f
+const CODES: [string, string][] = [['qr', 'QR code'], ['code128', 'Code 128'], ['code39', 'Code 39'], ['ean13', 'EAN-13'], ['ean8', 'EAN-8'], ['upca', 'UPC-A'], ['itf', 'ITF (2 of 5)']]
+const VARS = '{filename} {sheet} {sheets} {side} {date} {time} {pages} {pagesize} {sheetsize} {copies} {rows} {columns} {layout}'
 const EDGES = ['bottom', 'top', 'left', 'right']
 const CORNERS = ['Top left', 'Top right', 'Bottom left', 'Bottom right']
 
@@ -127,14 +146,14 @@ export function markSummary(m: Mark): string {
     case 'crop': t = `${m.where === 0 ? 'Outer' : m.where === 1 ? 'Inner' : 'Outer + inner'} · ${n2(m.lengthMm)} mm · ${ink}`; break
     case 'gap': t = `Crosses in the gaps · ${n2(m.lengthMm)} mm · ${ink}`; break
     case 'trim': t = `${n2(m.lineWidthPt)} pt · ${m.outsideOnly ? 'outer edge' : 'every page'} · ${ink}`; break
-    case 'perf': t = 'Perforation'; break
-    case 'fold': t = `Spine of each spread · ${n2(m.lengthMm)} mm`; break
+    case 'perf': t = m.at.trim() ? `${m.dir === 1 ? 'Down' : 'Across'} at ${m.at.trim()} mm · dotted` : 'Set where the perforation runs'; break
+    case 'fold': t = m.at.trim() ? `${m.dir === 1 ? 'Down' : 'Across'} at ${m.at.trim()} mm · dashed` : `Spine of each spread · ${n2(m.lengthMm)} mm`; break
     case 'target': t = `${m.style === 1 ? "Bull's-eye" : m.style === 2 ? 'Star' : 'Registration'} · ${m.spots === 1 ? 'corners' : m.spots === 2 ? 'edges + corners' : 'edge middles'}`; break
     case 'angle': t = `${CORNERS[Math.min(3, m.spots)]} · ${n2(m.sizeMm)} mm`; break
     case 'bar': t = `CMYK · ${EDGES[Math.min(3, m.edge)]}`; break
     case 'text': t = m.text.trim() || 'No text yet'; break
-    case 'code': t = 'QR / barcode'; break
-    case 'pic': t = 'Picture or PDF'; break
+    case 'code': t = `${CODES.find((c) => c[0] === m.code)?.[1] ?? 'QR'} · ${m.text.trim() || 'no content yet'}`; break
+    case 'pic': t = m.file ? `${fileName(m.file)} · ${n2(m.sizeMm)} mm wide` : 'No file chosen yet'; break
   }
   if (m.printOn === 1) t += ' · fronts'
   else if (m.printOn === 2) t += ' · backs'
@@ -186,6 +205,25 @@ function Line(props: { label: string; hint?: string; children: ReactNode }) {
   )
 }
 
+/** "20, 40" in mm, typed in the chosen unit; the text is kept while typing */
+function AtInput(props: { mm: string; unit: Unit; onChange: (mm: string) => void }) {
+  const show = (mm: string) => mm.split(/[,;\s]+/).filter(Boolean).map((v) => n2(Number(v) / MM_PER[props.unit])).join(', ')
+  const [txt, setTxt] = useState(show(props.mm))
+  useEffect(() => { setTxt(show(props.mm)) }, [props.unit]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <input
+      className="field"
+      style={{ width: 120 }}
+      value={txt}
+      placeholder="e.g. 20, 40"
+      onChange={(e) => {
+        setTxt(e.target.value)
+        props.onChange(e.target.value.split(/[,;\s]+/).filter(Boolean).map((v) => Number(v)).filter((v) => v > 0).map((v) => n2(v * MM_PER[props.unit])).join(', '))
+      }}
+    />
+  )
+}
+
 function Editor(props: { m: Mark; unit: Unit; onChange: (m: Mark) => void }) {
   const { m, unit } = props
   const set = <K extends keyof Mark>(k: K, v: Mark[K]) => props.onChange({ ...m, [k]: v })
@@ -213,7 +251,108 @@ function Editor(props: { m: Mark; unit: Unit; onChange: (m: Mark) => void }) {
       </Line>
     </Group>
   )
+  const where = (
+    <Group title="Where">
+      <Line label="Position">
+        <select className="combo" value={m.pos} onChange={(e) => set('pos', Number(e.target.value))}>
+          {['top left', 'top centre', 'top right', 'middle left', 'centre', 'middle right', 'bottom left', 'bottom centre', 'bottom right'].map((c, i) => <option key={c} value={i}>{c[0].toUpperCase() + c.slice(1)}</option>)}
+        </select>
+      </Line>
+      <Line label="Turn"><Seg value={m.turn} options={[[0, '0°'], [1, '90°'], [2, '180°'], [3, '270°']]} onChange={(v) => set('turn', v)} /></Line>
+      <Line label="Beside the block" hint="Off = at the sheet's edge"><Switch on={m.fromBlock} onChange={(v) => set('fromBlock', v)} /></Line>
+      {len('Nudge across', 'offXMm', undefined, -1)}
+      {len('Nudge down', 'offYMm', undefined, -1)}
+    </Group>
+  )
+  const atField = (hint: string) => (
+    <Line label={`Positions (${unit})`} hint={hint}>
+      <AtInput mm={m.at} unit={unit} onChange={(v) => set('at', v)} />
+    </Line>
+  )
+  const chooseFile = async () => {
+    const f = await open({ multiple: false, filters: [{ name: 'Picture or PDF', extensions: ['png', 'jpg', 'jpeg', 'tif', 'tiff', 'bmp', 'gif', 'webp', 'pdf'] }] })
+    if (typeof f !== 'string') return
+    const info = await invoke<{ aspect: number }>('mark_pic_info', { path: f }).catch(() => ({ aspect: 1 }))
+    props.onChange({ ...m, file: f, aspect: info.aspect || 1, name: m.name === 'Logo' || !m.name.trim() ? fileName(f) : m.name })
+  }
   switch (m.kind) {
+    case 'gap':
+      return (
+        <>
+          <Group title="Where">
+            <div className="mlh" style={{ padding: '8px 12px' }}>A short tick in the middle of every gap between pieces, on each cut line — for jobs printed with gaps, where outer crop marks alone are not enough. Narrow gaps get a shorter tick.</div>
+          </Group>
+          <Group title="Size">
+            {len('Length', 'lengthMm')}
+            {len('Keep away from the art', 'distanceMm')}
+            {width}
+          </Group>
+          {printing(true)}
+        </>
+      )
+    case 'perf':
+    case 'fold':
+      return (
+        <>
+          <Group title="Where">
+            <Line label="Lines run"><Seg value={m.dir} options={[[0, 'Across'], [1, 'Down']]} onChange={(v) => set('dir', v)} /></Line>
+            {atField(m.kind === 'fold'
+              ? `From each piece's ${m.dir === 1 ? 'left' : 'top'} edge. Empty = the spine of each spread`
+              : `From each piece's ${m.dir === 1 ? 'left' : 'top'} edge, e.g. a ticket stub`)}
+            <Line label="Also in the gaps" hint="Ticks between pieces, not only outside the block"><Switch on={!m.outsideOnly} onChange={(v) => set('outsideOnly', !v)} /></Line>
+          </Group>
+          <Group title="Size">
+            {len('Length', 'lengthMm')}
+            {len('Distance from the cut', 'distanceMm')}
+            {width}
+          </Group>
+          {printing(true)}
+          <div className="mlh" style={{ padding: '6px 12px' }}>{m.kind === 'perf' ? 'Perforation marks are dotted.' : 'Folding marks are dashed.'} They show the finisher where the line runs; nothing is printed across the art.</div>
+        </>
+      )
+    case 'code':
+      return (
+        <>
+          <Group title="Code">
+            <Line label="Type">
+              <select className="combo" value={m.code} onChange={(e) => set('code', e.target.value)}>
+                {CODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </Line>
+            <div style={{ padding: '8px 12px' }}>
+              <input className="field" value={m.text} onChange={(e) => set('text', e.target.value)} placeholder="What the code holds" />
+              <div className="mlh" style={{ marginTop: 4 }}>Fills in {VARS}. {m.code === 'ean13' ? 'EAN-13 needs 12 or 13 digits.' : m.code === 'ean8' ? 'EAN-8 needs 7 or 8 digits.' : m.code === 'upca' ? 'UPC-A needs 11 or 12 digits.' : m.code === 'itf' ? 'ITF takes digits only.' : ''}</div>
+            </div>
+          </Group>
+          <Group title="Size">
+            {len(m.code === 'qr' ? 'Size' : 'Width', 'sizeMm')}
+            {m.code !== 'qr' && (
+              <Line label={`Bar height (${unit})`}>
+                <Num value={m.codeHMm / MM_PER[unit]} min={0} max={500 / MM_PER[unit]} step={step} onChange={(v) => set('codeHMm', v * MM_PER[unit])} />
+              </Line>
+            )}
+          </Group>
+          {where}
+          {printing(true)}
+        </>
+      )
+    case 'pic':
+      return (
+        <>
+          <Group title="Picture">
+            <Line label={m.file ? fileName(m.file) : 'No file chosen'} hint="PNG, JPEG, TIFF … or a PDF (its first page stays vector)">
+              <button className="btn" style={{ height: 28 }} onClick={() => void chooseFile()}>{m.file ? 'Change…' : 'Choose…'}</button>
+            </Line>
+            {len('Width', 'sizeMm', `Height follows the picture: ${n2((m.sizeMm * (m.aspect || 1)) / MM_PER[unit])} ${unit}`)}
+          </Group>
+          {where}
+          <Group title="Printing">
+            <Line label="Print on">
+              <Seg value={m.printOn} options={[[0, 'Both sides'], [1, 'Fronts'], [2, 'Backs']]} onChange={(v) => set('printOn', v)} />
+            </Line>
+          </Group>
+        </>
+      )
     case 'crop':
       return (
         <>
@@ -307,22 +446,12 @@ function Editor(props: { m: Mark; unit: Unit; onChange: (m: Mark) => void }) {
           <Group title="Text">
             <div style={{ padding: '8px 12px' }}>
               <input className="field" value={m.text} onChange={(e) => set('text', e.target.value)} />
-              <div className="mlh" style={{ marginTop: 4 }}>Fills in {'{filename} {sheet} {sheets} {side} {date} {time} {pages} {pagesize} {sheetsize} {copies} {rows} {columns} {layout}'}</div>
+              <div className="mlh" style={{ marginTop: 4 }}>Fills in {VARS}</div>
             </div>
             <Line label="Font size (pt)"><Num value={m.fontPt} min={3} max={200} step={1} onChange={(v) => set('fontPt', v)} /></Line>
             <Line label="Bold"><Switch on={m.bold} onChange={(v) => set('bold', v)} /></Line>
           </Group>
-          <Group title="Where">
-            <Line label="Position">
-              <select className="combo" value={m.pos} onChange={(e) => set('pos', Number(e.target.value))}>
-                {['top left', 'top centre', 'top right', 'middle left', 'centre', 'middle right', 'bottom left', 'bottom centre', 'bottom right'].map((c, i) => <option key={c} value={i}>{c[0].toUpperCase() + c.slice(1)}</option>)}
-              </select>
-            </Line>
-            <Line label="Turn"><Seg value={m.turn} options={[[0, '0°'], [1, '90°'], [2, '180°'], [3, '270°']]} onChange={(v) => set('turn', v)} /></Line>
-            <Line label="Beside the block" hint="Off = at the sheet's edge"><Switch on={m.fromBlock} onChange={(v) => set('fromBlock', v)} /></Line>
-            {len('Nudge across', 'offXMm', undefined, -1)}
-            {len('Nudge down', 'offYMm', undefined, -1)}
-          </Group>
+          {where}
           {printing(true)}
         </>
       )
@@ -384,13 +513,12 @@ export function MarksDialog(props: {
                               className="di"
                               onClick={() => {
                                 setMenu(null)
-                                if (!k.built) return props.note(`${k.title} aren't built in Vprint yet.`)
                                 change([...marks, newMark(k.id)])
                                 setSel(marks.length)
                               }}
                             >
                               <span className="row" style={{ gap: 10 }}><MarkIcon kind={k.id} size={20} />{k.title}</span>
-                              <em>{!k.built ? 'soon' : counts(k.id) > 0 ? `${counts(k.id)} on job` : ''}</em>
+                              <em>{counts(k.id) > 0 ? `${counts(k.id)} on job` : ''}</em>
                             </button>
                           ))}
                         </div>
@@ -425,7 +553,7 @@ export function MarksDialog(props: {
                   <button className="ib sq" title="Duplicate" onClick={() => { const l = [...marks]; l.splice(sel + 1, 0, { ...cur }); change(l); setSel(sel + 1) }}>⧉</button>
                   <button className="ib sq" title="Delete" onClick={() => { change(marks.filter((_, j) => j !== sel)); setSel(Math.max(0, sel - 1)) }}>🗑</button>
                 </div>
-                <Editor m={cur} unit={props.unit} onChange={(n) => change(marks.map((x, j) => (j === sel ? n : x)), false)} />
+                <Editor key={sel} m={cur} unit={props.unit} onChange={(n) => change(marks.map((x, j) => (j === sel ? n : x)), false)} />
               </>
             ) : (
               <div className="hint" style={{ padding: 20 }}>Add a mark from the list on the left.</div>

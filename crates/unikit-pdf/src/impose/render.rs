@@ -6,6 +6,7 @@
 //! [`super::place_sheet`] says, using the same rotation rule as the original's
 //! `DrawPageImage` (rotate the image about the centre of its box).
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use lopdf::content::{Content, Operation};
@@ -207,7 +208,10 @@ fn latin1(text: &str) -> Vec<u8> {
 
 /// Draws the marks (y-down points) into PDF operations, as one group moved by
 /// the press-alignment shift `(dx, dy, clockwise degrees)`.
-pub(super) fn mark_operations(marks: &[MarkOp], sw: f64, sh: f64, shift: (f64, f64, f64)) -> Vec<Operation> {
+/// XObject name and the scale that makes it 1 x 1, per picture file of a "pic" mark.
+pub(super) type MarkPics = HashMap<String, (String, f64, f64)>;
+
+pub(super) fn mark_operations(marks: &[MarkOp], sw: f64, sh: f64, shift: (f64, f64, f64), pics: &MarkPics) -> Vec<Operation> {
     if marks.is_empty() {
         return vec![];
     }
@@ -284,10 +288,97 @@ pub(super) fn mark_operations(marks: &[MarkOp], sw: f64, sh: f64, shift: (f64, f
                 ops.push(Operation::new("ET", vec![]));
                 ops.push(Operation::new("Q", vec![]));
             }
+            MarkOp::Rects { ax, ay, turn, rects, col } => {
+                ops.push(Operation::new("q", vec![]));
+                let m = mul(rotate_cw(f64::from(*turn) * 90.0), translate(*ax, y(*ay)));
+                ops.push(Operation::new("cm", m.iter().map(|&v| real(v)).collect()));
+                ops.push(colour("k", col));
+                for (rx, ry, rw, rh) in rects {
+                    ops.push(Operation::new("re", vec![real(*rx), real(-(ry + rh)), real(*rw), real(*rh)]));
+                }
+                ops.push(Operation::new("f", vec![]));
+                ops.push(Operation::new("Q", vec![]));
+            }
+            MarkOp::Image { ax, ay, turn, dx, dy, w, h, file } => {
+                let Some((name, sx, sy)) = pics.get(file) else { continue };
+                ops.push(Operation::new("q", vec![]));
+                let m = mul(rotate_cw(f64::from(*turn) * 90.0), translate(*ax, y(*ay)));
+                ops.push(Operation::new("cm", m.iter().map(|&v| real(v)).collect()));
+                ops.push(Operation::new("cm", vec![real(w * sx), real(0.0), real(0.0), real(h * sy), real(*dx), real(-(dy + h))]));
+                ops.push(Operation::new("Do", vec![Object::Name(name.as_bytes().to_vec())]));
+                ops.push(Operation::new("Q", vec![]));
+            }
         }
     }
     ops.push(Operation::new("Q", vec![]));
     ops
+}
+
+/// Height / width of a picture or of a PDF's first page, for a "pic" mark.
+pub fn mark_pic_aspect(path: &Path) -> Option<f64> {
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+        let d = Document::load(path).ok()?;
+        let first = *d.get_pages().values().next()?;
+        let b = page_box(&d, first);
+        let (w, h) = if b.rotate == 90 || b.rotate == 270 { (b.h, b.w) } else { (b.w, b.h) };
+        return (w > 0.0).then(|| h / w);
+    }
+    let (w, h) = image::ImageReader::open(path).ok()?.with_guessed_format().ok()?.into_dimensions().ok()?;
+    (w > 0).then(|| f64::from(h) / f64::from(w))
+}
+
+/// Adds the picture or PDF of a "pic" mark to `doc`: an image XObject (scale 1) or
+/// the first PDF page as a form (scale 1 / its size). None when it cannot be read.
+pub(super) fn load_mark_pic(doc: &mut Document, file: &str, w_pt: f64, h_pt: f64) -> Option<(ObjectId, f64, f64)> {
+    let path = Path::new(file);
+    let is_pdf = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    if is_pdf {
+        let mut d = Document::load(path).ok()?;
+        d.renumber_objects_with(doc.max_id + 1);
+        let first = *d.get_pages().values().next()?;
+        for key in [&b"MediaBox"[..], b"CropBox", b"Resources", b"Rotate"] {
+            if let Some(v) = inherited(&d, first, key) {
+                if let Ok(Object::Dictionary(pd)) = d.get_object_mut(first) {
+                    pd.set(key.to_vec(), v);
+                }
+            }
+        }
+        doc.max_id = doc.max_id.max(d.max_id);
+        doc.objects.extend(d.objects);
+        let b = page_box(doc, first);
+        let (fw, fh) = if b.rotate == 90 || b.rotate == 270 { (b.h, b.w) } else { (b.w, b.h) };
+        let id = page_to_form(doc, first).ok()?;
+        return (fw > 0.0 && fh > 0.0).then(|| (id, 1.0 / fw, 1.0 / fh));
+    }
+    let p = super::vdp::pic::prepare(path, w_pt, h_pt, "fit", 300).ok()?;
+    let mut d = Dictionary::new();
+    d.set("Type", Object::Name(b"XObject".to_vec()));
+    d.set("Subtype", Object::Name(b"Image".to_vec()));
+    d.set("Width", Object::Integer(i64::from(p.w)));
+    d.set("Height", Object::Integer(i64::from(p.h)));
+    d.set("BitsPerComponent", Object::Integer(8));
+    d.set("ColorSpace", Object::Name(if p.gray { b"DeviceGray".to_vec() } else { b"DeviceRGB".to_vec() }));
+    let stream = if let Some(j) = p.jpeg {
+        d.set("Filter", Object::Name(b"DCTDecode".to_vec()));
+        Stream::new(d, j)
+    } else {
+        if let Some(a) = p.alpha {
+            let mut m = Dictionary::new();
+            m.set("Type", Object::Name(b"XObject".to_vec()));
+            m.set("Subtype", Object::Name(b"Image".to_vec()));
+            m.set("Width", Object::Integer(i64::from(p.w)));
+            m.set("Height", Object::Integer(i64::from(p.h)));
+            m.set("BitsPerComponent", Object::Integer(8));
+            m.set("ColorSpace", Object::Name(b"DeviceGray".to_vec()));
+            let mut ms = Stream::new(m, a);
+            let _ = ms.compress();
+            d.set("SMask", Object::Reference(doc.add_object(Object::Stream(ms))));
+        }
+        let mut st = Stream::new(d, p.raw);
+        let _ = st.compress();
+        st
+    };
+    Some((doc.add_object(Object::Stream(stream)), 1.0, 1.0))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -318,6 +409,8 @@ pub fn impose_document(source: &Source, s: &Settings) -> Result<(Document, Impos
         .ok_or(RenderError::NoPages)?;
 
     let mut kids = Vec::with_capacity(sheets);
+    // pictures of "pic" marks, loaded once and shared by every sheet
+    let mut pic_ids: HashMap<String, Option<(ObjectId, f64, f64)>> = HashMap::new();
     for sheet_index in sheet_order(s, sheets) {
         let layout = layout_sheet(&source.sizes, s, sheet_index)?;
         let mut ops = Vec::new();
@@ -343,7 +436,18 @@ pub fn impose_document(source: &Source, s: &Settings) -> Result<(Document, Impos
             ops.push(Operation::new("Q", vec![]));
         }
         let has_text = layout.marks.iter().any(|m| matches!(m, MarkOp::Text { .. }));
-        ops.extend(mark_operations(&layout.marks, layout.sheet_w, layout.sheet_h, layout.shift));
+        let mut pics = MarkPics::new();
+        for m in &layout.marks {
+            if let MarkOp::Image { file, w, h, .. } = m {
+                let hit = *pic_ids.entry(file.clone()).or_insert_with(|| load_mark_pic(&mut doc, file, *w, *h));
+                if let Some((id, sx, sy)) = hit {
+                    let name = format!("MI{}", pics.len());
+                    xobjects.set(name.clone().into_bytes(), Object::Reference(id));
+                    pics.entry(file.clone()).or_insert((name, sx, sy));
+                }
+            }
+        }
+        ops.extend(mark_operations(&layout.marks, layout.sheet_w, layout.sheet_h, layout.shift, &pics));
         let content_id = doc.add_object(Object::Stream(Stream::new(
             Dictionary::new(),
             Content { operations: ops }.encode()?,
@@ -451,6 +555,41 @@ pub(crate) mod tests {
 
     fn two_up() -> Settings {
         Settings { landscape: true, rows: 1, columns: 2, ..Settings::default() }
+    }
+
+    #[test]
+    fn new_marks_reach_the_exported_pdf() {
+        let dir = std::env::temp_dir().join("vprint_marks_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        // a picture and a one-page PDF to use as logos
+        let png = dir.join("logo.png");
+        image::RgbImage::from_fn(40, 20, |x, _| image::Rgb([x as u8 * 6, 80, 160])).save(&png).unwrap();
+        let pdf = dir.join("logo.pdf");
+        source(1, 50.0, 20.0).doc.clone().save(&pdf).unwrap();
+        let mk = |kind: &str| MarkSpec { kind: kind.into(), ..MarkSpec::default() };
+        let mut s = Settings { sheet_width_mm: 450.0, sheet_height_mm: 320.0, rows: 2, columns: 2, gap_mm: 6.0, ..Settings::default() };
+        s.marks = vec![
+            mk("crop"),
+            mk("gap"),
+            MarkSpec { at: "30".into(), ..mk("perf") },
+            MarkSpec { at: "45".into(), dir: 1, ..mk("fold") },
+            MarkSpec { code: "qr".into(), text: "{filename} {sheet}".into(), size_mm: 12.0, pos: 8, ..mk("code") },
+            MarkSpec { code: "code128".into(), text: "JOB-{sheet}".into(), size_mm: 40.0, pos: 6, ..mk("code") },
+            MarkSpec { file: png.to_string_lossy().into(), size_mm: 20.0, aspect: 0.5, pos: 2, ..mk("pic") },
+            MarkSpec { file: pdf.to_string_lossy().into(), size_mm: 25.0, aspect: 0.4, pos: 0, ..mk("pic") },
+        ];
+        s.job_name = "test".into();
+        let out = dir.join("marks.pdf");
+        impose_to_file(&source(4, 90.0, 120.0), &s, &out).unwrap();
+        let doc = Document::load(&out).unwrap();
+        let page = *doc.get_pages().values().next().unwrap();
+        let res = inherited(&doc, page, b"Resources").unwrap();
+        let res = match res { Object::Dictionary(d) => d, Object::Reference(r) => doc.get_dictionary(r).unwrap().clone(), _ => panic!() };
+        let xo = match res.get(b"XObject").unwrap() { Object::Dictionary(d) => d.clone(), Object::Reference(r) => doc.get_dictionary(*r).unwrap().clone(), _ => panic!() };
+        assert!(xo.has(b"MI0") && xo.has(b"MI1"), "both logos embedded: {xo:?}");
+        let content = String::from_utf8_lossy(&doc.get_page_content(page).unwrap()).to_string();
+        assert!(content.contains("/MI0 Do") && content.contains("/MI1 Do"));
+        assert!(content.matches(" re").count() > 30, "QR modules and bars drawn");
     }
 
     #[test]

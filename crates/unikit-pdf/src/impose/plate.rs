@@ -572,7 +572,7 @@ pub fn build(job: &Job, r: &PlateResult, out: &Path, preview: bool) -> Result<Bu
             under.push(rect_poly(pad + 3.0, pad + 3.0, r.sheet_w, r.sheet_h, [0.0, 0.0, 0.0, 0.2]));
             under.push(rect_poly(pad, pad, r.sheet_w, r.sheet_h, [0.0, 0.0, 0.0, 0.0]));
         }
-        ops.extend(mark_operations(&under, cw, ch, (0.0, 0.0, 0.0)));
+        ops.extend(mark_operations(&under, cw, ch, (0.0, 0.0, 0.0), &Default::default()));
         let mut over: Vec<MarkOp> = Vec::new();
         for (i, p) in pieces.iter().enumerate() {
             let Some(d) = job.designs.get(p.design) else { continue };
@@ -619,7 +619,7 @@ pub fn build(job: &Job, r: &PlateResult, out: &Path, preview: bool) -> Result<Bu
                 over.push(line(x1, y1, x2, y2, 1.0, c));
             }
         }
-        ops.extend(mark_operations(&over, cw, ch, (0.0, 0.0, 0.0)));
+        ops.extend(mark_operations(&over, cw, ch, (0.0, 0.0, 0.0), &Default::default()));
         let content_id = doc.add_object(Object::Stream(Stream::new(Dictionary::new(), Content { operations: ops }.encode()?)));
         let mut resources = Dictionary::new();
         resources.set("XObject", Object::Dictionary(xobjects));

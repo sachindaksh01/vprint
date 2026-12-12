@@ -8,7 +8,7 @@
 //! capital band, black is K-only, Hindi is shaped, photos are upright and resampled.
 
 mod font;
-mod pic;
+pub(crate) mod pic;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -922,7 +922,7 @@ impl Ctx {
 }
 
 /// A barcode's modules (1 = bar) or why it cannot be made.
-fn barcode_modules(sym: &str, value: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn barcode_modules(sym: &str, value: &str) -> Result<Vec<u8>, String> {
     use barcoders::sym::{code11::Code11, code39::Code39, code93::Code93, code128::Code128, codabar::Codabar, ean8::EAN8, ean13::EAN13, tf::TF};
     let v = value.trim();
     let digits = v.chars().all(|c| c.is_ascii_digit());

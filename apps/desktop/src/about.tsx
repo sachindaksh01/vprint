@@ -8,7 +8,7 @@ import './help.css'
 
 export const REPO = 'sachindaksh01/unikit'
 const REPO_URL = `https://github.com/${REPO}`
-const FALLBACK_VERSION = '0.1.0'
+const FALLBACK_VERSION = '0.2.0'
 
 export async function appVersion(): Promise<string> {
   try {

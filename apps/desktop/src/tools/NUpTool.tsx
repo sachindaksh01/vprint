@@ -260,17 +260,57 @@ type MarkOp =
   | { t: 'poly'; pts: [number, number][]; col: Cmyk }
   | { t: 'patch'; x: number; y: number; w: number; h: number; cmyk: Cmyk }
   | { t: 'text'; ax: number; ay: number; turn: number; dx: number; base: number; size: number; bold: boolean; text: string; col: Cmyk }
+  | { t: 'rects'; ax: number; ay: number; turn: number; rects: [number, number, number, number][]; col: Cmyk }
+  | { t: 'image'; ax: number; ay: number; turn: number; dx: number; dy: number; w: number; h: number; file: string }
 interface SheetData { sheetWidthPt: number; sheetHeightPt: number; pages: Placed[]; marks: MarkOp[]; shift: [number, number, number] }
 const cmykCss = ([c, m, y, k]: number[]) => `rgb(${Math.round(255 * (1 - c) * (1 - k))},${Math.round(255 * (1 - m) * (1 - k))},${Math.round(255 * (1 - y) * (1 - k))})`
 // registration ink (all four at 100 %) shows as black on screen
 const ink = (c: Cmyk) => (c[0] === 1 && c[1] === 1 && c[2] === 1 && c[3] === 1 ? '#000' : cmykCss(c))
+/** pictures of "pic" marks for the preview: image files as they are, a PDF's first page rendered once */
+const picUrls = new Map<string, Promise<string>>()
+function picUrl(file: string): Promise<string> {
+  let p = picUrls.get(file)
+  if (!p) {
+    p = invoke<ArrayBuffer>('read_pdf_bytes', { path: file }).then(async (b) => {
+      if (!/\.pdf$/i.test(file)) return URL.createObjectURL(new Blob([b]))
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(b), ...PDFJS_OPTIONS }).promise
+      const page = await doc.getPage(1)
+      const vp = page.getViewport({ scale: 400 / Math.max(page.view[2], page.view[3]) })
+      const cv = document.createElement('canvas')
+      cv.width = Math.ceil(vp.width)
+      cv.height = Math.ceil(vp.height)
+      await page.render({ canvas: cv, canvasContext: cv.getContext('2d')!, viewport: vp }).promise
+      return cv.toDataURL('image/png')
+    })
+    picUrls.set(file, p)
+    p.catch(() => picUrls.delete(file))
+  }
+  return p
+}
+function PicMark({ m, k }: { m: Extract<MarkOp, { t: 'image' }>; k: number }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => { let live = true; picUrl(m.file).then((u) => { if (live) setUrl(u) }).catch(() => {}); return () => { live = false } }, [m.file])
+  return (
+    <g transform={`translate(${m.ax * k} ${m.ay * k}) rotate(${m.turn * 90})`}>
+      {url
+        ? <image href={url} x={m.dx * k} y={m.dy * k} width={m.w * k} height={m.h * k} preserveAspectRatio="none" />
+        : <rect x={m.dx * k} y={m.dy * k} width={m.w * k} height={m.h * k} fill="#f2f2f4" stroke="#999" strokeDasharray="3 2" />}
+    </g>
+  )
+}
 function MarkShape({ m, k }: { m: MarkOp; k: number }) {
   switch (m.t) {
+    case 'rects': return (
+      <g transform={`translate(${m.ax * k} ${m.ay * k}) rotate(${m.turn * 90})`} fill={ink(m.col)}>
+        {m.rects.map(([x, y, w, h], i) => <rect key={i} x={x * k} y={y * k} width={w * k + 0.15} height={h * k + 0.15} />)}
+      </g>
+    )
+    case 'image': return <PicMark m={m} k={k} />
     case 'line': return <line x1={m.x1 * k} y1={m.y1 * k} x2={m.x2 * k} y2={m.y2 * k} stroke={ink(m.col)} strokeWidth={Math.max(0.6, m.w * k)} strokeDasharray={m.dashed ? `${3 * k} ${2 * k}` : undefined} />
     case 'circle': return <circle cx={m.cx * k} cy={m.cy * k} r={m.r * k} fill={m.fill ? ink(m.col) : 'none'} stroke={ink(m.col)} strokeWidth={Math.max(0.6, m.w * k)} />
     case 'poly': return <polygon points={m.pts.map((p) => `${p[0] * k},${p[1] * k}`).join(' ')} fill={ink(m.col)} />
     case 'patch': return <rect x={m.x * k} y={m.y * k} width={m.w * k} height={m.h * k} fill={cmykCss(m.cmyk)} stroke="#000" strokeWidth={0.5} />
-    default:
+    case 'text':
       return (
         <text transform={`translate(${m.ax * k} ${m.ay * k}) rotate(${m.turn * 90})`} x={m.dx * k} y={m.base * k} fontSize={m.size * k} fontWeight={m.bold ? 700 : 400} fontFamily="Arial, Helvetica, sans-serif" fill={ink(m.col)}>{m.text}</text>
       )

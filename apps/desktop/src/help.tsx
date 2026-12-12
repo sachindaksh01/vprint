@@ -20,7 +20,7 @@ interface Guide {
 const LAYOUT_TIPS = [
   'Every setting shows its result at once in the preview on the right. Use ‹ › or Page Up / Page Down to step through the sheets.',
   'Global settings (Ctrl+,) holds the rules for every layout tool: resizing pages, page numbers, export file names and die-cutter marks.',
-  'Marks (Ctrl+M) adds crop marks, registration marks, colour bars and job text to the sheet.',
+  'Marks (Ctrl+M) adds crop and gap crop marks, fold and perforation marks, registration targets, colour bars, job text, a QR code or barcode, and your logo (picture or PDF) to every sheet.',
   'Presets save the whole set-up — sheet, gaps, marks — so a repeat job is one click next time.',
 ]
 

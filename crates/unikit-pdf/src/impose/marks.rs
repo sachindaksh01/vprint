@@ -1,7 +1,8 @@
 //! Printer's marks, ported from the original `SheetMarks`. A job carries a
 //! list of marks ([`MarkSpec`]); every sheet module draws that same list.
-//! Kinds drawn here: crop, trim, target, angle, bar, text. Coordinates are
-//! points, y down, matching the placed pages.
+//! Kinds drawn here: crop, gap, trim, perf, fold, target, angle, bar, text,
+//! code (QR / barcode) and pic (picture or PDF). Coordinates are points, y
+//! down, matching the placed pages.
 
 use serde::{Deserialize, Serialize};
 
@@ -51,6 +52,18 @@ pub struct MarkSpec {
     pub off_x_mm: f64,
     pub off_y_mm: f64,
     pub from_block: bool,
+    /// perf / fold: positions in mm from each piece's left (dir 1) or top (dir 0) edge, "20, 40"
+    pub at: String,
+    /// perf / fold: 0 lines across (horizontal), 1 lines down (vertical)
+    pub dir: u8,
+    /// code: qr, code128, code39, ean13, ean8, upca, itf, …
+    pub code: String,
+    /// code: bar height for 1-D barcodes
+    pub code_h_mm: f64,
+    /// pic: the picture (PNG, JPEG, …) or PDF (first page)
+    pub file: String,
+    /// pic: height / width of the picture
+    pub aspect: f64,
 }
 
 impl Default for MarkSpec {
@@ -87,6 +100,12 @@ impl Default for MarkSpec {
             off_x_mm: 0.0,
             off_y_mm: 0.0,
             from_block: false,
+            at: String::new(),
+            dir: 0,
+            code: "qr".into(),
+            code_h_mm: 10.0,
+            file: String::new(),
+            aspect: 1.0,
         }
     }
 }
@@ -110,6 +129,11 @@ pub enum MarkOp {
     /// Drawn at `(ax, ay)`, turned `turn` x 90° clockwise; `(dx, base)` is the
     /// baseline start in that turned frame.
     Text { ax: f64, ay: f64, turn: u8, dx: f64, base: f64, size: f64, bold: bool, text: String, col: [f64; 4] },
+    /// Filled rectangles (QR modules, barcode bars) at `(ax, ay)` turned like text;
+    /// each is `(x, y, w, h)` y down in that turned frame.
+    Rects { ax: f64, ay: f64, turn: u8, rects: Vec<(f64, f64, f64, f64)>, col: [f64; 4] },
+    /// A picture or the first page of a PDF, filling `(dx, dy, w, h)` in the turned frame.
+    Image { ax: f64, ay: f64, turn: u8, dx: f64, dy: f64, w: f64, h: f64, file: String },
 }
 
 #[derive(Clone, Copy)]
@@ -429,10 +453,10 @@ pub struct MarkJob<'a> {
     pub s: &'a Settings,
 }
 
-fn text(c: &mut Ctx, m: &MarkSpec, job: &MarkJob) {
+fn vars(c: &Ctx, job: &MarkJob) -> Vec<(&'static str, String)> {
     let s = job.s;
     let f = |v: f64| format!("{}", (v * 100.0).round() / 100.0);
-    let vars = [
+    vec![
         ("filename", s.job_name.clone()),
         ("sheet", job.sheet_no.to_string()),
         ("sheets", job.sheets.to_string()),
@@ -446,13 +470,13 @@ fn text(c: &mut Ctx, m: &MarkSpec, job: &MarkJob) {
         ("rows", s.rows.to_string()),
         ("columns", s.columns.to_string()),
         ("layout", format!("{} × {}", s.rows, s.columns)),
-    ];
-    let t = expand(&m.text, &vars);
-    if t.trim().is_empty() {
-        return;
-    }
-    let size = if m.font_pt <= 0.0 { 8.0 } else { m.font_pt.clamp(3.0, 200.0) };
-    let (w, h) = (t.chars().count() as f64 * size * if m.bold { 0.55 } else { 0.5 }, size * 1.15);
+    ]
+}
+
+/// Finds the place of a `w x h` box for an information mark (position, beside the
+/// block or at the sheet edge, turn, nudge). Returns the anchor and the box's
+/// top-left in the turned frame, or None when it would leave the sheet or cover art.
+fn place(c: &mut Ctx, m: &MarkSpec, w: f64, h: f64) -> Option<(f64, f64, f64, f64)> {
     let pos = usize::from(m.pos.min(8));
     let (col_i, row_i) = (pos % 3, pos / 3);
     let (ax, ay, dx, dy);
@@ -490,10 +514,238 @@ fn text(c: &mut Ctx, m: &MarkSpec, job: &MarkJob) {
     let maxy = corners.iter().map(|q| q.1).fold(f64::MIN, f64::max) + ay;
     let rect = R { x: minx, y: miny, w: maxx - minx, h: maxy - miny };
     if !c.on_sheet(rect) || !c.clear(rect, 0.3, true) {
-        return;
+        return None;
     }
     c.taken.push(rect);
-    c.ops.push(MarkOp::Text { ax, ay, turn, dx, base: dy + h * 0.8, size, bold: m.bold, text: t, col: INK_CMYK[usize::from(m.ink.min(4))] });
+    Some((ax, ay, dx, dy))
+}
+
+fn text(c: &mut Ctx, m: &MarkSpec, job: &MarkJob) {
+    let t = expand(&m.text, &vars(c, job));
+    if t.trim().is_empty() {
+        return;
+    }
+    let size = if m.font_pt <= 0.0 { 8.0 } else { m.font_pt.clamp(3.0, 200.0) };
+    let (w, h) = (t.chars().count() as f64 * size * if m.bold { 0.55 } else { 0.5 }, size * 1.15);
+    let Some((ax, ay, dx, dy)) = place(c, m, w, h) else { return };
+    c.ops.push(MarkOp::Text { ax, ay, turn: m.turn % 4, dx, base: dy + h * 0.8, size, bold: m.bold, text: t, col: INK_CMYK[usize::from(m.ink.min(4))] });
+}
+
+/// The dark modules of a QR code (`n x n`) or the bars of a 1-D barcode.
+enum Code {
+    Qr(usize, Vec<bool>),
+    Bars(Vec<u8>),
+}
+
+fn encode(kind: &str, value: &str) -> Result<Code, String> {
+    if kind.eq_ignore_ascii_case("qr") || kind.is_empty() {
+        let code = qrcode::QrCode::with_error_correction_level(value.as_bytes(), qrcode::EcLevel::M).map_err(|e| e.to_string())?;
+        let n = code.width();
+        Ok(Code::Qr(n, code.to_colors().into_iter().map(|c| c == qrcode::Color::Dark).collect()))
+    } else {
+        super::vdp::barcode_modules(kind, value).map(Code::Bars)
+    }
+}
+
+/// QR code or barcode of the expanded text (job name, sheet number, …).
+fn code(c: &mut Ctx, m: &MarkSpec, job: &MarkJob) {
+    let value = expand(&m.text, &vars(c, job));
+    if value.trim().is_empty() {
+        return;
+    }
+    let Ok(code) = encode(m.code.trim(), value.trim()) else { return };
+    let w = p(m.size_mm.max(3.0));
+    let (h, rects) = match code {
+        Code::Qr(n, dark) => {
+            let quiet = 1.0; // one module of white all round, inside the box
+            let cell = w / (n as f64 + 2.0 * quiet);
+            let mut rects = vec![];
+            for row in 0..n {
+                let mut col = 0;
+                while col < n {
+                    if dark[row * n + col] {
+                        let start = col;
+                        while col < n && dark[row * n + col] {
+                            col += 1;
+                        }
+                        rects.push(((start as f64 + quiet) * cell, (row as f64 + quiet) * cell, (col - start) as f64 * cell, cell));
+                    } else {
+                        col += 1;
+                    }
+                }
+            }
+            (w, rects)
+        }
+        Code::Bars(bars) => {
+            let h = p(m.code_h_mm.max(3.0));
+            let module = w / bars.len().max(1) as f64;
+            let mut rects = vec![];
+            let mut i = 0;
+            while i < bars.len() {
+                if bars[i] == 1 {
+                    let start = i;
+                    while i < bars.len() && bars[i] == 1 {
+                        i += 1;
+                    }
+                    rects.push((start as f64 * module, 0.0, (i - start) as f64 * module, h));
+                } else {
+                    i += 1;
+                }
+            }
+            (h, rects)
+        }
+    };
+    let Some((ax, ay, dx, dy)) = place(c, m, w, h) else { return };
+    let rects = rects.into_iter().map(|(x, y, rw, rh)| (x + dx, y + dy, rw, rh)).collect();
+    c.ops.push(MarkOp::Rects { ax, ay, turn: m.turn % 4, rects, col: INK_CMYK[usize::from(m.ink.min(4))] });
+}
+
+/// A logo, stamp or PDF on every sheet, `size_mm` wide.
+fn pic(c: &mut Ctx, m: &MarkSpec) {
+    if m.file.trim().is_empty() {
+        return;
+    }
+    let w = p(m.size_mm.max(2.0));
+    let h = w * if m.aspect > 0.0 { m.aspect } else { 1.0 };
+    let Some((ax, ay, dx, dy)) = place(c, m, w, h) else { return };
+    c.ops.push(MarkOp::Image { ax, ay, turn: m.turn % 4, dx, dy, w, h, file: m.file.clone() });
+}
+
+/// Bands of empty space between the pieces: `(from, to)` along x when `across`
+/// is false (vertical gaps between columns), along y when true.
+fn gap_bands(c: &Ctx, across: bool) -> Vec<(f64, f64)> {
+    let edges = distinct(c.pieces.iter().flat_map(|q| if across { [q.y, q.y + q.h] } else { [q.x, q.x + q.w] }));
+    let mut out = vec![];
+    for w in edges.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if b - a < p(0.5) {
+            continue;
+        }
+        let mid = (a + b) / 2.0;
+        let covered = c.pieces.iter().any(|q| if across { q.y < mid && mid < q.y + q.h } else { q.x < mid && mid < q.x + q.w });
+        if !covered {
+            out.push((a, b));
+        }
+    }
+    out
+}
+
+/// A tick centred in each gap on every cut line that meets it.
+fn gap_ticks(c: &mut Ctx, m: &MarkSpec, only_x: Option<&[f64]>, only_y: Option<&[f64]>, dotted: bool) {
+    let (d, n) = (p(m.distance_mm.max(0.0)), p(m.length_mm.max(0.5)));
+    // vertical gaps (between columns) get horizontal ticks on the cut lines y
+    for (a, b) in gap_bands(c, false) {
+        let len = n.min(b - a - 2.0 * d);
+        if len < p(0.5) {
+            continue;
+        }
+        let mid = (a + b) / 2.0;
+        let ys: Vec<f64> = match only_y {
+            Some(v) => v.to_vec(),
+            None => distinct(c.pieces.iter().filter(|q| (q.x + q.w - a).abs() < 0.5 || (q.x - b).abs() < 0.5).flat_map(|q| [q.y, q.y + q.h])),
+        };
+        for y in ys {
+            seg(c, m, mid - len / 2.0, y, mid + len / 2.0, y, dotted);
+        }
+    }
+    for (a, b) in gap_bands(c, true) {
+        let len = n.min(b - a - 2.0 * d);
+        if len < p(0.5) {
+            continue;
+        }
+        let mid = (a + b) / 2.0;
+        let xs: Vec<f64> = match only_x {
+            Some(v) => v.to_vec(),
+            None => distinct(c.pieces.iter().filter(|q| (q.y + q.h - a).abs() < 0.5 || (q.y - b).abs() < 0.5).flat_map(|q| [q.x, q.x + q.w])),
+        };
+        for x in xs {
+            seg(c, m, x, mid - len / 2.0, x, mid + len / 2.0, dotted);
+        }
+    }
+}
+
+/// One tick; dotted ones are drawn as short dashes so they read as perforation.
+fn seg(c: &mut Ctx, m: &MarkSpec, x1: f64, y1: f64, x2: f64, y2: f64, dotted: bool) {
+    if !dotted {
+        c.tick(m, x1, y1, x2, y2, true);
+        return;
+    }
+    let len = ((x2 - x1).powi(2) + (y2 - y1).powi(2)).sqrt();
+    let (dash, gap) = (p(0.8), p(0.6));
+    let steps = ((len + gap) / (dash + gap)).floor().max(1.0) as usize;
+    let used = steps as f64 * dash + (steps - 1) as f64 * gap;
+    let (ux, uy) = ((x2 - x1) / len.max(1e-9), (y2 - y1) / len.max(1e-9));
+    let start = (len - used) / 2.0;
+    for k in 0..steps {
+        let s0 = start + k as f64 * (dash + gap);
+        let s1 = s0 + dash;
+        c.tick(m, x1 + ux * s0, y1 + uy * s0, x1 + ux * s1, y1 + uy * s1, true);
+    }
+}
+
+fn gap_crop(c: &mut Ctx, m: &MarkSpec) {
+    if !c.pieces.is_empty() {
+        gap_ticks(c, m, None, None, false);
+    }
+}
+
+fn parse_at(s: &str) -> Vec<f64> {
+    s.split([',', ';', ' ']).filter_map(|t| t.trim().parse::<f64>().ok()).filter(|v| *v > 0.0).collect()
+}
+
+/// Perforation (dotted) or fold (dashed) lines: ticks outside the block on every
+/// line, and in the gaps between pieces unless "outside the block only".
+fn lines(c: &mut Ctx, m: &MarkSpec, fold: bool) {
+    if c.pieces.is_empty() {
+        return;
+    }
+    let at = parse_at(&m.at);
+    let (mut xs, mut ys) = (vec![], vec![]);
+    for q in &c.pieces {
+        for a in &at {
+            let v = p(*a);
+            if m.dir == 1 && v < q.w {
+                xs.push(q.x + v);
+            } else if m.dir == 0 && v < q.h {
+                ys.push(q.y + v);
+            }
+        }
+    }
+    if fold && at.is_empty() {
+        // the spine of each spread: where two pieces touch with no gap
+        for a in &c.pieces {
+            for b in &c.pieces {
+                let vertical_overlap = a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+                let horizontal_overlap = a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5;
+                if vertical_overlap && (a.x + a.w - b.x).abs() < 0.5 {
+                    xs.push(b.x);
+                }
+                if horizontal_overlap && (a.y + a.h - b.y).abs() < 0.5 {
+                    ys.push(b.y);
+                }
+            }
+        }
+    }
+    let (xs, ys) = (distinct(xs.into_iter()), distinct(ys.into_iter()));
+    if xs.is_empty() && ys.is_empty() {
+        return;
+    }
+    let (d, n) = (p(m.distance_mm.max(0.0)), p(m.length_mm.max(0.5)));
+    let (l, t, r, b) = c.bounds();
+    let mut mm = m.clone();
+    mm.dashed = fold;
+    let dotted = !fold;
+    for &x in &xs {
+        seg(c, &mm, x, t - d - n, x, t - d, dotted);
+        seg(c, &mm, x, b + d, x, b + d + n, dotted);
+    }
+    for &y in &ys {
+        seg(c, &mm, l - d - n, y, l - d, y, dotted);
+        seg(c, &mm, r + d, y, r + d + n, y, dotted);
+    }
+    if !m.outside_only {
+        gap_ticks(c, &mm, Some(&xs), Some(&ys), dotted);
+    }
 }
 
 pub fn build(sw: f64, sh: f64, pages: &[PlacedPage], job: &MarkJob) -> Vec<MarkOp> {
@@ -506,8 +758,8 @@ pub fn build(sw: f64, sh: f64, pages: &[PlacedPage], job: &MarkJob) -> Vec<MarkO
     let tick_band_mm = s
         .marks
         .iter()
-        .filter(|m| prints(m) && matches!(m.kind.as_str(), "crop" | "gap" | "perf" | "fold"))
-        .map(|m| m.distance_mm.max(0.0) + if m.kind == "gap" { m.length_mm * 2.0 } else { m.length_mm })
+        .filter(|m| prints(m) && matches!(m.kind.as_str(), "crop" | "perf" | "fold"))
+        .map(|m| m.distance_mm.max(0.0) + m.length_mm)
         .fold(0.0, f64::max);
     let mid_target_mm = s
         .marks
@@ -530,12 +782,17 @@ pub fn build(sw: f64, sh: f64, pages: &[PlacedPage], job: &MarkJob) -> Vec<MarkO
     for m in ordered.filter(|m| prints(m)) {
         match m.kind.as_str() {
             "crop" => crop(&mut c, m),
+            "gap" => gap_crop(&mut c, m),
             "trim" => trim(&mut c, m),
+            "perf" => lines(&mut c, m, false),
+            "fold" => lines(&mut c, m, true),
             "target" => target(&mut c, m),
             "angle" => angle(&mut c, m),
             "bar" => bar(&mut c, m),
             "text" => text(&mut c, m, job),
-            _ => {} // gap, perf, fold, code and pic are not built yet
+            "code" => code(&mut c, m, job),
+            "pic" => pic(&mut c, m),
+            _ => {}
         }
     }
     if s.die_marks {
@@ -690,5 +947,75 @@ mod tests {
         let mut m = mark("crop");
         m.on = false;
         assert!(run(&with(vec![m]), 600.0, 800.0, &[page(100.0, 100.0, 200.0, 300.0)]).is_empty());
+    }
+
+    #[test]
+    fn gap_crop_marks_sit_in_the_gaps_only() {
+        let mut m = MarkSpec { kind: "gap".into(), length_mm: 3.0, distance_mm: 0.5, ..MarkSpec::default() };
+        m.ink = 1;
+        // two pieces side by side with a 10 mm gap
+        let g = p(10.0);
+        let pages = [page(100.0, 100.0, 100.0, 100.0), page(200.0 + g, 100.0, 100.0, 100.0)];
+        let ops = run(&with(vec![m]), 800.0, 800.0, &pages);
+        assert_eq!(ops.len(), 2, "{ops:?}"); // top and bottom cut lines, in the gap
+        for o in &ops {
+            let MarkOp::Line { x1, x2, y1, y2, .. } = o else { panic!() };
+            assert!(*x1 > 200.0 && *x2 < 200.0 + g);
+            assert!((y1 - y2).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn no_gap_no_gap_marks() {
+        let m = MarkSpec { kind: "gap".into(), ..MarkSpec::default() };
+        let pages = [page(100.0, 100.0, 100.0, 100.0), page(200.0, 100.0, 100.0, 100.0)];
+        assert!(run(&with(vec![m]), 800.0, 800.0, &pages).is_empty());
+    }
+
+    #[test]
+    fn fold_marks_find_the_spine_of_a_spread() {
+        let m = MarkSpec { kind: "fold".into(), length_mm: 4.0, distance_mm: 2.0, ..MarkSpec::default() };
+        let pages = [page(100.0, 100.0, 150.0, 200.0), page(250.0, 100.0, 150.0, 200.0)];
+        let ops = run(&with(vec![m]), 800.0, 800.0, &pages);
+        assert_eq!(ops.len(), 2);
+        assert!(ops.iter().all(|o| matches!(o, MarkOp::Line { x1, dashed: true, .. } if (*x1 - 250.0).abs() < 1e-9)));
+    }
+
+    #[test]
+    fn perforation_is_dotted_at_the_given_distance() {
+        let m = MarkSpec { kind: "perf".into(), at: "20".into(), dir: 0, length_mm: 4.0, ..MarkSpec::default() };
+        let ops = run(&with(vec![m]), 800.0, 800.0, &[page(100.0, 100.0, 200.0, 200.0)]);
+        assert!(ops.len() > 2, "short dashes on both sides");
+        assert!(ops.iter().all(|o| matches!(o, MarkOp::Line { y1, .. } if (*y1 - (100.0 + p(20.0))).abs() < 0.01)));
+    }
+
+    #[test]
+    fn qr_code_mark_draws_modules() {
+        let m = MarkSpec { kind: "code".into(), code: "qr".into(), text: "{filename} {sheet}/{sheets}".into(), size_mm: 15.0, pos: 6, ..MarkSpec::default() };
+        let ops = run(&with(vec![m]), 600.0, 800.0, &[page(200.0, 300.0, 200.0, 200.0)]);
+        match &ops[0] {
+            MarkOp::Rects { rects, .. } => assert!(rects.len() > 20),
+            o => panic!("{o:?}"),
+        }
+    }
+
+    #[test]
+    fn barcode_mark_draws_bars() {
+        let m = MarkSpec { kind: "code".into(), code: "code128".into(), text: "JOB-{sheet}".into(), size_mm: 40.0, code_h_mm: 8.0, pos: 7, ..MarkSpec::default() };
+        let ops = run(&with(vec![m]), 600.0, 800.0, &[page(200.0, 300.0, 200.0, 200.0)]);
+        match &ops[0] {
+            MarkOp::Rects { rects, .. } => assert!(rects.iter().all(|r| (r.3 - p(8.0)).abs() < 1e-9)),
+            o => panic!("{o:?}"),
+        }
+    }
+
+    #[test]
+    fn picture_mark_keeps_its_shape() {
+        let m = MarkSpec { kind: "pic".into(), file: "logo.png".into(), size_mm: 20.0, aspect: 0.5, pos: 2, ..MarkSpec::default() };
+        let ops = run(&with(vec![m]), 600.0, 800.0, &[page(200.0, 300.0, 200.0, 200.0)]);
+        match &ops[0] {
+            MarkOp::Image { w, h, .. } => assert!((h / w - 0.5).abs() < 1e-9),
+            o => panic!("{o:?}"),
+        }
     }
 }
